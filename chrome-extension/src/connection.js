@@ -3,11 +3,12 @@ globalThis.ChatSavorConnection = function(api) {
   'use strict';
   var manifest = api.runtime.getManifest();
 
-  function healthy(response) {
+  function healthy(response, command) {
     var status = response && response.status;
     if (!response || !response.ok || !status) return false;
     // All supported pages — including generic — register an adapter now.
-    return status.version === manifest.version && status.coreReady && status.markdownReady && !!status.adapter;
+    return status.version === manifest.version && status.coreReady && status.markdownReady && !!status.adapter &&
+      status.multiQaReady !== false && (command !== 'OPEN_MULTI_QA' || status.multiQaReady === true);
   }
 
   async function execute(tabId, payload) {
@@ -79,13 +80,13 @@ globalThis.ChatSavorConnection = function(api) {
   async function connect(tabId, options) {
     options = options || {};
     var frames = options.force ? [] : await probe(tabId);
-    var ready = frames.filter(function(item) { return healthy(item.response); });
+    var ready = frames.filter(function(item) { return healthy(item.response, options.command); });
     var repliesFound = ready.some(function(item) { return item.response.status.responseCount > 0; });
     var missingFrame = frames.some(function(item) { return !item.response || item.response.unconnected; });
     if (options.force || !ready.length || (!repliesFound && missingFrame)) {
       await execute(tabId, { files: manifest.content_scripts[0].js });
       frames = await probe(tabId);
-      ready = frames.filter(function(item) { return healthy(item.response); });
+      ready = frames.filter(function(item) { return healthy(item.response, options.command); });
     }
     if (!ready.length) throw new Error('网页转换脚本没有完整加载，请复制检测结果。');
     // Start scanning in each document, while keeping each conversion command in its own frame.

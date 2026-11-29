@@ -71,6 +71,9 @@
       window.close();
     });
   });
+  document.getElementById('multi-qa-select').addEventListener('click', function() {
+    run(async function() { await command('OPEN_MULTI_QA'); window.close(); });
+  });
   document.getElementById('copy-diagnostics').addEventListener('click', function() {
     run(async function() {
       try { await command('STATUS'); } catch (error) { lastError = cleanError(error); }

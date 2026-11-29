@@ -3,7 +3,7 @@
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
   var SCRIPT_VERSION = '2.0.6';
-  if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION) {
+  if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
     return;
@@ -41,6 +41,7 @@
       host: window.ChatSavorDOM ? window.ChatSavorDOM.host() : location.hostname,
       coreReady: !!window.ChatSavorCore,
       markdownReady: !!window.ChatSavorMarkdown,
+      multiQaReady: !!(window.ChatSavorMultiQAModel && window.ChatSavorMultiQAPicker),
       adapter: adapter ? adapter.platform : null,
       responseCount: responses.length,
       buttonCount: window.ChatSavorDOM ? window.ChatSavorDOM.queryAll('.ai-saver-host').length : document.querySelectorAll('.ai-saver-host').length,
@@ -209,6 +210,12 @@
 
   function handle(command) {
     if (command === 'STATUS') return { ok: true, status: status() };
+    if (command === 'OPEN_MULTI_QA') {
+      if (!adapter) throw new Error('当前页面暂未识别到可选择的问答。');
+      if (!window.ChatSavorMultiQAPicker) throw new Error('多问答模块尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
+      var opened = window.ChatSavorMultiQAPicker.open(adapter);
+      return { ok: true, multiQaOpen: true, count: opened.count, status: status() };
+    }
     if (command === 'EXPORT_ALL') {
       if (!adapter || typeof adapter.getTurns !== 'function') throw new Error('当前页面不支持整场对话导出。');
       var turns = adapter.getTurns();
@@ -280,6 +287,7 @@
 
   window.ChatSavorBridge = {
     version: SCRIPT_VERSION,
+    supportsMultiQA: true,
     register: function(value) { adapter = value; },
     status: status,
     handle: handle,
@@ -289,6 +297,7 @@
     dispose: function() {
       if (cleanupObserver) cleanupObserver.disconnect();
       clearSelectMode();
+      if (window.ChatSavorMultiQAPicker) window.ChatSavorMultiQAPicker.close();
       window.removeEventListener('error', onScriptError);
       try { chrome.runtime.onMessage.removeListener(onMessage); } catch (ignored) {}
     }

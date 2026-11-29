@@ -281,7 +281,7 @@ window.ChatSavorCore = (function() {
     var thinking = options.thinking || '';
     var thinkingMode = savedCotMode();
     var question = String(options.question || '').trim();
-    var canToggleQuestion = !!question && options.mode !== 'conversation' && options.mode !== 'selection';
+    var canToggleQuestion = !!question && options.mode !== 'conversation' && options.mode !== 'selection' && options.mode !== 'multi-qa';
     var includeQuestion = canToggleQuestion && includeQuestionEnabled();
     var questionStyle = savedQuestionStyle();
     var renderedQuestion = includeQuestion;
@@ -441,7 +441,7 @@ window.ChatSavorCore = (function() {
     brandIcon.setAttribute('aria-hidden', 'true');
     brandIcon.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h10v10H3z"/><path d="M6 6h4v4H6z"/></svg>';
     var title = document.createElement('h2');
-    title.textContent = options.mode === 'conversation' ? '整场对话预览与导出' : options.mode === 'selection' ? '多选回复预览与导出' : 'AI 回复预览';
+    title.textContent = options.mode === 'multi-qa' ? '多问答预览与导出' : options.mode === 'conversation' ? '整场对话预览与导出' : options.mode === 'selection' ? '多选回复预览与导出' : 'AI 回复预览';
     var docStats = document.createElement('span');
     docStats.className = 'doc-stats';
     docStats.textContent = String(markdown.length) + ' 字符' + (options.turnsCount ? ' · ' + options.turnsCount + ' 轮' : '');
@@ -451,6 +451,26 @@ window.ChatSavorCore = (function() {
 
     var headerRight = document.createElement('div');
     headerRight.className = 'header-controls';
+    var multiQaStatus = null;
+    if (options.mode !== 'multi-qa' && window.ChatSavorMultiQAPicker && window.ChatSavorBridge) {
+      try { multiQaStatus = window.ChatSavorBridge.status(); } catch (ignored) {}
+    }
+    if (multiQaStatus && multiQaStatus.adapter && multiQaStatus.responseCount >= 2) {
+      var openMultiQaBtn = document.createElement('button');
+      openMultiQaBtn.type = 'button';
+      openMultiQaBtn.className = 'btn btn-secondary open-multiqa-btn';
+      openMultiQaBtn.textContent = '多问答选择';
+      openMultiQaBtn.addEventListener('click', function() { closeModal(); window.ChatSavorBridge.handle('OPEN_MULTI_QA'); });
+      headerRight.appendChild(openMultiQaBtn);
+    }
+    if (options.mode === 'multi-qa' && typeof options.onBackToPicker === 'function') {
+      var backPickerBtn = document.createElement('button');
+      backPickerBtn.type = 'button';
+      backPickerBtn.className = 'btn btn-secondary back-picker-btn';
+      backPickerBtn.textContent = '← 重选问答';
+      backPickerBtn.addEventListener('click', function() { closeModal(); options.onBackToPicker(); });
+      headerRight.appendChild(backPickerBtn);
+    }
     var expandBtn = document.createElement('button');
     expandBtn.type = 'button';
     expandBtn.className = 'expand-btn';

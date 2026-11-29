@@ -91,6 +91,8 @@
         "src/content/metadata.js",
         "src/content/assets-packager.js",
         "src/content/core.js",
+        "src/content/multi-qa-model.js",
+        "src/content/multi-qa-picker.js",
         "src/content/platform-base.js",
         "src/content/content.js",
         "src/content/platforms/chatgpt.js",
