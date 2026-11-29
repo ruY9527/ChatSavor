@@ -264,7 +264,12 @@
     if (!container) throw new Error('暂时没有识别到回复。请选中回复文字后再点“转换”，也可在扩展弹窗中复制检测结果。');
     var result = fromReply && adapter.extractMarkdown ? adapter.extractMarkdown(container) : window.ChatSavorCore.extractMarkdown(container);
     if (!result || !result.markdown) throw new Error('选中的内容没有可转换的文字。');
-    window.ChatSavorCore.showPreviewModal(result.markdown, result.thinking ? { thinking: result.thinking } : undefined);
+    var modalOptions = result.thinking ? { thinking: result.thinking } : undefined;
+    if (command === 'LATEST' && fromReply && typeof adapter.getQuestionForReply === 'function') {
+      modalOptions = modalOptions || {};
+      modalOptions.question = adapter.getQuestionForReply(container);
+    }
+    window.ChatSavorCore.showPreviewModal(result.markdown, modalOptions);
     return { ok: true, converted: true, status: status() };
   }
 

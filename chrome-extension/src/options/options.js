@@ -28,6 +28,8 @@
       prefs = value || {};
       $('frontmatter').checked = !!prefs.frontmatter;
       $('cotMode').value = prefs.cotMode || 'omit';
+      $('includeQuestion').checked = prefs.includeQuestion === true;
+      $('questionStyle').value = /^(callout|heading|quote)$/.test(prefs.questionStyle) ? prefs.questionStyle : 'callout';
       $('vault').value = prefs.vault || '';
       $('vaultDir').value = prefs.vaultDir || '';
       $('theme').value = prefs.theme || 'auto';
@@ -44,6 +46,8 @@
     prefs = {
       frontmatter: $('frontmatter').checked,
       cotMode: $('cotMode').value,
+      includeQuestion: $('includeQuestion').checked,
+      questionStyle: $('questionStyle').value,
       vault: $('vault').value.trim(),
       vaultDir: $('vaultDir').value.trim(),
       theme: $('theme').value,
@@ -60,6 +64,8 @@
     try {
       localStorage.setItem('chatsavor_frontmatter', prefs.frontmatter ? '1' : '0');
       localStorage.setItem('chatsavor_cot_mode', prefs.cotMode);
+      localStorage.setItem('chatsavor_includeQuestion', prefs.includeQuestion ? '1' : '0');
+      localStorage.setItem('chatsavor_questionStyle', prefs.questionStyle);
       localStorage.setItem('chatsavor_theme', prefs.theme);
       localStorage.setItem('chatsavor_obsidian_vault', prefs.vault);
     } catch (ignored) {}

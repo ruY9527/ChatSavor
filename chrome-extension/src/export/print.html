@@ -59,6 +59,12 @@
     #content th { background: #f8fafc; font-weight: 600; color: #0f172a; }
     #content tbody tr:nth-child(even) td { background: #fcfcfd; }
     #content blockquote { border-left: 3.5px solid #667eea; background: #f8fafc; margin: 0.8em 0; padding: 8px 14px; color: #475569; border-radius: 0 6px 6px 0; }
+    #content .cs-question-block { margin: 0 0 14px; padding: 11px 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3.5px solid #4f46e5; border-radius: 0 8px 8px 0; }
+    #content .cs-question-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #4f46e5; }
+    #content .cs-question-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: #4f46e5; color: #fff; font-size: 10.5px; font-weight: 700; flex: none; }
+    #content .cs-question-body > *:first-child { margin-top: 0; }
+    #content .cs-question-body > *:last-child { margin-bottom: 0; }
+    #content hr.cs-qa-divider { border: 0; border-top: 1px dashed #cbd5e1; margin: 12px 0 16px; }
     #content img { max-width: 100% !important; height: auto !important; max-height: 170mm; object-fit: contain; display: block; margin: 10px auto; }
     #content td img, #content th img { max-height: 75mm; margin: 4px auto; }
     .chatsavor-math { max-width: 100%; }
@@ -67,6 +73,7 @@
     @media print {
       @page { size: A4; margin: 0; }
       #toolbar { display: none !important; }
+      #content .cs-question-header { break-after: avoid; page-break-after: avoid; }
       body { color: #111827; background: #fff; }
       h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
       #content pre, #content tr, #content blockquote, #content img { break-inside: avoid; page-break-inside: avoid; }

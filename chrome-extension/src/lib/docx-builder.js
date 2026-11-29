@@ -169,6 +169,18 @@
     return '<w:p>' + ppr + inline(text) + '</w:p>';
   }
 
+  var QUESTION_PROPS = '<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="4F46E5"/></w:pBdr><w:shd w:val="clear" w:fill="F1F5F9"/>';
+
+  function questionParagraphs(markdown) {
+    var xml = markdownToDocumentXml(markdown);
+    var body = xml.slice(xml.indexOf('<w:body>') + 8, xml.lastIndexOf('<w:sectPr>'));
+    return '<w:p><w:pPr><w:keepNext/>' + QUESTION_PROPS + '</w:pPr><w:r><w:rPr><w:b/><w:color w:val="4F46E5"/></w:rPr><w:t>Q · 提问</w:t></w:r></w:p>' +
+      body.replace(/<w:p>(?:<w:pPr>([\s\S]*?)<\/w:pPr>)?/g, function(_, props) {
+        props = (props || '').replace(/<w:shd\b[^>]*\/>|<w:pBdr>[\s\S]*?<\/w:pBdr>/g, '');
+        return '<w:p><w:pPr>' + props + QUESTION_PROPS + '</w:pPr>';
+      });
+  }
+
   function markdownToDocumentXml(markdown) {
     var lines = String(markdown || '').split(/\r?\n/);
     var body = '';
@@ -202,6 +214,17 @@
         i++; continue;
       }
       if (inCode) { codeLines.push(line); i++; continue; }
+      // Unquote the entire callout before parsing so code, lists and OMML math
+      // use the same document builder as the answer, with paragraph-level Q styling.
+      if (/^>\s*\[!question\](?:[ \t].*)?$/i.test(line)) {
+        var questionLines = [];
+        i++;
+        while (i < lines.length && /^>/.test(lines[i])) {
+          questionLines.push(lines[i].replace(/^> ?/, '')); i++;
+        }
+        body += questionParagraphs(questionLines.join('\n'));
+        continue;
+      }
       // Block math: $$ ... $$ (single line or multi-line) and \[ ... \].
       var blockMath = null;
       var singleDollar = /^\s*\$\$(.+?)\$\$\s*$/.exec(line);
@@ -513,6 +536,8 @@
   // Async builder that embeds images as word/media/*.png with DrawingML.
   function buildAsync(markdown) {
     var md = String(markdown || '');
+    var imageTokenPrefix = 'CHATSAVORIMAGE';
+    while (md.indexOf(imageTokenPrefix) !== -1) imageTokenPrefix += 'X';
     var imageRefs = [];
     var re = /!\[([^\]]*)\]\(<?([^)\s>]+)>?\)/g;
     var m;
@@ -534,22 +559,21 @@
           relEntries.push('<Relationship Id="' + relId + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + (idx + 1) + '.' + ready.ext + '"/>');
           var emuW = Math.round((ready.w || 600) * 9525);
           var emuH = Math.round((ready.h || 400) * 9525);
-          replacements[ref.src] = { drawing: drawingXml(relId, idx + 1, emuW, emuH), alt: ref.alt };
+          replacements[ref.src] = { drawing: drawingXml(relId, idx + 1, emuW, emuH), alt: ref.alt, token: imageTokenPrefix + 'TOKEN' + idx + 'END' };
         });
       });
     });
     return chain.then(function() {
-      // Rewrite markdown: replace image syntax with a block placeholder the doc
-      // builder can emit as DrawingML (never Base64 text).
+      // Keep quote prefixes intact while replacing image syntax with opaque tokens
+      // that the full document builder can emit as DrawingML (never Base64 text).
       var md2 = md;
       imageRefs.forEach(function(ref) {
         var rep = replacements[ref.src];
-        var token = rep ? ('\u0000IMG{' + ref.src + '}\u0000') : '';
         // Escape src for regex.
         var escSrc = ref.src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         var imgRe = new RegExp('!\\[[^\\]]*\\]\\(<?' + escSrc + '>?\\)', 'g');
         md2 = md2.replace(imgRe, function() {
-          return rep ? '\n\n\u0000IMG{' + ref.src + '}\u0000\n\n' : '';
+          return rep ? rep.token : '';
         });
       });
       var docXml = markdownToDocumentXmlWithImages(md2, replacements);
@@ -571,34 +595,15 @@
     });
   }
 
-  // Like markdownToDocumentXml, but replaces \u0000IMG{src}\u0000 with DrawingML.
+  // Keep the full Markdown parser for media documents too, including Q callouts.
   function markdownToDocumentXmlWithImages(markdown, replacements) {
-    var lines = String(markdown || '').split(/\r?\n/);
-    var body = '';
-    var i = 0;
-    while (i < lines.length) {
-      var line = lines[i];
-      var imgToken = /^\u0000IMG\{(.*)\}\u0000\s*$/.exec(line.trim());
-      if (imgToken) {
-        var rep = replacements[imgToken[1]];
-        if (rep && rep.drawing) {
-          body += '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r>' + rep.drawing + '</w:r></w:p>';
-        }
-        i++; continue;
-      }
-      // Fallback: use the plain builder for non-image lines.
-      body += lineToParagraph(line);
-      i++;
-    }
-    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>' + body +
-      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>';
-  }
-
-  function lineToParagraph(line) {
-    if (!line.trim()) return '';
-    if (/^\s*-{3,}\s*$/.test(line)) return '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:color="cbd5e1"/></w:pBdr></w:pPr></w:p>';
-    return paragraph(line, null);
+    var xml = markdownToDocumentXml(markdown);
+    Object.keys(replacements).forEach(function(src) {
+      var rep = replacements[src];
+      if (!rep) return;
+      xml = xml.split(rep.token).join('</w:t></w:r><w:r>' + rep.drawing + '</w:r><w:r><w:t xml:space="preserve">');
+    });
+    return xml;
   }
 
   window.ChatSavorDocx = { build: build, buildAsync: buildAsync, needsAsyncMedia: needsAsyncMedia, crc32: crc32, zip: zip, markdownToDocumentXml: markdownToDocumentXml, stylesXml: stylesXml };

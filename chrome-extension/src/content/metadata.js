@@ -18,7 +18,11 @@
   function firstMeaningfulLine(markdown) {
     var lines = String(markdown || '').split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].replace(/^[#>\s*-]+/, '').replace(/[*_`]/g, '').trim();
+      var raw = lines[i].trim().replace(/^>\s?/, '');
+      if (/^\[!(?:question|abstract)\]/i.test(raw) || /^##\s+(?:提问|回答)\s*$/.test(raw) ||
+          /^-{3,}$/.test(raw) || /^<\/?(?:details|summary)\b/i.test(raw)) continue;
+      raw = raw.replace(/^\*\*提问\*\*[:：]\s*/, '');
+      var line = raw.replace(/^[#>\s*-]+/, '').replace(/[*_`]/g, '').trim();
       if (line) return line;
     }
     return '';

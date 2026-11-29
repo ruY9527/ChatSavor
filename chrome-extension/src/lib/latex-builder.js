@@ -46,8 +46,10 @@
       case 'space': return '';
       case 'hr': return '\\hrulefill\n\n';
       case 'blockquote': {
-        var inner = (tok.tokens || []).map(function(t) { return compileToken(t, options); }).join('');
-        return '\\begin{quote}\n' + inner + '\n\\end{quote}\n\n';
+        var question = /^\[!question\][^\n]*(?:\n|$)/i.exec(tok.text || '');
+        var tokens = question ? window.ChatSavorMarkdown.getMarked().lexer(tok.text.slice(question[0].length)) : (tok.tokens || []);
+        var inner = tokens.map(function(t) { return compileToken(t, options); }).join('');
+        return '\\begin{quote}\n' + (question ? '\\textbf{提问：}\\par\n' : '') + inner + '\n\\end{quote}\n\n';
       }
       case 'code': {
         var code = String(tok.text || '');

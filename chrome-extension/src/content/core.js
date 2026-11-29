@@ -15,10 +15,12 @@ window.ChatSavorCore = (function() {
   // cross-context source of truth, mirrored into this in-memory cache.
   var cachedPrefs = {
     frontmatter: false, cotMode: 'omit', vault: '', vaultDir: '',
+    includeQuestion: false, questionStyle: 'callout',
     theme: 'auto', historyEnabled: true,
   };
   var PREFS_DEFAULTS = {
     frontmatter: false, cotMode: 'omit', vault: '', vaultDir: '',
+    includeQuestion: false, questionStyle: 'callout',
     theme: 'auto', historyEnabled: true,
   };
 
@@ -90,6 +92,8 @@ window.ChatSavorCore = (function() {
   function frontmatterEnabled() { return cachedPrefs.frontmatter === true || cachedPrefs.frontmatter === '1' || cachedPrefs.frontmatter === 'true'; }
   function setFrontmatterEnabled(enabled) { persistPref('frontmatter', !!enabled); }
   function savedCotMode() { return cachedPrefs.cotMode || 'omit'; }
+  function includeQuestionEnabled() { return cachedPrefs.includeQuestion === true || cachedPrefs.includeQuestion === '1' || cachedPrefs.includeQuestion === 'true'; }
+  function savedQuestionStyle() { return /^(callout|heading|quote)$/.test(cachedPrefs.questionStyle) ? cachedPrefs.questionStyle : 'callout'; }
   function savedTheme() { return cachedPrefs.theme || 'auto'; }
   function savedVault() { return cachedPrefs.vault || ''; }
   function savedVaultDir() { return cachedPrefs.vaultDir || ''; }
@@ -221,25 +225,36 @@ window.ChatSavorCore = (function() {
     return host;
   }
 
+  // Share the same copy path with buttons mounted inside platform-specific layouts.
+  function createQuickCopyHandler(container, options) {
+    options = options || {};
+    return function(btn, label) {
+      syncPrefsFromStorage(function() {
+        var result = options.getMarkdown ? options.getMarkdown() : extractMarkdown(container);
+        var text = result && result.markdown || '';
+        if (includeQuestionEnabled() && options.getQuestion && window.ChatSavorMarkdown.applyQuestionMode) {
+          text = window.ChatSavorMarkdown.applyQuestionMode(text, options.getQuestion(), true, savedQuestionStyle());
+        }
+        var historyText = text;
+        if (window.ChatSavorMeta) {
+          var pageMeta = window.ChatSavorMeta.getPageMeta(null, text);
+          text = window.ChatSavorMeta.withFrontmatter(text, pageMeta, frontmatterEnabled());
+          saveHistory(historyText, pageMeta);
+        }
+        window.ChatSavorMarkdown.copy(text, false).then(function() {
+          label.textContent = '✓ 已复制';
+          btn.classList.add('is-copied');
+          setTimeout(function() { label.textContent = '复制 MD'; btn.classList.remove('is-copied'); }, 1400);
+        }).catch(function() {});
+      });
+    };
+  }
+
   // ── Inject button below a container ──
-  function injectButtonAfter(container, onClick) {
+  function injectButtonAfter(container, onClick, options) {
     if (!container || !container.parentElement) return false;
     if (container.nextElementSibling && container.nextElementSibling.classList.contains('ai-saver-host')) return false;
-    var quickCopyHandler = function(btn, label) {
-      var result = extractMarkdown(container);
-      var text = result && result.markdown || '';
-      if (window.ChatSavorMeta) {
-        var pageMeta = window.ChatSavorMeta.getPageMeta(null, text);
-        text = window.ChatSavorMeta.withFrontmatter(text, pageMeta, frontmatterEnabled());
-        saveHistory(result && result.markdown || text, pageMeta);
-      }
-      window.ChatSavorMarkdown.copy(text, false).then(function() {
-        label.textContent = '✓ 已复制';
-        btn.classList.add('is-copied');
-        setTimeout(function() { label.textContent = '复制 MD'; btn.classList.remove('is-copied'); }, 1400);
-      }).catch(function() {});
-    };
-    var btn = createSaveButton(onClick, quickCopyHandler);
+    var btn = createSaveButton(onClick, createQuickCopyHandler(container, options));
     if (container.nextSibling) {
       container.parentElement.insertBefore(btn, container.nextSibling);
     } else {
@@ -265,6 +280,12 @@ window.ChatSavorCore = (function() {
     options = options || {};
     var thinking = options.thinking || '';
     var thinkingMode = savedCotMode();
+    var question = String(options.question || '').trim();
+    var canToggleQuestion = !!question && options.mode !== 'conversation' && options.mode !== 'selection';
+    var includeQuestion = canToggleQuestion && includeQuestionEnabled();
+    var questionStyle = savedQuestionStyle();
+    var renderedQuestion = includeQuestion;
+    var renderedThinkingMode = thinkingMode;
     var baseMarkdown = markdown;
     var userEdited = false;
     function stripThinkingBlock(md) {
@@ -278,8 +299,10 @@ window.ChatSavorCore = (function() {
     var effectiveMd = function() {
       if (userEdited) return baseMarkdown;
       var mdApi = window.ChatSavorMarkdown;
-      return (thinking && mdApi && typeof mdApi.applyThinkingMode === 'function')
+      var withCot = (thinking && mdApi && typeof mdApi.applyThinkingMode === 'function')
         ? mdApi.applyThinkingMode(baseMarkdown, thinking, thinkingMode) : baseMarkdown;
+      return (includeQuestion && mdApi && typeof mdApi.applyQuestionMode === 'function')
+        ? mdApi.applyQuestionMode(withCot, question, true, questionStyle) : withCot;
     };
     markdown = effectiveMd();
 
@@ -309,6 +332,15 @@ window.ChatSavorCore = (function() {
       '.preview p{margin:8px 0}',
       '.preview ul,.preview ol{margin:8px 0;padding-left:22px}',
       '.preview blockquote{border-left:3px solid #667eea;margin:10px 0;padding:6px 14px;background:#f8f9ff;color:#555}',
+      '.preview .cs-question-block{margin:0 0 18px;padding:14px 16px;border-radius:12px;background:var(--cs-accent-soft);border:1px solid rgba(79,70,229,.16);border-left:3.5px solid var(--cs-accent);position:relative;overflow-wrap:anywhere;}',
+      '.modal.dark .preview .cs-question-block{background:rgba(99,102,241,.12);border-color:rgba(129,140,248,.22);border-left-color:var(--cs-accent);}',
+      '.preview .cs-question-header{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px;font-weight:600;color:var(--cs-accent);}',
+      '.preview .cs-question-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:var(--cs-accent);color:#fff;font-size:11px;font-weight:700;flex:none;}',
+      '.preview .cs-question-body{font-size:14px;line-height:1.7;color:var(--cs-text);}',
+      '.preview .cs-question-body > *:first-child{margin-top:0;}.preview .cs-question-body > *:last-child{margin-bottom:0;}',
+      '.preview .cs-question-block.is-collapsed .cs-question-body{max-height:160px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 68%,transparent 100%);mask-image:linear-gradient(180deg,#000 68%,transparent 100%);}',
+      '.preview .cs-question-expand-btn{margin-top:8px;padding:3px 10px;border:1px solid var(--cs-border);border-radius:999px;background:var(--cs-bg);color:var(--cs-accent);font-size:11.5px;font-weight:500;cursor:pointer;}',
+      '.preview hr.cs-qa-divider{border:none;border-top:1px dashed var(--cs-border);margin:14px 0 18px;}',
       '.preview pre{background:#f6f8fa;padding:14px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}',
       '.preview code{font-family:"Fira Code",Consolas,Monaco,monospace;font-size:13px}',
       '.preview table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}',
@@ -361,12 +393,13 @@ window.ChatSavorCore = (function() {
       '.tab.active{background:var(--cs-bg);color:var(--cs-accent);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,0.08);}',
       '.tabs-controls{margin-left:auto;display:flex;align-items:center;gap:12px;}',
       '.tabs-controls select.cot-mode{font-size:12px;padding:5px 8px;border-radius:7px;border:1px solid var(--cs-border);background:var(--cs-bg);color:var(--cs-text-secondary);}',
-      '.frontmatter-toggle{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--cs-text-secondary);cursor:pointer;}',
-      '.frontmatter-toggle input{position:absolute;opacity:0;width:0;height:0;}',
+      '.question-toggle,.frontmatter-toggle{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--cs-text-secondary);cursor:pointer;}',
+      '.question-toggle input,.frontmatter-toggle input{position:absolute;opacity:0;width:0;height:0;}',
       '.switch-slider{width:30px;height:17px;background:var(--cs-border);border-radius:999px;position:relative;transition:all 140ms ease;flex:none;}',
       '.switch-slider:before{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;background:#fff;border-radius:50%;transition:all 140ms ease;}',
-      '.frontmatter-toggle input:checked + .switch-slider{background:var(--cs-accent);}',
-      '.frontmatter-toggle input:checked + .switch-slider:before{transform:translateX(13px);}',
+      '.question-toggle input:checked + .switch-slider,.frontmatter-toggle input:checked + .switch-slider{background:var(--cs-accent);}',
+      '.question-toggle input:checked + .switch-slider:before,.frontmatter-toggle input:checked + .switch-slider:before{transform:translateX(13px);}',
+      '.question-toggle input:focus-visible + .switch-slider,.frontmatter-toggle input:focus-visible + .switch-slider{outline:2px solid var(--cs-accent);outline-offset:2px;}',
       '.modal-body{padding:22px 28px;}',
       '.modal-footer{display:flex;flex-direction:column;gap:10px;padding:12px 20px 14px;background:var(--cs-surface);border-top:1px solid var(--cs-border);}',
       '.footer-row-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}',
@@ -490,17 +523,28 @@ window.ChatSavorCore = (function() {
       cotSelect.addEventListener('change', function() {
         thinkingMode = cotSelect.value;
         persistPref('cotMode', thinkingMode);
-        // Re-apply the thinking mode to the latest (possibly edited) body.
-        baseMarkdown = stripThinkingBlock(mdDiv.value);
-        userEdited = false;
-        markdown = effectiveMd();
-        previewDiv.innerHTML = window.ChatSavorMarkdown.render(markdown);
-        mdDiv.value = markdown;
-        mdDiv.textContent = markdown;
-        docStats.textContent = String(markdown.length) + ' 字符' + (options.turnsCount ? ' · ' + options.turnsCount + ' 轮' : '');
-        rebuildFormulas(markdown);
+        syncRenderedContent();
       });
       tabsControls.appendChild(cotSelect);
+    }
+    if (canToggleQuestion) {
+      var questionLabel = document.createElement('label');
+      questionLabel.className = 'question-toggle';
+      var questionCheck = document.createElement('input');
+      questionCheck.type = 'checkbox';
+      questionCheck.checked = includeQuestion;
+      var questionSlider = document.createElement('span');
+      questionSlider.className = 'switch-slider';
+      questionSlider.setAttribute('aria-hidden', 'true');
+      var questionText = document.createElement('span');
+      questionText.textContent = '包含提问';
+      questionLabel.appendChild(questionCheck); questionLabel.appendChild(questionSlider); questionLabel.appendChild(questionText);
+      questionCheck.addEventListener('change', function() {
+        includeQuestion = questionCheck.checked;
+        persistPref('includeQuestion', includeQuestion);
+        syncRenderedContent();
+      });
+      tabsControls.appendChild(questionLabel);
     }
     tabs.appendChild(tabsControls);
 
@@ -518,18 +562,17 @@ window.ChatSavorCore = (function() {
     mdDiv.textContent = markdown; // keeps .raw-md textContent assertions compatible
     mdDiv.style.display = 'none';
     var editTimer = null;
+    function commitEditor() {
+      if (editTimer) clearTimeout(editTimer);
+      editTimer = null;
+      userEdited = true;
+      baseMarkdown = mdDiv.value;
+      markdown = effectiveMd();
+      refreshRenderedContent();
+    }
     mdDiv.addEventListener('input', function() {
       if (editTimer) clearTimeout(editTimer);
-      editTimer = setTimeout(function() {
-        userEdited = true;
-        baseMarkdown = mdDiv.value;
-        mdDiv.textContent = mdDiv.value;
-        markdown = effectiveMd();
-        previewDiv.innerHTML = window.ChatSavorMarkdown.render(markdown);
-        docStats.textContent = String(markdown.length) + ' 字符' + (options.turnsCount ? ' · ' + options.turnsCount + ' 轮' : '');
-        rebuildFormulas(markdown);
-        editTimer = null;
-      }, 200);
+      editTimer = setTimeout(commitEditor, 200);
     });
 
     body.appendChild(previewDiv);
@@ -546,6 +589,7 @@ window.ChatSavorCore = (function() {
         if (!tabFormulas.parentNode) tabGroup.appendChild(tabFormulas);
       } else if (tabFormulas.parentNode) {
         tabFormulas.parentNode.removeChild(tabFormulas);
+        if (tabFormulas.classList.contains('active')) selectTab(tabPreview, previewDiv);
       }
       formulaDiv.innerHTML = '';
       nextFormulas.forEach(function(formula, index) {
@@ -561,6 +605,50 @@ window.ChatSavorCore = (function() {
         item.appendChild(label); item.appendChild(source); item.appendChild(copyFormula);
         formulaDiv.appendChild(item);
       });
+    }
+
+    function bindQuestionFolding() {
+      previewDiv.querySelectorAll('.cs-question-block').forEach(function(card) {
+        var questionBody = card.querySelector('.cs-question-body');
+        if (!questionBody || (questionBody.textContent.length <= 360 && questionBody.scrollHeight <= 200)) return;
+        card.classList.add('is-collapsed');
+        var expand = document.createElement('button');
+        expand.type = 'button'; expand.className = 'cs-question-expand-btn';
+        expand.textContent = '展开完整提问'; expand.setAttribute('aria-expanded', 'false');
+        expand.addEventListener('click', function() {
+          var collapsed = card.classList.toggle('is-collapsed');
+          expand.textContent = collapsed ? '展开完整提问' : '收起提问';
+          expand.setAttribute('aria-expanded', String(!collapsed));
+        });
+        card.appendChild(expand);
+      });
+    }
+
+    function refreshRenderedContent() {
+      previewDiv.innerHTML = window.ChatSavorMarkdown.render(markdown);
+      mdDiv.value = markdown;
+      mdDiv.textContent = markdown;
+      docStats.textContent = String(markdown.length) + ' 字符' + (options.turnsCount ? ' · ' + options.turnsCount + ' 轮' : '');
+      rebuildFormulas(markdown);
+      bindQuestionFolding();
+    }
+
+    function syncRenderedContent() {
+      if (editTimer) clearTimeout(editTimer);
+      editTimer = null;
+      if (userEdited || mdDiv.value !== markdown) {
+        var text = mdDiv.value;
+        var mdApi = window.ChatSavorMarkdown;
+        // Only peel wrappers that this modal added, never a lookalike in the answer.
+        if (renderedQuestion && mdApi.stripQuestionBlock) text = mdApi.stripQuestionBlock(text);
+        if (thinking && renderedThinkingMode !== 'omit') text = stripThinkingBlock(text);
+        baseMarkdown = text;
+      }
+      userEdited = false;
+      markdown = effectiveMd();
+      renderedQuestion = includeQuestion;
+      renderedThinkingMode = thinkingMode;
+      refreshRenderedContent();
     }
 
     var copyStatus = document.createElement('p');
@@ -605,6 +693,7 @@ window.ChatSavorCore = (function() {
     // Footer
     var footer = document.createElement('div');
     footer.className = 'modal-footer';
+    footer.addEventListener('click', function() { if (editTimer) commitEditor(); }, true);
 
     var btnMd = makeBtn('.md', 'btn btn-format', function() { downloadText(markdown, 'md', 'text/markdown'); });
     var btnPdf = makeBtn('.pdf', 'btn btn-format', function() {
@@ -879,6 +968,7 @@ window.ChatSavorCore = (function() {
     activeModalCleanup = closeModal;
     var mountRoot = document.body || document.documentElement;
     if (mountRoot) mountRoot.appendChild(host);
+    bindQuestionFolding();
   }
 
   // ── Helpers ──
@@ -927,6 +1017,12 @@ window.ChatSavorCore = (function() {
       'code{font-family:Consolas,Monaco,monospace}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d1d5db;padding:6px 10px}' +
       'th{background:#f6f8fa}blockquote{border-left:3px solid #667eea;margin:8pt 0;padding:4pt 12pt;background:#f8f9ff;color:#555}' +
       'img{max-width:100%}.chatsavor-math{max-width:100%;overflow-x:auto}' +
+      '.cs-question-block{margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#eef2ff;border:1px solid #dde3ff;border-left:3.5px solid #4f46e5;overflow-wrap:anywhere}' +
+      '.cs-question-header{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px;font-weight:600;color:#4f46e5}' +
+      '.cs-question-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:#4f46e5;color:#fff;font-size:11px;font-weight:700;flex:none}' +
+      '.cs-question-body{font-size:14px;line-height:1.7}.cs-question-body > *:first-child{margin-top:0}.cs-question-body > *:last-child{margin-bottom:0}' +
+      'hr.cs-qa-divider{border:0;border-top:1px dashed #cbd5e1;margin:14px 0 18px}' +
+      '@media (prefers-color-scheme:dark){.cs-question-block{background:#1e293b;border-color:#334155;border-left-color:#818cf8}.cs-question-header{color:#a5b4fc}.cs-question-badge{background:#6366f1}hr.cs-qa-divider{border-color:#475569}}' +
       '</style></head><body>' + bodyHtml + '</body></html>';
   }
 
@@ -1001,6 +1097,7 @@ window.ChatSavorCore = (function() {
     getMarked: getMarked,
     extractMarkdown: extractMarkdown,
     createSaveButton: createSaveButton,
+    createQuickCopyHandler: createQuickCopyHandler,
     injectButtonAfter: injectButtonAfter,
     showPreviewModal: showPreviewModal,
     downloadBlob: downloadBlob,

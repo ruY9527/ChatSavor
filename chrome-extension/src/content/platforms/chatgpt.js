@@ -331,16 +331,20 @@
     if (hasInjectedButton(el)) return true;
     var onClick = function() {
       var result = extractReply(el);
-      if (result && result.markdown) core.showPreviewModal(result.markdown, result.thinking ? { thinking: result.thinking } : undefined);
+      if (result && result.markdown) core.showPreviewModal(result.markdown, { thinking: result.thinking || '', question: getQuestionForReply(el) });
+    };
+    var buttonOptions = {
+      getQuestion: function() { return getQuestionForReply(el); },
+      getMarkdown: function() { return extractReply(el); }
     };
     // Keep <ol> children valid and put the action inside this message, never after the thread.
     if (el.matches('li[data-message-role="assistant"], ' + UNIT_SELECTOR)) {
-      var host = core.createSaveButton(onClick);
+      var host = core.createSaveButton(onClick, core.createQuickCopyHandler ? core.createQuickCopyHandler(el, buttonOptions) : undefined);
       host.setAttribute('data-chatsavor-owner', 'chatgpt');
       el.appendChild(host);
       return true;
     }
-    return core.injectButtonAfter(el, onClick);
+    return core.injectButtonAfter(el, onClick, buttonOptions);
   }
 
   function scan(force) {
@@ -367,23 +371,64 @@
   }
 
   function getTurns() {
-    var userSel = '[data-message-author-role="user"], [data-turn="user"], [data-message-role="user"], [data-content-search-unit-key$=":user"], [data-chatgpt-search-unit-key$=":user"]';
-    var assistantSel = '[data-message-author-role="assistant"], [data-turn="assistant"], [data-message-role="assistant"], [data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":assistant"], [data-assistant-markdown], [data-markdown-text-style="assistant-message"]';
-    var turns = [];
-    (dom ? dom.queryAll(userSel) : Array.from(document.querySelectorAll(userSel))).forEach(function(el) { turns.push({ role: 'user', element: el }); });
-    findResponseElements().forEach(function(el) { turns.push({ role: 'assistant', element: el }); });
+    var replies = findResponseElements();
+    var users = deduplicate(dom ? dom.queryAll(USER_SELECTOR) : Array.from(document.querySelectorAll(USER_SELECTOR))).filter(function(el) {
+      return isVisible(el) && !(dom ? dom.closest(el, EXCLUDED_SELECTOR) : el.closest(EXCLUDED_SELECTOR)) &&
+        !el.querySelector(ASSISTANT_SELECTOR) &&
+        !replies.some(function(reply) { return contains(el, reply); });
+    });
+    var turns = users.filter(function(el) {
+      return !users.some(function(other) { return other !== el && contains(other, el); });
+    }).map(function(el) { return { role: 'user', element: el }; });
+    replies.forEach(function(el) { turns.push({ role: 'assistant', element: el }); });
     var seen = new Set();
     turns = turns.filter(function(turn) {
       if (seen.has(turn.element)) return false;
       seen.add(turn.element);
       return isVisible(turn.element);
     });
-    turns.sort(function(a, b) { return dom ? dom.compare(a.element, b.element) : 0; });
+    turns.sort(function(a, b) { return compare(a.element, b.element); });
     return turns;
   }
 
+  function contains(a, b) { return dom ? dom.contains(a, b) : a.contains(b); }
+  function compare(a, b) {
+    if (dom) return dom.compare(a, b);
+    return a === b ? 0 : a.compareDocumentPosition(b) & 4 ? -1 : 1;
+  }
+
+  function findQuestionElement(replyEl) {
+    if (!replyEl) return null;
+    var turns = getTurns();
+    var idx = turns.findIndex(function(t) { return t.element === replyEl; });
+    if (idx < 0) idx = turns.findIndex(function(t) { return contains(t.element, replyEl) || contains(replyEl, t.element); });
+    if (idx >= 0) {
+      for (var i = idx - 1; i >= 0; i--) if (turns[i].role === 'user') return turns[i].element;
+      return null;
+    }
+    var previous = null;
+    turns.forEach(function(t) { if (t.role === 'user' && compare(t.element, replyEl) < 0) previous = t.element; });
+    return previous;
+  }
+
+  function extractQuestion(userEl) {
+    if (!userEl) return '';
+    var clone = dom ? dom.clone(userEl) : userEl.cloneNode(true);
+    if (clone.matches && clone.matches('li[data-message-role="user"]')) {
+      var content = document.createElement('div');
+      while (clone.firstChild) content.appendChild(clone.firstChild);
+      clone = content;
+    }
+    clone.querySelectorAll('.ai-saver-host, .ai-saver-modal-host, .ai-saver-select-host, .ai-saver-select-mark, button, [role="button"], .sr-only, [aria-hidden="true"], h4[data-conversation-role], h5[data-conversation-role], [data-message-actions], [data-message-content-controls], [data-foundation-type*="action-bar"], [class*="message-action-bar"]').forEach(function(node) { node.remove(); });
+    var result = core.extractMarkdown(clone);
+    return String(result && result.markdown || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function getQuestionForReply(replyEl) { return extractQuestion(findQuestionElement(replyEl)); }
+
   window.ChatSavorChatGPTAdapter = {
     platform: 'chatgpt', version: version, core: core, scan: scan, getResponses: findResponseElements, getTurns: getTurns, extractMarkdown: extractReply,
+    findQuestionElement: findQuestionElement, extractQuestion: extractQuestion, getQuestionForReply: getQuestionForReply,
     dispose: function() { scanTimers.forEach(function(id) { clearTimeout(id); clearInterval(id); }); },
     diagnostics: function() {
       var nodes = dom ? dom.queryAll(ASSISTANT_SELECTOR) : Array.from(document.querySelectorAll(ASSISTANT_SELECTOR));

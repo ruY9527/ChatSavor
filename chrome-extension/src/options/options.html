@@ -94,6 +94,18 @@
         <select id="cotMode"><option value="omit">不包含</option><option value="details">折叠块</option><option value="callout">Obsidian Callout</option></select>
       </div>
       <div class="setting-row">
+        <div class="setting-text"><div class="title">默认包含用户提问</div><div class="desc">单条回复预览、快捷复制与导出时，自动附带对应的用户提问</div></div>
+        <label class="switch"><input type="checkbox" id="includeQuestion" aria-label="默认包含用户提问"><span class="switch-slider" aria-hidden="true"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-text"><div class="title">提问排版样式</div></div>
+        <select id="questionStyle" aria-label="提问排版样式">
+          <option value="callout">问题卡片（Obsidian Callout，推荐）</option>
+          <option value="heading">章节标题（## 提问 / ## 回答）</option>
+          <option value="quote">极简引用（&gt; **提问**：...）</option>
+        </select>
+      </div>
+      <div class="setting-row">
         <div class="setting-text"><div class="title">Obsidian Vault 名称 & 保存目录</div></div>
         <div class="row">
           <input type="text" id="vault" placeholder="Vault 名称">

@@ -133,11 +133,14 @@
     return !!(el.nextElementSibling && el.nextElementSibling.classList && el.nextElementSibling.classList.contains('ai-saver-host'));
   }
 
-  function mountButton(el, onClick) {
+  function mountButton(el, onClick, ctx) {
     if (!core) return false;
     if (hasButton(el)) return false;
     if (!el.parentElement) return false;
-    var host = core.createSaveButton(onClick);
+    var host = core.createSaveButton(onClick, core.createQuickCopyHandler ? core.createQuickCopyHandler(el, {
+      getQuestion: function() { return ctx.getQuestionForReply(el); },
+      getMarkdown: function() { return extractReply(el, ctx); }
+    }) : undefined);
     host.setAttribute('data-chatsavor-owner', 'doubao');
     // Persistently visible: insert right after the assistant body row, never inside
     // an opacity-0 action bar or a BlueprintJS overflow list.

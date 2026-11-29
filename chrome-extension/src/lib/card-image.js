@@ -10,11 +10,11 @@
   var MAX_CANVAS_SIDE = 16000;
 
   var THEMES = {
-    light: { name: '极简白', canvas: '#f1f5f9', bg: '#ffffff', text: '#1e293b', muted: '#64748b',
+    light: { name: '极简白', canvas: '#f1f5f9', bg: '#ffffff', text: '#1e293b', muted: '#64748b', qBg: '#f5f7ff', qBorder: '#dde3ff',
       code: '#f8fafc', border: '#e2e8f0', accent: '#667eea', font: '-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif', titleFont: '-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif' },
-    dark: { name: '深邃夜', canvas: '#020617', bg: '#0f172a', text: '#e2e8f0', muted: '#94a3b8',
+    dark: { name: '深邃夜', canvas: '#020617', bg: '#0f172a', text: '#e2e8f0', muted: '#94a3b8', qBg: '#1e293b', qBorder: '#334155',
       code: '#1e293b', border: '#334155', accent: '#818cf8', font: '-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif', titleFont: '-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif' },
-    paper: { name: '学术暖纸', canvas: '#efeae1', bg: '#fbf8f1', text: '#292524', muted: '#78716c',
+    paper: { name: '学术暖纸', canvas: '#efeae1', bg: '#fbf8f1', text: '#292524', muted: '#78716c', qBg: '#f4efe4', qBorder: '#e2d9c5',
       code: '#f3eee3', border: '#e5dec9', accent: '#9a3412', font: 'Georgia,"Source Han Serif SC","Songti SC",serif', titleFont: 'Georgia,"Source Han Serif SC","Songti SC",serif' },
   };
 
@@ -187,6 +187,13 @@
       s('code', 'font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:13.5px;background:' + theme.code + ';padding:2px 5px;border-radius:4px;'),
       s('pre code', 'background:transparent;padding:0;border-radius:0;'),
       s('blockquote', 'border-left:4px solid ' + theme.accent + ';background:' + theme.code + ';padding:8px 14px;border-radius:0 8px 8px 0;color:' + theme.muted + ';margin:12px 0;'),
+      s('.cs-question-block', 'margin:0 0 20px;padding:16px 18px;border:1px solid ' + theme.qBorder + ';border-left:4px solid ' + theme.accent + ';border-radius:12px;background:' + theme.qBg + ';'),
+      s('.cs-question-header', 'display:flex;align-items:center;gap:8px;margin-bottom:10px;color:' + theme.accent + ';font-size:12px;font-weight:700;'),
+      s('.cs-question-badge', 'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:' + theme.accent + ';color:#fff;font-size:12px;font-weight:700;flex:none;'),
+      s('.cs-question-body > p', 'font-size:15px;line-height:1.78;color:' + theme.text + ';'),
+      s('.cs-question-body > *:first-child', 'margin-top:0;'),
+      s('.cs-question-body > *:last-child', 'margin-bottom:0;'),
+      s('hr.cs-qa-divider', 'border:0;border-top:1px dashed ' + theme.border + ';margin:16px 0 20px;'),
       s('table', 'width:100%;border-collapse:collapse;table-layout:fixed;margin:14px 0;font-size:13.5px;'),
       s('th, td', 'border:1px solid ' + theme.border + ';padding:8px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;'),
       s('th', 'background:' + theme.code + ';font-weight:600;'),

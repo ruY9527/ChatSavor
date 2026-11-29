@@ -149,7 +149,12 @@
       return !!direct || !!(el && el.nextElementSibling && el.nextElementSibling.classList && el.nextElementSibling.classList.contains('ai-saver-host'));
     }
 
-    function defaultMountButton(el, onClick) { return core ? core.injectButtonAfter(el, onClick) : false; }
+    function defaultMountButton(el, onClick) {
+      return core ? core.injectButtonAfter(el, onClick, {
+        getQuestion: function () { return getQuestionForReply(el); },
+        getMarkdown: function () { return (config.extractReply || defaultExtractReply)(el, ctx); }
+      }) : false;
+    }
 
     function passesFilters(el, fromTurn) {
       if (!el || !isVisible(el)) return false;
@@ -196,18 +201,64 @@
     function getTurns() {
       if (config.isActiveRoute && !route()) return [];
       if (config.getTurns) return config.getTurns(ctx) || [];
-      var turns = [];
-      if (userSelector) queryAll(dom, userSelector).forEach(function (el) { turns.push({ role: 'user', element: el }); });
-      getResponses().forEach(function (el) { turns.push({ role: 'assistant', element: el }); });
+      var responses = getResponses();
+      // Explicit assistant roles still identify an over-broad user wrapper even
+      // when the response scanner rejected that subtree for being inside a user.
+      var assistantNodes = responses.concat(queryAll(dom, 'model-response, [data-message-author-role="assistant"], [data-message-role="assistant"], [data-role="assistant"], [data-turn="assistant"], [data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":assistant"]'));
+      var users = userSelector ? queryAll(dom, userSelector).filter(function (el) {
+        return isVisible(el) && !closest(dom, el, excludedSelector) &&
+          !assistantNodes.some(function (reply) { return dom ? dom.contains(el, reply) : el.contains(reply); });
+      }) : [];
+      var turns = removeNested(deduplicate(users)).map(function (el) { return { role: 'user', element: el }; });
+      responses.forEach(function (el) { turns.push({ role: 'assistant', element: el }); });
       var seen = new Set();
       var unique = turns.filter(function (turn) {
         if (seen.has(turn.element)) return false;
         seen.add(turn.element);
         return isVisible(turn.element);
       });
-      unique.sort(function (a, b) { return dom ? dom.compare(a.element, b.element) : 0; });
+      unique.sort(function (a, b) { return compare(a.element, b.element); });
       return unique;
     }
+
+    function compare(a, b) {
+      if (dom) return dom.compare(a, b);
+      if (a === b) return 0;
+      return a.compareDocumentPosition(b) & 4 ? -1 : 1;
+    }
+
+    function contains(a, b) { return dom ? dom.contains(a, b) : a.contains(b); }
+
+    function findQuestionElement(replyEl) {
+      if (!replyEl) return null;
+      if (config.findQuestion) return config.findQuestion(replyEl, ctx) || null;
+      var turns = getTurns();
+      var idx = turns.findIndex(function (t) { return t.element === replyEl; });
+      if (idx < 0) idx = turns.findIndex(function (t) {
+        return contains(t.element, replyEl) || contains(replyEl, t.element);
+      });
+      if (idx >= 0) {
+        for (var i = idx - 1; i >= 0; i--) if (turns[i].role === 'user') return turns[i].element;
+        return null;
+      }
+      var previous = null;
+      turns.forEach(function (t) {
+        if (t.role === 'user' && compare(t.element, replyEl) < 0) previous = t.element;
+      });
+      return previous;
+    }
+
+    function extractQuestion(userEl) {
+      if (!userEl) return '';
+      if (config.extractQuestion) return String(config.extractQuestion(userEl, ctx) || '').trim();
+      var clone = dom ? dom.clone(userEl) : userEl.cloneNode(true);
+      clone.querySelectorAll('.ai-saver-host, .ai-saver-modal-host, .ai-saver-select-host, .ai-saver-select-mark, button, [role="button"], .sr-only, [aria-hidden="true"], h4[data-conversation-role], h5[data-conversation-role], [data-message-actions], [data-message-content-controls], [data-foundation-type*="action-bar"], [class*="message-action-bar"]').forEach(function (node) { node.remove(); });
+      var result = core && core.extractMarkdown(clone);
+      return String(result && result.markdown || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function getQuestionForReply(replyEl) { return extractQuestion(findQuestionElement(replyEl)); }
+    ctx.getQuestionForReply = getQuestionForReply;
 
     function chatRoot() {
       return config.getChatRoot ? (config.getChatRoot(ctx) || document) : document;
@@ -220,7 +271,7 @@
         if (result && config.extractThinking) {
           try { result.thinking = config.extractThinking(el, ctx) || ''; } catch (ignored) {}
         }
-        if (result && result.markdown && core) core.showPreviewModal(result.markdown, result.thinking ? { thinking: result.thinking } : undefined);
+        if (result && result.markdown && core) core.showPreviewModal(result.markdown, { thinking: result.thinking || '', question: getQuestionForReply(el) });
       };
       var mount = config.mountButton || defaultMountButton;
       mount(el, onClick, ctx);
@@ -297,6 +348,9 @@
       scan: scan,
       getResponses: getResponses,
       getTurns: getTurns,
+      findQuestionElement: findQuestionElement,
+      extractQuestion: extractQuestion,
+      getQuestionForReply: getQuestionForReply,
       extractMarkdown: function (el) {
         var extract = config.extractReply || defaultExtractReply;
         var result = extract(el, ctx);

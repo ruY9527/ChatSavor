@@ -390,7 +390,49 @@ window.ChatSavorMarkdown = (function() {
             (/^(?:href|src)$/.test(attribute.name) && !safeBase64Image && /^[a-z][a-z0-9+.-]*:/i.test(url) && !/^(?:https?|mailto|tel):/i.test(url))) node.removeAttribute(attribute.name);
       });
     });
+    enhanceQuestionCallouts(root);
     return root.innerHTML;
+  }
+
+  // Runs only after sanitization. Move safe nodes rather than rebuilding their HTML,
+  // so paragraphs, code, lists and MathML retain their structure and source.
+  function enhanceQuestionCallouts(root) {
+    Array.from(root.querySelectorAll('blockquote')).forEach(function(quote) {
+      var first = quote.firstElementChild;
+      if (!first || first.tagName !== 'P' || !/^\[!question\](?:\s|$)/i.test(first.textContent)) return;
+      var walker = document.createTreeWalker(first, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      var node, boundary = false, title = '';
+      var range = document.createRange();
+      range.setStart(first, 0);
+      while ((node = walker.nextNode())) {
+        if (node.nodeType === 1 && node.tagName === 'BR') {
+          range.setEndAfter(node); boundary = true; break;
+        }
+        if (node.nodeType === 3) {
+          var newline = node.nodeValue.indexOf('\n');
+          title += newline < 0 ? node.nodeValue : node.nodeValue.slice(0, newline);
+          if (newline >= 0) { range.setEnd(node, newline + 1); boundary = true; break; }
+        }
+      }
+      if (boundary) range.deleteContents();
+      else first.remove();
+      if (first.parentNode && !first.textContent.trim() && !first.querySelector('img, math, code')) first.remove();
+      var card = document.createElement('div');
+      card.className = 'cs-question-block';
+      var header = document.createElement('div');
+      header.className = 'cs-question-header';
+      var badge = document.createElement('span');
+      badge.className = 'cs-question-badge'; badge.textContent = 'Q';
+      var label = document.createElement('span');
+      label.className = 'cs-question-label'; label.textContent = title.replace(/^\[!question\]\s*/i, '').trim() || '提问';
+      header.appendChild(badge); header.appendChild(label);
+      var body = document.createElement('div');
+      body.className = 'cs-question-body';
+      while (quote.firstChild) body.appendChild(quote.firstChild);
+      card.appendChild(header); card.appendChild(body);
+      quote.replaceWith(card);
+      if (card.nextElementSibling && card.nextElementSibling.tagName === 'HR') card.nextElementSibling.classList.add('cs-qa-divider');
+    });
   }
 
   function render(markdown) {
@@ -465,5 +507,33 @@ window.ChatSavorMarkdown = (function() {
     return block + '\n\n' + String(markdown || '');
   }
 
-  return { extract: extract, getTurndown: getTurndown, getMarked: getMarked, render: render, getFormulas: getFormulas, copy: copy, copyText: copyText, collectCitations: collectCitations, footnotes: footnotes, applyThinkingMode: applyThinkingMode };
+  function toBlockquoteLines(text) {
+    return text.split('\n').map(function(line) { return line ? '> ' + line : '>'; }).join('\n');
+  }
+
+  function applyQuestionMode(markdown, question, enabled, style) {
+    if (!enabled || !question || !String(question).trim()) return markdown;
+    var text = String(question).replace(/\r\n?/g, '\n').trim();
+    var answer = String(markdown || '');
+    if (style === 'heading') return '## 提问\n\n' + text + '\n\n---\n\n## 回答\n\n' + answer;
+    if (style === 'quote') return (text.indexOf('\n') < 0 ? '> **提问**：' + text : '> **提问**：\n' + toBlockquoteLines(text)) + '\n\n' + answer;
+    return '> [!question] 提问\n' + toBlockquoteLines(text) + '\n\n---\n\n' + answer;
+  }
+
+  function stripQuestionBlock(markdown) {
+    var original = String(markdown || '');
+    var text = original.replace(/\r\n?/g, '\n').replace(/^(?:[ \t]*\n)+/, '');
+    var patterns = [
+      /^> \[!question\] 提问[^\S\n]*(?:\n>[^\n]*)*(?:\n|$)(?:[ \t]*\n)*(?:---[ \t]*(?:\n|$))?/,
+      /^## 提问[ \t]*\n[\s\S]*?\n---[ \t]*\n+## 回答[ \t]*(?:\n+|$)/,
+      /^> \*\*提问\*\*：[^\n]*(?:\n>[^\n]*)*(?:\n|$)/
+    ];
+    for (var i = 0; i < patterns.length; i++) {
+      var match = patterns[i].exec(text);
+      if (match) return text.slice(match[0].length).replace(/^(?:[ \t]*\n)+/, '');
+    }
+    return original;
+  }
+
+  return { extract: extract, getTurndown: getTurndown, getMarked: getMarked, render: render, getFormulas: getFormulas, copy: copy, copyText: copyText, collectCitations: collectCitations, footnotes: footnotes, applyThinkingMode: applyThinkingMode, applyQuestionMode: applyQuestionMode, stripQuestionBlock: stripQuestionBlock };
 })();
