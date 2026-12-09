@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatSavor — 把 AI 深度对话，炼成永久的高保真知识资产</title>
+  <meta name="description" content="ChatSavor 是一款 100% 本地离线运行的 Chrome 扩展，支持 ChatGPT、Claude、DeepSeek 等 13+ AI 平台，一键高保真导出 Markdown、原生公式 Word(.docx)、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图。" />
+  <meta property="og:title" content="ChatSavor — AI 对话高保真提取与多格式导出神器" />
+  <meta property="og:description" content="13+ AI 平台 · 10+ 导出格式 · 原生 OMML 公式 · 本地可逆脱敏 · Obsidian 多库直写 · 100% 离线零构建。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ruy9527.github.io/ChatSavor/" />
+  <meta property="og:image" content="https://ruy9527.github.io/ChatSavor/assets/icon128.png" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon128.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Ambient Background Layers -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="aurora aurora-3"></div>
+    <div class="grid-overlay"></div>
+    <div class="noise-overlay"></div>
+  </div>
+
+  <!-- Floating Glass Navbar -->
+  <header class="navbar" id="navbar">
+    <div class="nav-inner">
+      <a href="#top" class="brand" aria-label="ChatSavor Home">
+        <img src="./assets/icon.svg" alt="ChatSavor Logo" class="brand-logo" width="30" height="30" />
+        <span class="brand-name">ChatSavor</span>
+        <span class="version-pill">v2.0.6</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#platforms" data-i18n="nav.platforms">支持平台</a>
+        <a href="#formats" data-i18n="nav.formats">导出格式</a>
+        <a href="#features" data-i18n="nav.features">硬核能力</a>
+        <a href="#security" data-i18n="nav.security">隐私安全</a>
+        <a href="#install" data-i18n="nav.install">快速安装</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="icon-btn lang-btn" id="langToggle" type="button" title="Switch Language" aria-label="Switch Language">
+          <span class="lang-label">EN</span>
+        </button>
+        <button class="icon-btn theme-btn" id="themeToggle" type="button" title="Toggle Theme" aria-label="Toggle Theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <a href="https://github.com/ruY9527/ChatSavor" target="_blank" rel="noopener noreferrer" class="btn-ghost nav-github">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="#install" class="btn-primary btn-sm" data-i18n="nav.cta">免费安装</a>
+      </div>
+
+      <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+
+    <!-- Mobile Drawer -->
+    <div class="mobile-drawer" id="mobileDrawer">
+      <a href="#platforms" data-i18n="nav.platforms">支持平台</a>
+      <a href="#formats" data-i18n="nav.formats">导出格式</a>
+      <a href="#features" data-i18n="nav.features">硬核能力</a>
+      <a href="#security" data-i18n="nav.security">隐私安全</a>
+      <a href="#install" data-i18n="nav.install">快速安装</a>
+      <div class="mobile-drawer-actions">
+        <a href="https://github.com/ruY9527/ChatSavor" target="_blank" rel="noopener noreferrer" class="btn-ghost">GitHub</a>
+        <a href="#install" class="btn-primary btn-sm" data-i18n="nav.cta">免费安装</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ==================== HERO SECTION ==================== -->
+    <section class="hero section">
+      <div class="container">
+        <div class="hero-copy reveal">
+          <div class="status-badge">
+            <span class="pulse-dot"></span>
+            <span data-i18n="hero.badge">v2.0.6 · 100% 本地离线 · 425/425 回归测试通过</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span data-i18n="hero.title1">把每一场 AI 深度对话，</span><br />
+            <span class="gradient-text" data-i18n="hero.title2">炼成永久的高保真知识资产</span>
+          </h1>
+
+          <p class="hero-subtitle" data-i18n="hero.subtitle">
+            零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek 等 13+ AI 平台，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。
+          </p>
+
+          <div class="hero-ctas">
+            <a href="#install" class="btn-primary btn-lg btn-glow">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="hero.ctaInstall">立即安装 Chrome 扩展</span>
+            </a>
+            <a href="https://github.com/ruY9527/ChatSavor" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-lg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+              <span data-i18n="hero.ctaGithub">查看 GitHub 源码</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Interactive Live Workbench Simulator -->
+        <div class="workbench-shell reveal" id="heroWorkbench">
+          <div class="workbench-glow" aria-hidden="true"></div>
+
+          <!-- Simulated Floating In-Page Dual Capsule -->
+          <div class="capsule-demo-bar">
+            <span class="capsule-hint" data-i18n="hero.capsuleHint">模拟页内交互：试试点击下方拨杆或导出格式</span>
+            <div class="dual-capsule" role="group" aria-label="ChatSavor Dual Capsule">
+              <span class="capsule-btn active">
+                <img src="./assets/icon.svg" alt="" width="14" height="14" />
+                <span data-i18n="hero.capsulePreview">导出 / 预览</span>
+              </span>
+              <span class="capsule-divider"></span>
+              <button class="capsule-btn" id="heroCopyMdBtn" type="button" data-i18n="hero.capsuleCopy">复制 MD</button>
+            </div>
+          </div>
+
+          <div class="workbench-window">
+            <!-- Top Bar -->
+            <div class="wb-topbar">
+              <div class="wb-window-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="wb-title">
+                  <img src="./assets/icon.svg" alt="" width="16" height="16" />
+                  <span>ChatSavor Workbench</span>
+                  <span class="wb-tag">DeepSeek R1</span>
+                </span>
+              </div>
+
+              <div class="wb-controls">
+                <label class="wb-toggle" title="Include Question">
+                  <input type="checkbox" id="wbIncludeQ" checked />
+                  <span class="toggle-track"></span>
+                  <span data-i18n="wb.includeQ">包含提问</span>
+                </label>
+
+                <label class="wb-toggle" title="Show CoT">
+                  <input type="checkbox" id="wbShowCot" checked />
+                  <span class="toggle-track"></span>
+                  <span data-i18n="wb.cot">思考过程</span>
+                </label>
+
+                <label class="wb-toggle wb-toggle-redact" title="Privacy Redaction">
+                  <input type="checkbox" id="wbRedact" checked />
+                  <span class="toggle-track"></span>
+                  <span data-i18n="wb.redact">隐私脱敏</span>
+                  <span class="redact-badge" id="wbRedactBadge" data-i18n="wb.redactCount">已脱敏 2 处</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Workbench Body -->
+            <div class="wb-body">
+              <!-- Live Output Viewport -->
+              <div class="wb-viewport" id="wbViewport">
+                <!-- Populated dynamically by app.js -->
+              </div>
+
+              <!-- Side Inspector Info -->
+              <aside class="wb-inspector">
+                <div class="inspector-section">
+                  <div class="inspector-label" data-i18n="wb.activeFormat">当前输出形态</div>
+                  <div class="inspector-value" id="wbFormatTitle">Markdown (.md)</div>
+                  <p class="inspector-desc" id="wbFormatDesc">
+                    纯净 Markdown 源码，自动附带 YAML Frontmatter、保留公式与代码块语言标注。
+                  </p>
+                </div>
+
+                <div class="inspector-section">
+                  <div class="inspector-label" data-i18n="wb.detectedAssets">智能识别内容</div>
+                  <div class="asset-chips">
+                    <span class="asset-chip chip-cyan">∑ LaTeX (2)</span>
+                    <span class="asset-chip chip-purple">&lt;/&gt; Python (1)</span>
+                    <span class="asset-chip chip-green" id="wbInspectorShield">🛡 2 敏感词</span>
+                  </div>
+                </div>
+
+                <div class="inspector-section">
+                  <div class="inspector-label" data-i18n="wb.filenamePreview">模板文件名预览</div>
+                  <code class="filename-pill" id="wbFilename">2026-12-09_DeepSeek_Transformer_Attention.md</code>
+                </div>
+              </aside>
+            </div>
+
+            <!-- Two-Tier Bottom Action Bar -->
+            <div class="wb-bottombar">
+              <div class="wb-format-tabs" role="tablist" aria-label="Export formats">
+                <button class="fmt-btn active" data-format="md" role="tab" aria-selected="true">.md</button>
+                <button class="fmt-btn" data-format="docx" role="tab" aria-selected="false">.docx <span class="fmt-mini">OMML</span></button>
+                <button class="fmt-btn" data-format="pdf" role="tab" aria-selected="false">.pdf</button>
+                <button class="fmt-btn" data-format="tex" role="tab" aria-selected="false">.tex</button>
+                <button class="fmt-btn" data-format="epub" role="tab" aria-selected="false">.epub</button>
+                <button class="fmt-btn" data-format="slides" role="tab" aria-selected="false">.slides.html</button>
+                <button class="fmt-btn" data-format="card" role="tab" aria-selected="false" data-i18n="wb.cardBtn">长图卡片</button>
+              </div>
+              <div class="wb-quick-actions">
+                <span class="wb-pill-action">Obsidian URI</span>
+                <span class="wb-pill-action" data-i18n="wb.localVault">直写本地库</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trust Metrics Strip -->
+        <div class="metrics-strip reveal">
+          <div class="metric-item">
+            <span class="metric-num">13+</span>
+            <span class="metric-label" data-i18n="metrics.platforms">专用 AI 平台适配器</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+            <span class="metric-num">10+</span>
+            <span class="metric-label" data-i18n="metrics.formats">高保真导出格式</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+            <span class="metric-num">0</span>
+            <span class="metric-label" data-i18n="metrics.network">外部服务器与云端请求</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+            <span class="metric-num">425/425</span>
+            <span class="metric-label" data-i18n="metrics.tests">JSDOM 真行为回归测试</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PLATFORMS MARQUEE ==================== -->
+    <section class="section platforms-section" id="platforms">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow" data-i18n="platforms.eyebrow">UNIVERSAL COMPATIBILITY</span>
+          <h2 class="section-title" data-i18n="platforms.title">一次安装，打通 13+ 海内外主流 AI 平台</h2>
+          <p class="section-desc" data-i18n="platforms.desc">
+            每个平台均有深度定制的 DOM 适配器，精准识别流式输出、公式节点、思考过程与参考脚注；小众或自建站点更可通过「可视化规则拾取器」2 步无缝接入。
+          </p>
+        </div>
+      </div>
+
+      <!-- Dual-Track Smooth Marquee -->
+      <div class="marquee-wrapper reveal" aria-label="Supported AI Platforms">
+        <div class="marquee-track track-left">
+          <div class="marquee-group">
+            <span class="platform-pill"><span class="p-dot" style="--c:#10a37f"></span>ChatGPT</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#d97757"></span>Claude</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#4285f4"></span>Gemini</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#8ab4f8"></span>Google AI Studio</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#20b8cd"></span>Perplexity</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#e5e7eb"></span>Grok (x.com)</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#a855f7"></span>Poe</span>
+          </div>
+          <div class="marquee-group" aria-hidden="true">
+            <span class="platform-pill"><span class="p-dot" style="--c:#10a37f"></span>ChatGPT</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#d97757"></span>Claude</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#4285f4"></span>Gemini</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#8ab4f8"></span>Google AI Studio</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#20b8cd"></span>Perplexity</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#e5e7eb"></span>Grok (x.com)</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#a855f7"></span>Poe</span>
+          </div>
+        </div>
+
+        <div class="marquee-track track-right">
+          <div class="marquee-group">
+            <span class="platform-pill"><span class="p-dot" style="--c:#4d6bfe"></span>DeepSeek</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#38bdf8"></span>豆包 Doubao</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f8fafc"></span>Kimi</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#22c55e"></span>腾讯元宝 Yuanbao</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#6366f1"></span>智谱清言 ChatGLM</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#a78bfa"></span>Qwen</span>
+          </div>
+          <div class="marquee-group" aria-hidden="true">
+            <span class="platform-pill"><span class="p-dot" style="--c:#4d6bfe"></span>DeepSeek</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#38bdf8"></span>豆包 Doubao</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f8fafc"></span>Kimi</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#22c55e"></span>腾讯元宝 Yuanbao</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#6366f1"></span>智谱清言 ChatGLM</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#a78bfa"></span>Qwen</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Rule Picker Mini Showcase -->
+      <div class="container">
+        <div class="picker-banner spotlight-card reveal">
+          <div class="picker-info">
+            <span class="tag-pill tag-purple" data-i18n="picker.tag">任意站点扩展</span>
+            <h3 data-i18n="picker.title">可视化站点规则拾取器 · 2 次点击适配任何 AI 网页</h3>
+            <p data-i18n="picker.desc">
+              遇到企业内部 AI 助手或小众镜像站？打开弹窗点击「站点规则拾取」，在页面点选 AI 回复容器与提问区域，自动生成语义化 CSS 选择器并即时生效，无需手写代码。
+            </p>
+          </div>
+          <div class="picker-visual">
+            <div class="picker-mock-dom">
+              <div class="picker-box picker-user" data-step="2">
+                <span class="picker-label">User Prompt</span>
+                <span class="picker-selector">.chat-msg[data-role="user"]</span>
+              </div>
+              <div class="picker-box picker-ai active" data-step="1">
+                <span class="picker-label">AI Response · Selected ✓</span>
+                <span class="picker-selector">article.assistant-markdown</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FORMAT PLAYGROUND ==================== -->
+    <section class="section formats-section" id="formats">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow" data-i18n="formats.eyebrow">MULTI-FORMAT ALCHEMY</span>
+          <h2 class="section-title" data-i18n="formats.title">一站式多格式炼金台，每一种都做到出版级</h2>
+          <p class="section-desc" data-i18n="formats.desc">
+            告别复制粘贴格式错乱、公式变乱码、图片外链失效。点击下方标签，直观感受 ChatSavor 为不同工作流打磨的专属导出引擎。
+          </p>
+        </div>
+
+        <div class="playground-card reveal">
+          <div class="pg-tabs" role="tablist">
+            <button class="pg-tab active" data-pg="academic" role="tab" aria-selected="true" data-i18n="pg.tabAcademic">Word 原生公式 & LaTeX</button>
+            <button class="pg-tab" data-pg="cards" role="tab" aria-selected="false" data-i18n="pg.tabCards">三主题高清长图卡片</button>
+            <button class="pg-tab" data-pg="epub" role="tab" aria-selected="false" data-i18n="pg.tabEpub">EPUB 3.0 & 离线幻灯片</button>
+            <button class="pg-tab" data-pg="pdf" role="tab" aria-selected="false" data-i18n="pg.tabPdf">洁净 PDF & 离线含图 ZIP</button>
+            <button class="pg-tab" data-pg="structured" role="tab" aria-selected="false" data-i18n="pg.tabStructured">代码打包 & 表格提取</button>
+          </div>
+
+          <div class="pg-stage">
+            <!-- Panel 1: Academic Word OMML & LaTeX -->
+            <div class="pg-panel active" id="pg-academic">
+              <div class="pg-split">
+                <div class="pg-text">
+                  <h3 data-i18n="pg.academicTitle">零依赖原生 OOXML + Overleaf 论文直出</h3>
+                  <ul class="feature-list">
+                    <li data-i18n="pg.academic1">Word (.docx) 内置 <strong>OMML 数学公式引擎</strong>，分式、上下标、根式、∑/∏ 运算符与矩阵导出后在 Word 中可直接双击编辑。</li>
+                    <li data-i18n="pg.academic2">SVG / WebP / 外链图表走异步高清 PNG 管线直接嵌入 <code>word/media/</code>，表格支持自动表头重复。</li>
+                    <li data-i18n="pg.academic3">LaTeX (.tex) 预设 <code>xelatex + ctexart</code>，自动转义正文特殊字符且零破坏保留公式源码，生成 <code>booktabs + longtable</code> 跨页三线表。</li>
+                  </ul>
+                </div>
+                <div class="pg-demo-box">
+                  <div class="math-compare">
+                    <div class="math-box">
+                      <span class="mini-badge">Word Native OMML (&lt;m:oMathPara&gt;)</span>
+                      <div class="math-rendered">
+                        <span class="math-fn">Attention</span>(<i>Q, K, V</i>) = <span class="math-fn">softmax</span><span class="math-paren">(</span><span class="math-frac"><span class="num"><i>QK</i><sup>T</sup></span><span class="den">√<i>d<sub>k</sub></i></span></span><span class="math-paren">)</span><i>V</i>
+                      </div>
+                      <span class="math-status">✓ Editable Equation Object in Microsoft Word</span>
+                    </div>
+                    <div class="math-box code-tone">
+                      <span class="mini-badge">Overleaf Ready (.tex)</span>
+                      <pre><code>% !TEX program = xelatex
+\documentclass[11pt,a4paper]{ctexart}
+\usepackage{amsmath, booktabs, longtable}
+\[ \mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V \]</code></pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: Long-Image Cards Live Customizer -->
+            <div class="pg-panel" id="pg-cards">
+              <div class="pg-split">
+                <div class="pg-text">
+                  <h3 data-i18n="pg.cardsTitle">2× Retina 高清长图，小红书 3:4 智能分片</h3>
+                  <p class="pg-subtext" data-i18n="pg.cardsDesc">
+                    严格 1:1 视口不变量绝不纵向拉伸，外链图片自动转 Base64 防止丢图。试试切换右侧卡片的主题与比例：
+                  </p>
+                  <div class="card-controls">
+                    <div class="control-row">
+                      <span class="ctrl-label" data-i18n="pg.themeLabel">主题皮肤</span>
+                      <div class="ctrl-pills" id="cardThemePills">
+                        <button class="ctrl-pill active" data-card-theme="light" data-i18n="pg.themeLight">极简白</button>
+                        <button class="ctrl-pill" data-card-theme="dark" data-i18n="pg.themeDark">深邃夜</button>
+                        <button class="ctrl-pill" data-card-theme="warm" data-i18n="pg.themeWarm">学术暖纸</button>
+                      </div>
+                    </div>
+                    <div class="control-row">
+                      <span class="ctrl-label" data-i18n="pg.ratioLabel">比例预设</span>
+                      <div class="ctrl-pills" id="cardRatioPills">
+                        <button class="ctrl-pill active" data-card-ratio="xhs" data-i18n="pg.ratioXhs">小红书 3:4</button>
+                        <button class="ctrl-pill" data-card-ratio="mobile" data-i18n="pg.ratioMobile">手机 480</button>
+                        <button class="ctrl-pill" data-card-ratio="desktop" data-i18n="pg.ratioDesktop">标准 760</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="pg-demo-box card-stage">
+                  <div class="long-card theme-light ratio-xhs" id="liveLongCard">
+                    <div class="lc-q-callout">
+                      <span class="lc-q-badge">Q</span>
+                      <span data-i18n="pg.cardSampleQ">用一句话讲清楚为什么 Transformer 比 RNN 更适合并行训练？</span>
+                    </div>
+                    <div class="lc-body">
+                      <h4 data-i18n="pg.cardSampleH">核心差异：自注意力机制</h4>
+                      <p data-i18n="pg.cardSampleP">RNN 必须按时间步顺序计算隐藏状态，而 Transformer 通过自注意力一次性计算序列内任意两个 Token 的相关性，彻底打破时间依赖。</p>
+                    </div>
+                    <div class="lc-footer">
+                      <span>ChatSavor · @ruY9527</span>
+                      <span class="lc-page">1 / 2</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: EPUB 3.0 & Offline Slides -->
+            <div class="pg-panel" id="pg-epub">
+              <div class="pg-split">
+                <div class="pg-text">
+                  <h3 data-i18n="pg.epubTitle">一键生成 EPUB 3.0 电子书与单文件离线演示文稿</h3>
+                  <ul class="feature-list">
+                    <li data-i18n="pg.epub1"><strong>EPUB 3.0</strong>：严格 XHTML 序列化与护眼衬线排版，按 <code>##</code> 自动分章，直接导入 Apple Books / Calibre / KOReader。</li>
+                    <li data-i18n="pg.epub2"><strong>离线幻灯片 (.slides.html)</strong>：双击浏览器即可演示，零外部依赖，支持键盘 <code>← →</code> 翻页、<code>O</code> 网格总览、<code>T</code> 明暗切换与 <code>F</code> 全屏。</li>
+                  </ul>
+                </div>
+                <div class="pg-demo-box">
+                  <div class="mini-deck">
+                    <div class="deck-screen" id="miniDeckScreen">
+                      <span class="deck-tag">slides.html · 16:9 Offline</span>
+                      <h4 id="deckSlideTitle">Transformer 架构深度解析</h4>
+                      <p id="deckSlideBody">ChatSavor 自动生成封面、章节页与底部进度条，断网环境也能流畅汇报。</p>
+                      <div class="deck-progress"><div class="deck-progress-bar" id="deckProgressBar" style="width:33%"></div></div>
+                    </div>
+                    <div class="deck-controls">
+                      <button class="deck-btn" id="deckPrev" type="button">← Prev</button>
+                      <span class="deck-counter" id="deckCounter">1 / 3</span>
+                      <button class="deck-btn" id="deckNext" type="button">Next →</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 4: Clean PDF & Offline ZIP -->
+            <div class="pg-panel" id="pg-pdf">
+              <div class="pg-split">
+                <div class="pg-text">
+                  <h3 data-i18n="pg.pdfTitle">告别丑陋扩展页脚，矢量水印与离线含图归档</h3>
+                  <ul class="feature-list">
+                    <li data-i18n="pg.pdf1"><strong>洁净 PDF</strong>：独创 <code>@page { size: A4; margin: 0 }</code> + 多页重复安全留白，彻底消除浏览器自带 <code>chrome-extension://</code> 网址页脚。</li>
+                    <li data-i18n="pg.pdf2"><strong>内联 SVG 矢量水印</strong>：支持全页斜向平铺或右下角标，自定义文案与浓度，自动等待外链图加载完成再唤起打印。</li>
+                    <li data-i18n="pg.pdf3"><strong>离线含图 ZIP</strong>：自动下载并本地化所有图片至 <code>assets/</code> 目录，UTF-8 文件名标志位保证 Windows/macOS 中文零乱码。</li>
+                  </ul>
+                </div>
+                <div class="pg-demo-box">
+                  <div class="pdf-paper-mock">
+                    <div class="pdf-watermark-layer">CHATSAVOR · CONFIDENTIAL</div>
+                    <div class="pdf-sheet-head">A4 Print Ready · 18mm Safe Margin</div>
+                    <div class="pdf-line w-80"></div>
+                    <div class="pdf-line w-100"></div>
+                    <div class="pdf-line w-90"></div>
+                    <div class="pdf-line w-60"></div>
+                    <div class="pdf-sheet-foot">
+                      <span>✓ No chrome-extension:// URL</span>
+                      <span>2026-12-09 · Page 1</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 5: Structured Code & Table Extraction -->
+            <div class="pg-panel" id="pg-structured">
+              <div class="pg-split">
+                <div class="pg-text">
+                  <h3 data-i18n="pg.structTitle">代码块自动推断路径打包，表格一键进 Excel</h3>
+                  <ul class="feature-list">
+                    <li data-i18n="pg.struct1"><strong>代码提取</strong>：从围栏信息串或首行注释自动推断文件名（如 <code>src/utils/calc.py</code>），一键打包为 <code>_code.zip</code> 并保留目录层级。</li>
+                    <li data-i18n="pg.struct2"><strong>表格提取</strong>：智能跳过代码块内的假表格，支持复制 TSV 直贴 Excel/Numbers，或下载带 UTF-8 BOM 的 RFC 4180 <code>.csv</code>。</li>
+                    <li data-i18n="pg.struct3"><strong>JSON / JSONL</strong>：统一结构化 Schema 输出，方便接入你的个人数据分析或微调管道。</li>
+                  </ul>
+                </div>
+                <div class="pg-demo-box">
+                  <div class="zip-tree">
+                    <div class="zip-header">📦 architecture_code.zip</div>
+                    <div class="zip-item">├── 📁 src/</div>
+                    <div class="zip-item indent">├── 📄 app.js <span class="zip-meta">42 lines</span></div>
+                    <div class="zip-item indent">└── 📄 attention.py <span class="zip-meta">68 lines</span></div>
+                    <div class="zip-item">└── 📊 benchmarks.csv <span class="zip-meta">UTF-8 BOM</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== BENTO GRID FEATURES ==================== -->
+    <section class="section bento-section" id="features">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow" data-i18n="bento.eyebrow">POWERFUL WORKFLOW ENGINE</span>
+          <h2 class="section-title" data-i18n="bento.title">六大硬核能力，重塑你的 AI 知识流</h2>
+          <p class="section-desc" data-i18n="bento.desc">
+            从单条问答精准排版，到长对话批量归档、隐私脱敏与本地知识库全文检索，每一处细节都为重度 AI 用户而生。
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Card 1 (Span 2): Include Question + CoT -->
+          <article class="bento-card bento-span-2 spotlight-card reveal">
+            <div class="bento-head">
+              <span class="tag-pill tag-indigo" data-i18n="bento.c1Tag">问答上下文保真</span>
+              <h3 data-i18n="bento.c1Title">包含提问 + CoT 深度思考排版</h3>
+              <p data-i18n="bento.c1Desc">自动配对前置用户提问，固定「提问 → 思考过程 → AI 回答」阅读流。三种原生排版一键切换：</p>
+            </div>
+            <div class="style-switcher" id="qStyleSwitcher">
+              <button class="mini-pill active" data-qstyle="callout">Callout 问题卡片</button>
+              <button class="mini-pill" data-qstyle="heading">Heading 章节标题</button>
+              <button class="mini-pill" data-qstyle="quote">Quote 极简引用</button>
+            </div>
+            <pre class="bento-code" id="qStylePreview"><code>&gt; [!question] 提问
+&gt; 如何设计高并发下的分布式限流器？
+---
+&gt; [!abstract]- 深度思考过程 (CoT)
+&gt; 先对比令牌桶与滑动窗口的边界突发问题...</code></pre>
+          </article>
+
+          <!-- Card 2 (Tall): Reversible Privacy Redaction -->
+          <article class="bento-card bento-tall spotlight-card reveal">
+            <div class="bento-head">
+              <span class="tag-pill tag-green" data-i18n="bento.c2Tag">本地零联网脱敏</span>
+              <h3 data-i18n="bento.c2Title">可逆隐私脱敏盾</h3>
+              <p data-i18n="bento.c2Desc">导出与分享前一键拦截 API Key、手机号、邮箱、IP、身份证及自定义敏感词，关闭即刻无损恢复原文。</p>
+            </div>
+
+            <div class="redact-widget">
+              <div class="redact-widget-top">
+                <label class="wb-toggle">
+                  <input type="checkbox" id="bentoRedactToggle" checked />
+                  <span class="toggle-track"></span>
+                  <span data-i18n="bento.c2Toggle">开启脱敏</span>
+                </label>
+                <span class="redact-badge" id="bentoRedactCount">已脱敏 4 处</span>
+              </div>
+              <div class="redact-sample" id="bentoRedactSample">
+                <!-- Populated by JS -->
+              </div>
+              <div class="redact-mode-row">
+                <button class="mini-pill active" data-rmode="placeholder" data-i18n="bento.c2Placeholder">占位符模式</button>
+                <button class="mini-pill" data-rmode="mask" data-i18n="bento.c2Mask">掩码模式</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 3: Multi-QA Batch Workbench -->
+          <article class="bento-card spotlight-card reveal">
+            <div class="bento-head">
+              <span class="tag-pill tag-cyan" data-i18n="bento.c3Tag">批量整理长对话</span>
+              <h3 data-i18n="bento.c3Title">多问答批量工作台</h3>
+              <p data-i18n="bento.c3Desc">按元信息筛选、Shift 区间勾选，一键拆分导出含图 ZIP 或批量直写本地库。</p>
+            </div>
+            <div class="mqa-chips" id="mqaFilterChips">
+              <button class="mini-pill active" data-filter="all">全部 (4)</button>
+              <button class="mini-pill" data-filter="math">含公式 (2)</button>
+              <button class="mini-pill" data-filter="code">含代码 (2)</button>
+            </div>
+            <div class="mqa-list" id="mqaList">
+              <div class="mqa-row checked" data-tags="math code">
+                <span class="mqa-check">✓</span>
+                <span class="mqa-q">Q1 · Attention 复杂度推导</span>
+                <span class="mqa-badges">∑ &lt;/&gt;</span>
+              </div>
+              <div class="mqa-row checked" data-tags="code">
+                <span class="mqa-check">✓</span>
+                <span class="mqa-q">Q2 · PyTorch FlashAttention 实现</span>
+                <span class="mqa-badges">&lt;/&gt;</span>
+              </div>
+              <div class="mqa-row" data-tags="math">
+                <span class="mqa-check"></span>
+                <span class="mqa-q">Q3 · RoPE 旋转位置编码证明</span>
+                <span class="mqa-badges">∑</span>
+              </div>
+              <div class="mqa-row" data-tags="cot">
+                <span class="mqa-check"></span>
+                <span class="mqa-q">Q4 · 模型蒸馏方案对比</span>
+                <span class="mqa-badges">💭</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 4: Template Engine & Multi-Vault -->
+          <article class="bento-card spotlight-card reveal">
+            <div class="bento-head">
+              <span class="tag-pill tag-amber" data-i18n="bento.c4Tag">可编程工作流</span>
+              <h3 data-i18n="bento.c4Title">模板引擎 & 多本地库直写</h3>
+              <p data-i18n="bento.c4Desc">自定义文件名模板、Daily Note 追加写入，支持多 Vault Profile 与三种知识库 Frontmatter。</p>
+            </div>
+            <div class="fm-tabs" id="fmTabs">
+              <button class="mini-pill active" data-fm="obsidian">Obsidian</button>
+              <button class="mini-pill" data-fm="logseq">Logseq</button>
+              <button class="mini-pill" data-fm="hugo">Hugo</button>
+            </div>
+            <pre class="bento-code compact" id="fmPreview"><code>---
+title: Transformer 深度解析
+platform: DeepSeek
+date: 2026-12-09
+tags: [ai-notes, llm]
+---</code></pre>
+          </article>
+
+          <!-- Card 5 (Span 2): Offline Knowledge Base -->
+          <article class="bento-card bento-span-2 spotlight-card reveal">
+            <div class="bento-head">
+              <span class="tag-pill tag-purple" data-i18n="bento.c5Tag">IndexedDB 本地存储</span>
+              <h3 data-i18n="bento.c5Title">离线知识库与跨对话合集导出</h3>
+              <p data-i18n="bento.c5Desc">所有导出自动归档在本地 IndexedDB，支持多关键词 AND 检索、星标标签管理、跨对话合并成单本 EPUB/ZIP，以及全量 JSON 备份恢复。</p>
+            </div>
+            <div class="kb-mock">
+              <div class="kb-search-bar">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="kbSearchInput" placeholder="试试输入关键词筛选：Rust / Transformer / Obsidian..." data-i18n-placeholder="bento.c5Placeholder" />
+              </div>
+              <div class="kb-items" id="kbItems">
+                <div class="kb-item" data-search="transformer attention deepseek math">
+                  <span class="kb-star">★</span>
+                  <span class="kb-title">Transformer 自注意力机制与复杂度分析</span>
+                  <span class="kb-meta">DeepSeek · #llm</span>
+                </div>
+                <div class="kb-item" data-search="rust async tokio claude code">
+                  <span class="kb-star">★</span>
+                  <span class="kb-title">Rust Tokio 异步调度器底层原理</span>
+                  <span class="kb-meta">Claude · #rust</span>
+                </div>
+                <div class="kb-item" data-search="obsidian daily note workflow chatgpt">
+                  <span class="kb-star">☆</span>
+                  <span class="kb-title">Obsidian Daily Note 自动化知识沉淀方案</span>
+                  <span class="kb-meta">ChatGPT · #pkm</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 6: 6 Extraction Modes & 3D Keycaps -->
+          <article class="bento-card spotlight-card reveal">
+            <div class="bento-head">
+              <span class="tag-pill tag-indigo" data-i18n="bento.c6Tag">极速操控</span>
+              <h3 data-i18n="bento.c6Title">6 种提取方式 & 全局快捷键</h3>
+              <p data-i18n="bento.c6Desc">单条回复、最新回复、整场对话、页内多选、多问答批量、右键划词兜底全覆盖。</p>
+            </div>
+            <div class="keycap-matrix">
+              <div class="shortcut-row">
+                <div class="keycaps"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></div>
+                <span class="shortcut-desc" data-i18n="bento.c6S">提取最新回复</span>
+              </div>
+              <div class="shortcut-row">
+                <div class="keycaps"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></div>
+                <span class="shortcut-desc" data-i18n="bento.c6M">多问答工作台</span>
+              </div>
+              <div class="shortcut-row">
+                <div class="keycaps"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></div>
+                <span class="shortcut-desc" data-i18n="bento.c6C">一键复制 MD</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PRIVACY & SECURITY ==================== -->
+    <section class="section security-section" id="security">
+      <div class="container">
+        <div class="security-card reveal">
+          <div class="security-copy">
+            <span class="section-eyebrow" data-i18n="sec.eyebrow">ZERO-COMPROMISE PRIVACY</span>
+            <h2 class="section-title" data-i18n="sec.title">你的对话，永远只留在你的设备上</h2>
+            <p class="section-desc" data-i18n="sec.desc">
+              ChatSavor 坚持 100% 本地离线架构：没有后端服务器、没有第三方分析脚本、无需注册登录。从 DOM 解析、公式转 OMML、正则脱敏到 ZIP/EPUB 打包，全部在你的浏览器本地沙盒内瞬间完成。
+            </p>
+            <div class="sec-badges">
+              <div class="sec-badge-item">
+                <span class="sec-icon">🔒</span>
+                <div>
+                  <strong data-i18n="sec.b1Title">全链路 XSS & XHTML 净化</strong>
+                  <span data-i18n="sec.b1Desc">自动剥离恶意 SVG 脚本与内联事件</span>
+                </div>
+              </div>
+              <div class="sec-badge-item">
+                <span class="sec-icon">⚡</span>
+                <div>
+                  <strong data-i18n="sec.b2Title">Manifest V3 零构建源码</strong>
+                  <span data-i18n="sec.b2Desc">无打包混淆黑盒，每行代码可审计</span>
+                </div>
+              </div>
+              <div class="sec-badge-item">
+                <span class="sec-icon">🛡️</span>
+                <div>
+                  <strong data-i18n="sec.b3Title">按需最小权限原则</strong>
+                  <span data-i18n="sec.b3Desc">外链图抓取仅在导出离线包时按需授权</span>
+                </div>
+              </div>
+              <div class="sec-badge-item">
+                <span class="sec-icon">🧪</span>
+                <div>
+                  <strong data-i18n="sec.b4Title">425 项自动化测试护航</strong>
+                  <span data-i18n="sec.b4Desc">node:test + JSDOM 全量回归 0 fail</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="security-diagram" aria-label="Local Offline Data Flow Diagram">
+            <svg viewBox="0 0 420 320" class="arch-svg" role="img">
+              <defs>
+                <linearGradient id="beamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#667eea" />
+                  <stop offset="100%" stop-color="#22d3ee" />
+                </linearGradient>
+                <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#667eea" stop-opacity="0.25" />
+                  <stop offset="100%" stop-color="#10b981" stop-opacity="0.18" />
+                </linearGradient>
+              </defs>
+
+              <!-- Local Sandbox Container -->
+              <rect x="16" y="18" width="388" height="214" rx="18" fill="url(#shieldGrad)" stroke="rgba(102,126,234,0.45)" stroke-width="1.5" stroke-dasharray="6 4" />
+              <text x="34" y="42" fill="#10b981" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">● BROWSER LOCAL SANDBOX (100% OFFLINE)</text>
+
+              <!-- Nodes -->
+              <rect x="34" y="70" width="102" height="62" rx="12" fill="rgba(15,23,42,0.85)" stroke="rgba(255,255,255,0.16)" />
+              <text x="85" y="97" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">AI Chat DOM</text>
+              <text x="85" y="116" text-anchor="middle" fill="#94a3b8" font-size="10">13+ Platforms</text>
+
+              <rect x="160" y="64" width="104" height="74" rx="14" fill="rgba(102,126,234,0.22)" stroke="#667eea" stroke-width="1.8" />
+              <text x="212" y="96" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">ChatSavor</text>
+              <text x="212" y="115" text-anchor="middle" fill="#cbd5e1" font-size="10">Sanitize · Redact</text>
+
+              <rect x="288" y="70" width="100" height="62" rx="12" fill="rgba(15,23,42,0.85)" stroke="rgba(16,185,129,0.5)" />
+              <text x="338" y="97" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">Local Disk</text>
+              <text x="338" y="116" text-anchor="middle" fill="#10b981" font-size="10">Vault / 10+ Files</text>
+
+              <!-- Animated Flow Lines -->
+              <path d="M136 101 L160 101" stroke="url(#beamGrad)" stroke-width="2.5" class="flow-line" />
+              <path d="M264 101 L288 101" stroke="url(#beamGrad)" stroke-width="2.5" class="flow-line" />
+
+              <!-- IndexedDB Node -->
+              <rect x="148" y="164" width="128" height="46" rx="10" fill="rgba(15,23,42,0.85)" stroke="rgba(139,92,246,0.45)" />
+              <text x="212" y="185" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="600">IndexedDB KB</text>
+              <text x="212" y="200" text-anchor="middle" fill="#94a3b8" font-size="9.5">Full-text Search &amp; Backup</text>
+              <path d="M212 138 L212 164" stroke="#8b5cf6" stroke-width="2" class="flow-line" />
+
+              <!-- Blocked Cloud Node -->
+              <line x1="212" y1="232" x2="212" y2="258" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 4" />
+              <circle cx="212" cy="245" r="9" fill="#ef4444" />
+              <text x="212" y="249" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">✕</text>
+
+              <rect x="92" y="260" width="240" height="42" rx="10" fill="rgba(239,68,68,0.08)" stroke="rgba(239,68,68,0.35)" stroke-dasharray="4 4" />
+              <text x="212" y="285" text-anchor="middle" fill="#fca5a5" font-size="11.5" font-weight="600">External Cloud / Tracking API (BLOCKED)</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PRESETS / USE CASES ==================== -->
+    <section class="section presets-section">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow" data-i18n="presets.eyebrow">BUILT-IN EXPORT PRESETS</span>
+          <h2 class="section-title" data-i18n="presets.title">三套内置导出预设，一键进入最佳工作流</h2>
+        </div>
+
+        <div class="presets-grid">
+          <div class="preset-card spotlight-card reveal">
+            <div class="preset-icon icon-purple">🧠</div>
+            <h3 data-i18n="presets.p1Title">Obsidian 归档</h3>
+            <p data-i18n="presets.p1Desc">知识管理极客专属：Frontmatter 自动注入、问题卡片排版、折叠思考过程，一键直写本地库或追加至 Daily Note。</p>
+            <div class="preset-tags">
+              <span>Frontmatter ON</span><span>Callout</span><span>Daily Append</span>
+            </div>
+          </div>
+
+          <div class="preset-card spotlight-card reveal">
+            <div class="preset-icon icon-cyan">🎓</div>
+            <h3 data-i18n="presets.p2Title">学术论文</h3>
+            <p data-i18n="presets.p2Desc">科研与学生党利器：章节标题结构化排版、隐藏冗余思考过程、Word 原生 OMML 公式 + Overleaf XeLaTeX 零损导出。</p>
+            <div class="preset-tags">
+              <span>Heading</span><span>OMML Word</span><span>XeLaTeX</span>
+            </div>
+          </div>
+
+          <div class="preset-card spotlight-card reveal">
+            <div class="preset-icon icon-amber">✨</div>
+            <h3 data-i18n="presets.p3Title">社交分享</h3>
+            <p data-i18n="presets.p3Desc">内容创作者必备：问题卡片首图呈现、小红书 3:4 竖版自动分片、自定义页脚署名与隐私脱敏双重护航。</p>
+            <div class="preset-tags">
+              <span>3:4 Retina</span><span>Auto Slice</span><span>Redaction</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INSTALL GUIDE ==================== -->
+    <section class="section install-section" id="install">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow" data-i18n="install.eyebrow">QUICK START IN 30 SECONDS</span>
+          <h2 class="section-title" data-i18n="install.title">3 步极速安装，无需构建即可运行</h2>
+          <p class="section-desc" data-i18n="install.desc">
+            浏览器加载扩展不需要安装任何 Node.js 依赖，下载即用，源码完全透明。
+          </p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card spotlight-card reveal">
+            <div class="step-num">01</div>
+            <h3 data-i18n="install.s1Title">获取扩展源码</h3>
+            <p data-i18n="install.s1Desc">克隆仓库或直接从 GitHub 下载最新版 ZIP 压缩包并解压到本地。</p>
+            <div class="copy-box">
+              <code>git clone https://github.com/ruY9527/ChatSavor.git</code>
+              <button class="copy-btn" data-copy="git clone https://github.com/ruY9527/ChatSavor.git" type="button" data-i18n="install.copy">复制</button>
+            </div>
+            <a href="https://github.com/ruY9527/ChatSavor/archive/refs/heads/main.zip" class="step-link" target="_blank" rel="noopener noreferrer" data-i18n="install.downloadZip">或直接下载 main.zip →</a>
+          </div>
+
+          <div class="step-card spotlight-card reveal">
+            <div class="step-num">02</div>
+            <h3 data-i18n="install.s2Title">开启开发者模式</h3>
+            <p data-i18n="install.s2Desc">在 Chrome / Edge 地址栏打开扩展管理页，开启右上角「开发者模式」。</p>
+            <div class="copy-box">
+              <code>chrome://extensions/</code>
+              <button class="copy-btn" data-copy="chrome://extensions/" type="button" data-i18n="install.copy">复制</button>
+            </div>
+          </div>
+
+          <div class="step-card spotlight-card reveal">
+            <div class="step-num">03</div>
+            <h3 data-i18n="install.s3Title">加载 chrome-extension 目录</h3>
+            <p data-i18n="install.s3Desc">点击「加载已解压的扩展程序」，选中项目中的 <code>chrome-extension</code> 文件夹即可！打开任意 AI 对话页，回复末尾即现双联胶囊。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FINAL CTA ==================== -->
+    <section class="section cta-section">
+      <div class="container">
+        <div class="cta-prism-box reveal">
+          <div class="cta-glow" aria-hidden="true"></div>
+          <h2 data-i18n="cta.title">别让高价值灵感，沉睡在聊天记录里</h2>
+          <p data-i18n="cta.desc">免费、开源、100% 本地离线。现在就用 ChatSavor 打造你的个人 AI 知识金库。</p>
+          <div class="cta-buttons">
+            <a href="https://github.com/ruY9527/ChatSavor" target="_blank" rel="noopener noreferrer" class="btn-primary btn-lg btn-glow" data-i18n="cta.star">前往 GitHub 获取 &amp; Star</a>
+            <a href="https://github.com/ruY9527/ChatSavor/blob/main/USER_USE.md" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-lg" data-i18n="cta.docs">阅读完整使用指南</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/icon.svg" alt="ChatSavor" width="24" height="24" />
+        <span>ChatSavor</span>
+        <span class="footer-sep">·</span>
+        <span class="footer-note" data-i18n="footer.note">100% 本地离线 · Manifest V3 零构建</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/ruY9527/ChatSavor" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/ruY9527/ChatSavor/blob/main/USER_USE.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.guide">使用指南</a>
+        <a href="https://github.com/ruY9527/ChatSavor/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
