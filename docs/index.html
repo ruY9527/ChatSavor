@@ -259,6 +259,7 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#d97757"></span>Claude</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#4285f4"></span>Gemini</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#8ab4f8"></span>Google AI Studio</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#34d399"></span>NotebookLM</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#20b8cd"></span>Perplexity</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#e5e7eb"></span>Grok (x.com)</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#a855f7"></span>Poe</span>
@@ -268,6 +269,7 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#d97757"></span>Claude</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#4285f4"></span>Gemini</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#8ab4f8"></span>Google AI Studio</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#34d399"></span>NotebookLM</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#20b8cd"></span>Perplexity</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#e5e7eb"></span>Grok (x.com)</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#a855f7"></span>Poe</span>
@@ -283,6 +285,7 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#6366f1"></span>智谱清言 ChatGLM</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#a78bfa"></span>Qwen</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f59e0b"></span>Open WebUI / LobeChat</span>
           </div>
           <div class="marquee-group" aria-hidden="true">
             <span class="platform-pill"><span class="p-dot" style="--c:#4d6bfe"></span>DeepSeek</span>
@@ -292,6 +295,7 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#6366f1"></span>智谱清言 ChatGLM</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#a78bfa"></span>Qwen</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f59e0b"></span>Open WebUI / LobeChat</span>
           </div>
         </div>
       </div>
@@ -351,7 +355,7 @@
                   <ul class="feature-list">
                     <li data-i18n="pg.academic1">Word (.docx) 内置 <strong>OMML 数学公式引擎</strong>，分式、上下标、根式、∑/∏ 运算符与矩阵导出后在 Word 中可直接双击编辑。</li>
                     <li data-i18n="pg.academic2">SVG / WebP / 外链图表走异步高清 PNG 管线直接嵌入 <code>word/media/</code>，表格支持自动表头重复。</li>
-                    <li data-i18n="pg.academic3">LaTeX (.tex) 预设 <code>xelatex + ctexart</code>，自动转义正文特殊字符且零破坏保留公式源码，生成 <code>booktabs + longtable</code> 跨页三线表。</li>
+                    <li data-i18n="pg.academic3">LaTeX (.tex) 预设 <code>xelatex + ctexart</code>，自动转义正文特殊字符且零破坏保留公式源码，生成 <code>booktabs + longtable</code> 跨页三线表；Deep Research 长报告支持一键插入目录（TOC）与导出 <strong>BibTeX / APA / IEEE</strong> 参考文献。</li>
                   </ul>
                 </div>
                 <div class="pg-demo-box">
@@ -381,7 +385,7 @@
                 <div class="pg-text">
                   <h3 data-i18n="pg.cardsTitle">2× Retina 高清长图，小红书 3:4 智能分片</h3>
                   <p class="pg-subtext" data-i18n="pg.cardsDesc">
-                    严格 1:1 视口不变量绝不纵向拉伸，外链图片自动转 Base64 防止丢图。试试切换右侧卡片的主题与比例：
+                    严格 1:1 视口不变量绝不纵向拉伸，内置零依赖离线代码语法高亮与 JSON 自定义主题工坊，外链图片自动转 Base64 防止丢图。试试切换右侧卡片的主题与比例：
                   </p>
                   <div class="card-controls">
                     <div class="control-row">
@@ -455,7 +459,7 @@
                 <div class="pg-text">
                   <h3 data-i18n="pg.pdfTitle">告别丑陋扩展页脚，矢量水印与离线含图归档</h3>
                   <ul class="feature-list">
-                    <li data-i18n="pg.pdf1"><strong>洁净 PDF</strong>：独创 <code>@page { size: A4; margin: 0 }</code> + 多页重复安全留白，彻底消除浏览器自带 <code>chrome-extension://</code> 网址页脚。</li>
+                    <li data-i18n="pg.pdf1"><strong>洁净学术 PDF</strong>：独创 <code>@page { size: A4; margin: 0 }</code> 彻底消除浏览器网址页脚；支持<strong>单栏 / 双栏学术排版</strong>、12/18/24mm 三档页边距与<strong>学术封面页</strong>。</li>
                     <li data-i18n="pg.pdf2"><strong>内联 SVG 矢量水印</strong>：支持全页斜向平铺或右下角标，自定义文案与浓度，自动等待外链图加载完成再唤起打印。</li>
                     <li data-i18n="pg.pdf3"><strong>离线含图 ZIP</strong>：自动下载并本地化所有图片至 <code>assets/</code> 目录，UTF-8 文件名标志位保证 Windows/macOS 中文零乱码。</li>
                   </ul>
@@ -485,7 +489,7 @@
                   <ul class="feature-list">
                     <li data-i18n="pg.struct1"><strong>代码提取</strong>：从围栏信息串或首行注释自动推断文件名（如 <code>src/utils/calc.py</code>），一键打包为 <code>_code.zip</code> 并保留目录层级。</li>
                     <li data-i18n="pg.struct2"><strong>表格提取</strong>：智能跳过代码块内的假表格，支持复制 TSV 直贴 Excel/Numbers，或下载带 UTF-8 BOM 的 RFC 4180 <code>.csv</code>。</li>
-                    <li data-i18n="pg.struct3"><strong>JSON / JSONL</strong>：统一结构化 Schema 输出，方便接入你的个人数据分析或微调管道。</li>
+                    <li data-i18n="pg.struct3"><strong>JSON / JSONL &amp; Logseq 大纲</strong>：统一结构化 Schema 输出与 <code>.logseq.md</code> 原生块级缩进大纲；支持 Mermaid 源码/SVG 保真及 Claude Artifact / Gemini Canvas 侧边栏联动提取。</li>
                   </ul>
                 </div>
                 <div class="pg-demo-box">
@@ -567,7 +571,7 @@
             <div class="bento-head">
               <span class="tag-pill tag-cyan" data-i18n="bento.c3Tag">批量整理长对话</span>
               <h3 data-i18n="bento.c3Title">多问答批量工作台</h3>
-              <p data-i18n="bento.c3Desc">按元信息筛选、Shift 区间勾选，一键拆分导出含图 ZIP 或批量直写本地库。</p>
+              <p data-i18n="bento.c3Desc">按元信息筛选、Shift 区间勾选，支持长对话增量续导（自动标记「仅新增」轮次），一键拆分导出含图 ZIP 或批量直写本地库。</p>
             </div>
             <div class="mqa-chips" id="mqaFilterChips">
               <button class="mini-pill active" data-filter="all">全部 (4)</button>
@@ -603,7 +607,7 @@
             <div class="bento-head">
               <span class="tag-pill tag-amber" data-i18n="bento.c4Tag">可编程工作流</span>
               <h3 data-i18n="bento.c4Title">模板引擎 & 多本地库直写</h3>
-              <p data-i18n="bento.c4Desc">自定义文件名模板、Daily Note 追加写入，支持多 Vault Profile 与三种知识库 Frontmatter。</p>
+              <p data-i18n="bento.c4Desc">工作台顶栏就地速切导出预设与多本地库 Profile；支持文件名/Frontmatter 实时预览、Daily Note 追加及 Logseq 原生大纲导出。</p>
             </div>
             <div class="fm-tabs" id="fmTabs">
               <button class="mini-pill active" data-fm="obsidian">Obsidian</button>
@@ -621,9 +625,9 @@ tags: [ai-notes, llm]
           <!-- Card 5 (Span 2): Offline Knowledge Base -->
           <article class="bento-card bento-span-2 spotlight-card reveal">
             <div class="bento-head">
-              <span class="tag-pill tag-purple" data-i18n="bento.c5Tag">IndexedDB 本地存储</span>
-              <h3 data-i18n="bento.c5Title">离线知识库与跨对话合集导出</h3>
-              <p data-i18n="bento.c5Desc">所有导出自动归档在本地 IndexedDB，支持多关键词 AND 检索、星标标签管理、跨对话合并成单本 EPUB/ZIP，以及全量 JSON 备份恢复。</p>
+              <span class="tag-pill tag-purple" data-i18n="bento.c5Tag">IndexedDB 离线知识库 2.0</span>
+              <h3 data-i18n="bento.c5Title">本地倒排索引、Obsidian MOC 与合集导出</h3>
+              <p data-i18n="bento.c5Desc">中文二元分词 + 英文词干本地全文检索，支持按代码语言/公式/图片多维筛选、行内编辑与多格式再导出、一键生成 Obsidian <code>[[双链]]</code> MOC 索引及重复快照清理。</p>
             </div>
             <div class="kb-mock">
               <div class="kb-search-bar">
@@ -655,7 +659,7 @@ tags: [ai-notes, llm]
             <div class="bento-head">
               <span class="tag-pill tag-indigo" data-i18n="bento.c6Tag">极速操控</span>
               <h3 data-i18n="bento.c6Title">6 种提取方式 & 全局快捷键</h3>
-              <p data-i18n="bento.c6Desc">单条回复、最新回复、整场对话、页内多选、多问答批量、右键划词兜底全覆盖。</p>
+              <p data-i18n="bento.c6Desc">6 种提取方式 + 自定义胶囊快捷动作 + 扩展内置中英双语（i18n），支持右键划词兜底与全局快捷键。</p>
             </div>
             <div class="keycap-matrix">
               <div class="shortcut-row">
