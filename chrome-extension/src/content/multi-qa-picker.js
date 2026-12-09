@@ -84,6 +84,7 @@
   function matchesFilter(item, filter) {
     if (!filter || filter === 'all') return true;
     if (filter === 'selected') return !!item.selected;
+    if (filter === 'new') return !!item.isNew;
     if (filter === 'thinking') return !!(item.hasThinking || item._extracted && item._extracted.thinking);
     if (filter === 'math') return !!item.hasMath;
     if (filter === 'code') return !!item.hasCode;
@@ -166,6 +167,11 @@
       content.appendChild(el('p', 'mqa-answer', item.answerPreview.slice(0, 110)));
       var meta = el('div', 'mqa-meta');
       meta.appendChild(el('span', '', (item.charCount >= 1000 ? (item.charCount / 1000).toFixed(1) + 'k' : item.charCount) + ' 字'));
+      if (item.isNew) {
+        var newBadge = el('span', 'mqa-new-badge', '新增');
+        newBadge.style.cssText = 'background:#ecfdf5;color:#059669;font-weight:600';
+        meta.appendChild(newBadge);
+      }
       if (item.hasThinking || item._extracted && item._extracted.thinking) meta.appendChild(el('span', '', '含思考'));
       if (item.hasMath) meta.appendChild(el('span', '', '含公式'));
       if (item.hasCode) meta.appendChild(el('span', '', '含代码'));
@@ -201,6 +207,9 @@
     close();
     try {
       var extracted = selected.map(function (item) { return model.extractQAItem(state.adapter, item); });
+      if (window.ChatSavorIncremental && typeof window.ChatSavorIncremental.saveCursor === 'function') {
+        window.ChatSavorIncremental.saveCursor(location.href, state.items);
+      }
       if (mode === 'zip') {
         model.buildSplitZip(extracted, preserved.prefs);
         open(state.adapter, preserved);
@@ -274,6 +283,19 @@
       previousFocus: document.activeElement, dirty: false
     };
     active = state;
+    if (!preservedState && window.ChatSavorIncremental && typeof window.ChatSavorIncremental.getCursor === 'function') {
+      window.ChatSavorIncremental.getCursor(location.href, function (cursor) {
+        if (active !== state) return;
+        var res = window.ChatSavorIncremental.markNewItems(state.items, cursor);
+        if (res.newCount > 0 && state.chips && !state.chips.querySelector('[data-filter="new"]')) {
+          var newChip = button('仅新增', 'chip', function () { state.filter = 'new'; renderList(state); });
+          newChip.dataset.filter = 'new';
+          newChip.appendChild(el('span', 'chip-n', String(res.newCount)));
+          state.chips.appendChild(newChip);
+        }
+        if (state.list) renderList(state);
+      });
+    }
     state.prefs = preservedState ? Object.assign({}, preservedState.prefs) : model.loadPrefs(function (prefs) {
       if (active !== state || state.dirty) return;
       state.prefs = prefs;

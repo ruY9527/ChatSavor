@@ -218,6 +218,8 @@
       s('div.chatsavor-math', 'margin:14px 0;text-align:center;overflow:hidden;'),
       s('.meta', 'margin-top:24px;padding-top:14px;border-top:1px solid ' + theme.border + ';font-size:12px;color:' + theme.muted + ';display:flex;justify-content:space-between;align-items:center;gap:10px;'),
       s('.meta .page-number', 'flex:none;font-variant-numeric:tabular-nums;'),
+      (typeof window !== 'undefined' && window.ChatSavorHighlight && window.ChatSavorHighlight.getCss)
+        ? window.ChatSavorHighlight.getCss(themeKey) : '',
     ].filter(Boolean).join('\n');
   }
 

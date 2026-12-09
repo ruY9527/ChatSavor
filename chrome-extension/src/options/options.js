@@ -41,7 +41,15 @@
       if ($('redaction')) $('redaction').checked = prefs.redaction === true || prefs.redaction === '1' || prefs.redaction === 'true';
       if ($('redactMode')) $('redactMode').value = prefs.redactMode === 'mask' ? 'mask' : 'placeholder';
       if ($('redactWords')) $('redactWords').value = Array.isArray(prefs.redactWords) ? prefs.redactWords.join('\n') : (prefs.redactWords || '');
+      if ($('quickAction')) $('quickAction').value = /^(copy-md|save-vault|copy-card)$/.test(prefs.quickAction) ? prefs.quickAction : 'copy-md';
+      if ($('lang')) $('lang').value = /^(auto|zh|en)$/.test(prefs.lang) ? prefs.lang : 'auto';
+      if (globalThis.ChatSavorI18n) {
+        globalThis.ChatSavorI18n.setLang(prefs.lang || 'auto');
+        globalThis.ChatSavorI18n.applyToDocument(document);
+      }
       fillTemplateFields(prefs);
+      updateTemplatePreview();
+      updateRedactSandbox();
       load('customRules', [], function(rules) { $('customRules').value = JSON.stringify(rules || [], null, 2); });
       renderVaultProfiles();
       renderPresets();
@@ -94,7 +102,58 @@
       localStorage.setItem('chatsavor_redaction', p.redaction ? '1' : '0');
       localStorage.setItem('chatsavor_redactMode', p.redactMode || 'placeholder');
       localStorage.setItem('chatsavor_redactWords', p.redactWords || '');
+      localStorage.setItem('chatsavor_quickAction', p.quickAction || 'copy-md');
+      localStorage.setItem('chatsavor_lang', p.lang || 'auto');
     } catch (ignored) {}
+  }
+
+  function updateTemplatePreview() {
+    var fnEl = $('templatePreviewFilename');
+    var fmEl = $('templatePreviewFrontmatter');
+    if (!fnEl && !fmEl) return;
+    var engine = globalThis.ChatSavorTemplate;
+    var sampleMeta = {
+      date: '2026-12-09', year: '2026', month: '12', day: '09',
+      time: '14-30', datetime: '2026-12-09 14:30',
+      platform: 'ChatGPT', platformId: 'chatgpt',
+      title: 'Transformer注意力机制详解', mode: 'single',
+      url: 'https://chatgpt.com/c/example',
+    };
+    var templ = collectTemplatePrefs();
+    if (fnEl) {
+      fnEl.textContent = engine && engine.renderFilename
+        ? engine.renderFilename(templ.filenameTemplate, sampleMeta, 'md')
+        : '2026-12-09_ChatGPT_Transformer注意力机制详解.md';
+    }
+    if (fmEl) {
+      var tags = String(templ.customTags || '').split(/[,，\n]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+      fmEl.textContent = engine && engine.renderFrontmatter
+        ? engine.renderFrontmatter(templ.frontmatterStyle, sampleMeta, { customTags: tags, customTemplate: templ.customFrontmatterTemplate })
+        : '---\ntitle: "Transformer注意力机制详解"\n---';
+    }
+  }
+
+  function updateRedactSandbox() {
+    var inputEl = $('redactSandboxInput');
+    var outputEl = $('redactSandboxOutput');
+    var countEl = $('redactSandboxCount');
+    if (!inputEl || !outputEl) return;
+    var text = inputEl.value || '';
+    if (!text) {
+      outputEl.value = '';
+      if (countEl) countEl.textContent = '';
+      return;
+    }
+    var redactor = globalThis.ChatSavorRedactor;
+    if (!redactor || typeof redactor.redact !== 'function') {
+      outputEl.value = text;
+      return;
+    }
+    var words = ($('redactWords') ? $('redactWords').value : '').split(/[\n,，]+/).map(function(w) { return w.trim(); }).filter(Boolean);
+    var mode = $('redactMode') && $('redactMode').value === 'mask' ? 'mask' : 'placeholder';
+    var res = redactor.redact(text, { mode: mode, customWords: words });
+    outputEl.value = res.text;
+    if (countEl) countEl.textContent = res.count > 0 ? ('命中 ' + res.count + ' 处') : '未命中';
   }
 
   function renderVaultProfiles() {
@@ -188,7 +247,7 @@
     });
   }
 
-  $('save').addEventListener('click', function() {
+  function saveAllPrefs() {
     var templ = collectTemplatePrefs();
     prefs = {
       frontmatter: $('frontmatter').checked,
@@ -208,13 +267,23 @@
       redaction: $('redaction') ? $('redaction').checked : false,
       redactMode: $('redactMode') ? $('redactMode').value : 'placeholder',
       redactWords: $('redactWords') ? $('redactWords').value.trim() : '',
+      quickAction: $('quickAction') ? $('quickAction').value : (prefs.quickAction || 'copy-md'),
+      lang: $('lang') ? $('lang').value : (prefs.lang || 'auto'),
+      activeVaultProfile: prefs.activeVaultProfile || '',
     };
     Object.keys(templ).forEach(function(key) { prefs[key] = templ[key]; });
     // chrome.storage.local is the single cross-context source of truth.
     // The localStorage mirror below is only for backward compatibility.
     mirrorLocalStorage(prefs);
+    if (globalThis.ChatSavorI18n) {
+      globalThis.ChatSavorI18n.setLang(prefs.lang || 'auto');
+      globalThis.ChatSavorI18n.applyToDocument(document);
+    }
     save('prefs', prefs, function() { message('偏好已保存。'); });
-  });
+  }
+  $('save').addEventListener('click', saveAllPrefs);
+  if ($('saveTemplates')) $('saveTemplates').addEventListener('click', saveAllPrefs);
+  if ($('savePrivacy')) $('savePrivacy').addEventListener('click', saveAllPrefs);
 
   // ---------- Phase 5：离线知识库（IndexedDB 优先，storage.local 回退） ----------
   var selectedIds = {};
@@ -509,13 +578,63 @@
           var tags = tagEdit.value.split(/[,，]/).map(function(tag) { return tag.trim(); }).filter(Boolean);
           persistRecords(function(api2) { return api2.updateRecord(item.id, { tags: tags }); }, function() { renderHistory(filter.query); });
         });
+        var editBtn = document.createElement('button');
+        editBtn.className = 'secondary history-edit-btn'; editBtn.textContent = '编辑';
+        editBtn.addEventListener('click', function() {
+          if (box.querySelector('.history-inline-editor')) return;
+          var editor = document.createElement('textarea');
+          editor.className = 'history-inline-editor';
+          editor.style.cssText = 'width:100%;min-height:120px;margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;padding:8px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);color:var(--cs-text)';
+          editor.value = item.markdown || '';
+          var saveEdit = document.createElement('button');
+          saveEdit.className = 'btn history-save-edit';
+          saveEdit.textContent = '保存修改';
+          saveEdit.style.marginTop = '6px';
+          saveEdit.addEventListener('click', function() {
+            var updated = editor.value;
+            persistRecords(function(api2) { return api2.updateRecord(item.id, { markdown: updated }); }, function() {
+              message('已更新历史笔记内容。');
+              renderHistory(filter.query);
+            });
+          });
+          box.insertBefore(editor, actions);
+          box.insertBefore(saveEdit, actions);
+        });
+        var reexport = document.createElement('select');
+        reexport.className = 'history-reexport';
+        reexport.setAttribute('aria-label', '再导出格式');
+        [['', '再导出…'], ['html', '离线 .html'], ['epub', '电子书 .epub'], ['slides', '幻灯片 .slides.html']].forEach(function(pair) {
+          var o = document.createElement('option');
+          o.value = pair[0]; o.textContent = pair[1];
+          reexport.appendChild(o);
+        });
+        reexport.addEventListener('change', function() {
+          var fmt = reexport.value;
+          reexport.value = '';
+          if (!fmt) return;
+          var md = item.markdown || '';
+          var base = safeFilename(item.title);
+          if (fmt === 'html') {
+            var rendered = globalThis.ChatSavorMarkdown ? globalThis.ChatSavorMarkdown.render(md) : '<pre>' + md.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</pre>';
+            downloadBlob(new Blob(['<!doctype html><meta charset="utf-8"><title>' + base + '</title><body style="max-width:820px;margin:32px auto;padding:0 18px;font-family:sans-serif;line-height:1.7">' + rendered + '</body>'], { type: 'text/html;charset=utf-8' }), base + '.html');
+            message('已导出：' + base + '.html');
+          } else if (fmt === 'epub' && globalThis.ChatSavorEpub) {
+            var ep = globalThis.ChatSavorEpub.buildEpubBlob(md, { title: item.title || 'AI Response', platform: item.platform || 'AI', date: (item.time || '').slice(0, 10) });
+            downloadBlob(ep.blob, base + '.epub');
+            message('已导出：' + base + '.epub');
+          } else if (fmt === 'slides' && globalThis.ChatSavorSlides) {
+            var sl = globalThis.ChatSavorSlides.buildSlidesHtml(md, { title: item.title || 'AI Response', platform: item.platform || 'AI', date: (item.time || '').slice(0, 10) });
+            downloadBlob(new Blob([sl], { type: 'text/html;charset=utf-8' }), base + '.slides.html');
+            message('已导出：' + base + '.slides.html');
+          }
+        });
         var del = document.createElement('button');
         del.className = 'secondary'; del.textContent = '删除';
         del.addEventListener('click', function() {
           delete selectedIds[item.id];
           persistRecords(function(api2) { return api2.deleteRecord(item.id); }, function() { renderHistory(filter.query); });
         });
-        actions.appendChild(copy); actions.appendChild(download); actions.appendChild(preview); actions.appendChild(tagEdit); actions.appendChild(del);
+        actions.appendChild(copy); actions.appendChild(download); actions.appendChild(preview); actions.appendChild(editBtn); actions.appendChild(reexport); actions.appendChild(tagEdit); actions.appendChild(del);
         box.appendChild(actions);
         container.appendChild(box);
       });
@@ -679,7 +798,44 @@
   });
   refreshBoundStatus();
 
-  if ($('frontmatterStyle')) $('frontmatterStyle').addEventListener('change', syncCustomTemplateRow);
+  if ($('frontmatterStyle')) $('frontmatterStyle').addEventListener('change', function() { syncCustomTemplateRow(); updateTemplatePreview(); });
+  ['filenameTemplate', 'customTags', 'customFrontmatterTemplate'].forEach(function(id) {
+    if ($(id)) $(id).addEventListener('input', updateTemplatePreview);
+  });
+  ['redactSandboxInput', 'redactWords'].forEach(function(id) {
+    if ($(id)) $(id).addEventListener('input', updateRedactSandbox);
+  });
+  if ($('redactMode')) $('redactMode').addEventListener('change', updateRedactSandbox);
+
+  function activateTab(tabId) {
+    var target = tabId || 'prefs';
+    var tabs = document.querySelectorAll('#optionsNav .nav-tab');
+    var panels = document.querySelectorAll('.nav-panel');
+    if (!tabs.length || !panels.length) return;
+    var matched = false;
+    tabs.forEach(function(btn) {
+      var active = btn.dataset.tab === target;
+      if (active) matched = true;
+      btn.classList.toggle('is-active', active);
+    });
+    if (!matched) { target = 'prefs'; tabs[0].classList.add('is-active'); }
+    panels.forEach(function(panel) {
+      panel.hidden = panel.dataset.panel !== target;
+    });
+  }
+  document.querySelectorAll('#optionsNav .nav-tab').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var id = btn.dataset.tab;
+      activateTab(id);
+      try { if (history && history.replaceState) history.replaceState(null, '', '#' + id); } catch (ignored) {}
+    });
+  });
+  var initialHash = (typeof location !== 'undefined' && location.hash) ? location.hash.replace(/^#/, '') : '';
+  if (initialHash) activateTab(initialHash);
+  window.addEventListener('hashchange', function() {
+    var h = (typeof location !== 'undefined' && location.hash) ? location.hash.replace(/^#/, '') : '';
+    if (h) activateTab(h);
+  });
 
   var profileSeq = 0;
   if ($('addVaultProfile')) $('addVaultProfile').addEventListener('click', function() {
@@ -712,5 +868,5 @@
 
   loadPrefs();
   renderHistory('');
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup };
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox };
 })();

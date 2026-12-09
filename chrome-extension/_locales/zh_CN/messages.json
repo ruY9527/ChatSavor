@@ -1,0 +1,23 @@
+{
+  "extName": { "message": "ChatSavor" },
+  "extDesc": { "message": "100% 本地离线提取并导出 AI 对话为 Markdown、原生公式 Word、PDF、LaTeX、EPUB、幻灯片与高清长图" },
+  "cmdConvertLatest": { "message": "转换当前对话的最新一条 AI 回复" },
+  "cmdOpenMultiQa": { "message": "打开多问答选择与导出工作台" },
+  "popupConvertLatest": { "message": "转换最新回复" },
+  "popupExportAll": { "message": "导出整场对话" },
+  "popupMultiSelect": { "message": "多选回复导出" },
+  "popupConvertSelection": { "message": "转换选中内容" },
+  "popupReconnect": { "message": "重连并显示按钮" },
+  "popupMultiQa": { "message": "多问答选择导出" },
+  "popupOpenKb": { "message": "知识库" },
+  "popupRulePicker": { "message": "站点规则拾取" },
+  "popupCopyDiagnostics": { "message": "复制诊断" },
+  "optionsTitle": { "message": "ChatSavor 设置与历史中心" },
+  "optionsSubtitle": { "message": "统一管理导出偏好、本地历史与自定义站点规则" },
+  "navPrefs": { "message": "导出与偏好" },
+  "navTemplates": { "message": "模板、预设与本地库" },
+  "navPrivacy": { "message": "隐私脱敏与站点规则" },
+  "navKb": { "message": "离线知识库" },
+  "navBackup": { "message": "备份与恢复" },
+  "savePrefs": { "message": "保存偏好设置" }
+}

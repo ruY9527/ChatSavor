@@ -9,32 +9,24 @@ window.ChatSavorCore = (function() {
   function getMarked() { return window.ChatSavorMarkdown.getMarked(); }
   function extractMarkdown(container) { return window.ChatSavorMarkdown.extract(container); }
 
-  // ── Cross-origin preferences (BUG-01) ──
-  // Options lives on chrome-extension:// origin; content scripts live on third-party
-  // origins where localStorage is isolated. chrome.storage.local is the single
-  // cross-context source of truth, mirrored into this in-memory cache.
-  var cachedPrefs = {
+  // ── Cross-origin preferences (delegated to ChatSavorPrefs when present) ──
+  var prefsStore = window.ChatSavorPrefs || null;
+  var PREFS_DEFAULTS = prefsStore ? prefsStore.DEFAULTS : {
     frontmatter: false, cotMode: 'omit', vault: '', vaultDir: '',
     includeQuestion: false, questionStyle: 'callout',
     theme: 'auto', historyEnabled: true,
     vaultWriteMode: 'create', vaultDailySubDir: '', vaultAppendFilename: '',
-    filenameTemplate: '', frontmatterStyle: 'obsidian', customTags: '',
+    filenameTemplate: '', frontmatterStyle: 'obsidian', customTags: '', customFrontmatterTemplate: '',
     cardLayout: 'standard', cardTheme: 'light', showPageNumber: true, footerSignature: '',
     redaction: false, redactMode: 'placeholder', redactWords: '',
+    quickAction: 'copy-md', activeVaultProfile: '', lang: 'auto', wideModal: false,
   };
-  var PREFS_DEFAULTS = {
-    frontmatter: false, cotMode: 'omit', vault: '', vaultDir: '',
-    includeQuestion: false, questionStyle: 'callout',
-    theme: 'auto', historyEnabled: true,
-    vaultWriteMode: 'create', vaultDailySubDir: '', vaultAppendFilename: '',
-    filenameTemplate: '', frontmatterStyle: 'obsidian', customTags: '',
-    cardLayout: 'standard', cardTheme: 'light', showPageNumber: true, footerSignature: '',
-    redaction: false, redactMode: 'placeholder', redactWords: '',
-  };
+  var cachedPrefs = prefsStore ? prefsStore.raw : Object.assign({}, PREFS_DEFAULTS);
 
   function legacyKey(key) { return key === 'vault' ? 'chatsavor_obsidian_vault' : 'chatsavor_' + key; }
 
   function applyPrefs(value) {
+    if (prefsStore) { prefsStore.apply(value); return; }
     if (!value || typeof value !== 'object') return;
     Object.keys(PREFS_DEFAULTS).forEach(function(key) {
       if (value[key] !== undefined && value[key] !== null) cachedPrefs[key] = value[key];
@@ -42,13 +34,13 @@ window.ChatSavorCore = (function() {
   }
 
   function syncPrefsFromStorage(callback) {
+    if (prefsStore) { prefsStore.syncFromStorage(callback); return; }
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
         chrome.storage.local.get('prefs', function(result) {
           var parsed = null;
           try { parsed = JSON.parse(result && result.prefs || 'null'); } catch (ignored) {}
           applyPrefs(parsed);
-          // Backward-compatible fallback for values only present in this origin's localStorage.
           Object.keys(PREFS_DEFAULTS).forEach(function(key) {
             if (parsed && parsed[key] !== undefined) return;
             try {
@@ -61,7 +53,6 @@ window.ChatSavorCore = (function() {
         return;
       }
     } catch (ignored) {}
-    // No chrome.storage: fall back to same-origin localStorage (JSDOM tests).
     Object.keys(PREFS_DEFAULTS).forEach(function(key) {
       try {
         var legacy = localStorage.getItem(legacyKey(key));
@@ -71,19 +62,22 @@ window.ChatSavorCore = (function() {
     if (callback) callback();
   }
 
-  try {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-      chrome.storage.onChanged.addListener(function(changes, area) {
-        if (area !== 'local' || !changes || !changes.prefs || !changes.prefs.newValue) return;
-        try { applyPrefs(JSON.parse(changes.prefs.newValue)); } catch (ignored) {}
-      });
-    }
-  } catch (ignored) {}
-  syncPrefsFromStorage();
+  if (!prefsStore) {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+        chrome.storage.onChanged.addListener(function(changes, area) {
+          if (area !== 'local' || !changes || !changes.prefs || !changes.prefs.newValue) return;
+          try { applyPrefs(JSON.parse(changes.prefs.newValue)); } catch (ignored) {}
+        });
+      }
+    } catch (ignored) {}
+    syncPrefsFromStorage();
+  }
 
   // ── Metadata helpers (T3.1) ──
   function metaApi() { return window.ChatSavorMeta || null; }
   function persistPref(key, value) {
+    if (prefsStore) { prefsStore.persist(key, value); return; }
     cachedPrefs[key] = value;
     try { localStorage.setItem('chatsavor_' + key, String(value)); } catch (ignored) {}
     try {
@@ -96,6 +90,11 @@ window.ChatSavorCore = (function() {
         });
       }
     } catch (ignored) {}
+  }
+  function persistPrefsPatch(patch) {
+    if (prefsStore && typeof prefsStore.persistPatch === 'function') { prefsStore.persistPatch(patch); return; }
+    if (!patch || typeof patch !== 'object') return;
+    Object.keys(patch).forEach(function(k) { persistPref(k, patch[k]); });
   }
   function frontmatterEnabled() { return cachedPrefs.frontmatter === true || cachedPrefs.frontmatter === '1' || cachedPrefs.frontmatter === 'true'; }
   function setFrontmatterEnabled(enabled) { persistPref('frontmatter', !!enabled); }
@@ -137,6 +136,11 @@ window.ChatSavorCore = (function() {
     if (!api || typeof api.badgeText !== 'function') return count ? '已脱敏 ' + count + ' 处' : '未命中敏感信息';
     return api.badgeText(count);
   }
+  function savedQuickAction() {
+    var v = String(cachedPrefs.quickAction || 'copy-md');
+    return /^(copy-md|save-vault|copy-card)$/.test(v) ? v : 'copy-md';
+  }
+  function savedActiveVaultProfile() { return String(cachedPrefs.activeVaultProfile || ''); }
   function savedVault() { return cachedPrefs.vault || ''; }
   function savedVaultDir() { return cachedPrefs.vaultDir || ''; }
   function savedWriteMode() {
@@ -293,17 +297,18 @@ window.ChatSavorCore = (function() {
       sep.setAttribute('aria-hidden', 'true');
       pill.appendChild(sep);
 
+      var quickMode = savedQuickAction();
       var copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'quick-copy-btn';
-      copyBtn.setAttribute('title', '一键复制 Markdown');
+      copyBtn.setAttribute('title', quickMode === 'save-vault' ? '一键保存到本地库' : (quickMode === 'copy-card' ? '一键复制高清长图' : '一键复制 Markdown'));
       var copyIcon = document.createElement('span');
       copyIcon.className = 'btn-icon';
       copyIcon.setAttribute('aria-hidden', 'true');
       copyIcon.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8" height="8" rx="1"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></svg>';
       var copyLabel = document.createElement('span');
       copyLabel.className = 'btn-label';
-      copyLabel.textContent = '复制 MD';
+      copyLabel.textContent = quickMode === 'save-vault' ? '存本地库' : (quickMode === 'copy-card' ? '复制长图' : '复制 MD');
       copyBtn.appendChild(copyIcon);
       copyBtn.appendChild(copyLabel);
       copyBtn.addEventListener('click', function(e) {
@@ -330,15 +335,66 @@ window.ChatSavorCore = (function() {
           text = window.ChatSavorMarkdown.applyQuestionMode(text, options.getQuestion(), true, savedQuestionStyle());
         }
         var historyText = text;
+        var pageMeta = window.ChatSavorMeta ? window.ChatSavorMeta.getPageMeta(null, text) : { title: 'AI Response', platformId: 'generic' };
+        var actionMode = savedQuickAction();
+        var defaultLabel = actionMode === 'save-vault' ? '存本地库' : (actionMode === 'copy-card' ? '复制长图' : '复制 MD');
+        if (actionMode === 'save-vault' && window.ChatSavorAssets && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+          var finalMd = window.ChatSavorMeta ? window.ChatSavorMeta.withFrontmatter(text, pageMeta, frontmatterEnabled()) : text;
+          label.textContent = '保存中…';
+          window.ChatSavorAssets.collectAndFetchAssets(finalMd).then(function(res) {
+            var assets = res.assets.map(function(a) {
+              var bin = '';
+              for (var i = 0; i < a.bytes.length; i++) bin += String.fromCharCode(a.bytes[i]);
+              return { name: a.name, path: a.path, base64: btoa(bin), mimeType: a.mimeType };
+            });
+            chrome.runtime.sendMessage({
+              type: 'CHATSAVOR_SAVE_TO_VAULT',
+              vaultId: savedActiveVaultProfile() || undefined,
+              subDir: savedVaultDir().replace(/^\/+|\/+$/g, ''),
+              filename: window.ChatSavorMeta ? window.ChatSavorMeta.buildFilename(pageMeta, 'md') : 'ai-response.md',
+              markdown: res.markdown, assets: assets,
+              writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(), appendFilename: savedAppendFilename(),
+            }, function(resp) {
+              if (resp && resp.ok) {
+                saveHistory(historyText, pageMeta);
+                label.textContent = resp.mode === 'silent' ? '✓ 已入库' : '请授权…';
+                btn.classList.add('is-copied');
+              } else {
+                label.textContent = '保存失败';
+              }
+              setTimeout(function() { label.textContent = defaultLabel; btn.classList.remove('is-copied'); }, 1600);
+            });
+          }).catch(function() { label.textContent = defaultLabel; });
+          return;
+        }
+        if (actionMode === 'copy-card' && window.ChatSavorCardImage) {
+          label.textContent = '生成中…';
+          window.ChatSavorCardImage.renderToBlobs(text, pageMeta, {
+            theme: cachedPrefs.cardTheme || 'light',
+            layoutPreset: savedCardLayout(),
+            showPageNumber: savedShowPageNumber(),
+            footerSignature: savedFooterSignature(),
+          }).then(function(res) {
+            if (res.blobs.length && navigator.clipboard && typeof navigator.clipboard.write === 'function' && window.ClipboardItem) {
+              return navigator.clipboard.write([new ClipboardItem({ 'image/png': res.blobs[0] })]).then(function() {
+                saveHistory(historyText, pageMeta);
+                label.textContent = '✓ 已复制长图';
+                btn.classList.add('is-copied');
+              });
+            }
+            label.textContent = '请用预览导出';
+          }).catch(function() { label.textContent = '生成失败'; })
+            .then(function() { setTimeout(function() { label.textContent = defaultLabel; btn.classList.remove('is-copied'); }, 1600); });
+          return;
+        }
         if (window.ChatSavorMeta) {
-          var pageMeta = window.ChatSavorMeta.getPageMeta(null, text);
           text = window.ChatSavorMeta.withFrontmatter(text, pageMeta, frontmatterEnabled());
           saveHistory(historyText, pageMeta);
         }
         window.ChatSavorMarkdown.copy(text, false).then(function() {
           label.textContent = '✓ 已复制';
           btn.classList.add('is-copied');
-          setTimeout(function() { label.textContent = '复制 MD'; btn.classList.remove('is-copied'); }, 1400);
+          setTimeout(function() { label.textContent = defaultLabel; btn.classList.remove('is-copied'); }, 1400);
         }).catch(function() {});
       });
     };
@@ -479,6 +535,8 @@ window.ChatSavorCore = (function() {
       // ── UI redesign tokens & layout ──
       '.modal{--cs-surface-2:#f1f5f9;--cs-text-secondary:#334155;--cs-muted:#64748b;--cs-accent:#4f46e5;--cs-accent-hover:#4338ca;--cs-accent-soft:#eef2ff;--cs-success:#059669;--cs-danger:#dc2626;}',
       '.modal.dark{--cs-surface-2:#020617;--cs-text-secondary:#cbd5e1;--cs-muted:#94a3b8;--cs-accent:#6366f1;--cs-accent-hover:#818cf8;--cs-accent-soft:rgba(99,102,241,0.16);--cs-success:#34d399;--cs-danger:#f87171;}',
+      '.cs-hl-keyword{color:#7c3aed;font-weight:600}.cs-hl-string{color:#047857}.cs-hl-comment{color:#64748b;font-style:italic}.cs-hl-number{color:#b45309}.cs-hl-fn{color:#2563eb}.cs-hl-type{color:#0f766e}.cs-hl-tag{color:#be185d}.cs-hl-attr{color:#1d4ed8}.cs-hl-add{color:#15803d;background:rgba(34,197,94,0.1);display:inline-block;width:100%}.cs-hl-del{color:#b91c1c;background:rgba(239,68,68,0.1);display:inline-block;width:100%}.cs-hl-meta{color:#4f46e5;font-weight:600}',
+      '.modal.dark .cs-hl-keyword{color:#c084fc}.modal.dark .cs-hl-string{color:#86efac}.modal.dark .cs-hl-comment{color:#94a3b8}.modal.dark .cs-hl-number{color:#fbbf24}.modal.dark .cs-hl-fn{color:#60a5fa}.modal.dark .cs-hl-type{color:#38bdf8}.modal.dark .cs-hl-tag{color:#f472b6}.modal.dark .cs-hl-attr{color:#93c5fd}',
       '.overlay{background:rgba(15,23,42,0.52);backdrop-filter:blur(6px);padding:16px;box-sizing:border-box;}',
       '.modal{width:860px;max-width:94vw;max-height:88vh;border-radius:16px;border:1px solid var(--cs-border);box-shadow:0 25px 65px -12px rgba(15,23,42,0.32);animation:csModalIn 180ms cubic-bezier(0.16,1,0.3,1);}',
       '.modal.expanded{width:1140px;max-width:96vw;height:92vh;max-height:92vh;}',
@@ -489,6 +547,8 @@ window.ChatSavorCore = (function() {
       '.modal-header h2{font-size:15px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.doc-stats{font-size:11px;color:var(--cs-muted);background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:999px;padding:2px 8px;flex:none;}',
       '.header-controls{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none;}',
+      '.workbench-select{font-size:11.5px;padding:3px 7px;border-radius:7px;border:1px solid var(--cs-border);background:var(--cs-bg);color:var(--cs-text-secondary);cursor:pointer;max-width:128px;}',
+      '.workbench-select:hover{border-color:var(--cs-accent);color:var(--cs-accent);}',
       '.expand-btn,.theme-btn,.close-btn{width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--cs-muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 140ms ease;}',
       '.expand-btn:hover,.theme-btn:hover{background:var(--cs-surface);color:var(--cs-text);}',
       '.close-btn{font-size:16px;}',
@@ -636,7 +696,11 @@ window.ChatSavorCore = (function() {
     expandBtn.setAttribute('title', '切换宽屏视图');
     expandBtn.setAttribute('aria-label', '切换宽屏视图');
     expandBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h4v4M3 3l6 6M13 3H9v4M13 3l-6 6M3 13h4v-4M3 13l6-6M13 13H9v-4M13 13l-6-6"/></svg>';
-    expandBtn.addEventListener('click', function() { modal.classList.toggle('expanded'); });
+    if (cachedPrefs.wideModal === true || cachedPrefs.wideModal === 'true') modal.classList.add('expanded');
+    expandBtn.addEventListener('click', function() {
+      modal.classList.toggle('expanded');
+      persistPref('wideModal', modal.classList.contains('expanded'));
+    });
     var themeBtn = document.createElement('button');
     themeBtn.type = 'button';
     themeBtn.className = 'theme-btn';
@@ -658,6 +722,76 @@ window.ChatSavorCore = (function() {
     closeBtn.className = 'close-btn';
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', '关闭');
+    var presetSelect = null;
+    if (window.ChatSavorPresets && typeof window.ChatSavorPresets.listProfiles === 'function') {
+      presetSelect = document.createElement('select');
+      presetSelect.className = 'workbench-select preset-quick-select';
+      presetSelect.setAttribute('aria-label', '场景导出预设');
+      presetSelect.setAttribute('title', '就地切换场景导出预设');
+      var defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = '预设速切…';
+      presetSelect.appendChild(defOpt);
+      var loadedPresets = [];
+      Promise.resolve(window.ChatSavorPresets.listProfiles()).then(function(list) {
+        loadedPresets = list || [];
+        loadedPresets.forEach(function(p) {
+          var opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name;
+          presetSelect.appendChild(opt);
+        });
+      }).catch(function() {});
+      presetSelect.addEventListener('change', function() {
+        var picked = loadedPresets.find(function(p) { return p.id === presetSelect.value; });
+        if (!picked) return;
+        var next = window.ChatSavorPresets.applyToPrefs(picked, cachedPrefs);
+        applyPrefs(next);
+        persistPrefsPatch(window.ChatSavorPresets.presetPatch(picked));
+        if (typeof fmCheck !== 'undefined' && fmCheck) fmCheck.checked = frontmatterEnabled();
+        if (cotSelect && next.cotMode) { thinkingMode = next.cotMode; cotSelect.value = thinkingMode; }
+        if (typeof cardTheme !== 'undefined' && cardTheme && next.cardTheme) cardTheme.value = next.cardTheme;
+        if (typeof cardLayout !== 'undefined' && cardLayout && next.cardLayout) cardLayout.value = next.cardLayout;
+        syncRenderedContent();
+        if (typeof copyStatus !== 'undefined' && copyStatus) copyStatus.textContent = '✅ 已切换预设：' + picked.name;
+      });
+      headerRight.appendChild(presetSelect);
+    }
+
+    var activeVaultId = savedActiveVaultProfile();
+    var vaultSelect = document.createElement('select');
+    vaultSelect.className = 'workbench-select vault-profile-select';
+    vaultSelect.setAttribute('aria-label', '目标本地库');
+    vaultSelect.setAttribute('title', '选择直写目标本地库');
+    var defaultVaultOpt = document.createElement('option');
+    defaultVaultOpt.value = '';
+    defaultVaultOpt.textContent = '默认本地库';
+    vaultSelect.appendChild(defaultVaultOpt);
+    vaultSelect.style.display = 'none';
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+        chrome.storage.local.get('vaultProfiles', function(res) {
+          var list = [];
+          try { list = JSON.parse(res && res.vaultProfiles || '[]') || []; } catch (ignored) {}
+          if (!list.length) return;
+          list.forEach(function(p) {
+            if (!p || !p.id) return;
+            var opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name || p.id;
+            vaultSelect.appendChild(opt);
+          });
+          vaultSelect.value = activeVaultId;
+          vaultSelect.style.display = '';
+        });
+      }
+    } catch (ignored) {}
+    vaultSelect.addEventListener('change', function() {
+      activeVaultId = vaultSelect.value || '';
+      persistPref('activeVaultProfile', activeVaultId);
+    });
+    headerRight.appendChild(vaultSelect);
+
     headerRight.appendChild(expandBtn);
     headerRight.appendChild(themeBtn);
     headerRight.appendChild(closeBtn);
@@ -1148,6 +1282,7 @@ window.ChatSavorCore = (function() {
         }
         chrome.runtime.sendMessage({
           type: 'CHATSAVOR_SAVE_TO_VAULT',
+          vaultId: activeVaultId || undefined,
           subDir: vaultDir, filename: (meta ? meta.buildFilename(pageMeta, 'md') : 'ai-response.md'),
           markdown: result.markdown, assets: assets,
           writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(),
@@ -1432,7 +1567,10 @@ window.ChatSavorCore = (function() {
     else btn.textContent = text;
   }
 
+  function runner() { return window.ChatSavorExportRunner || null; }
+
   function saveBlob(blob, filename) {
+    if (runner()) return runner().saveBlob(blob, filename);
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url; a.download = filename;
@@ -1441,55 +1579,22 @@ window.ChatSavorCore = (function() {
   }
 
   function singleFileHtml(bodyHtml, title) {
-    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<title>' + escapeHtml(title) + '</title><style>' +
-      ':root{color-scheme:light dark}' +
-      'body{max-width:820px;margin:32px auto;padding:0 18px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif;line-height:1.7;color:#1f2937;background:#fff}' +
-      '@media (prefers-color-scheme:dark){body{background:#111827;color:#e5e7eb}pre{background:#1f2937!important}th{background:#1f2937!important}blockquote{background:#1f2937!important}}' +
-      'pre{white-space:pre-wrap;word-break:break-word;background:#f6f8fa;padding:12px;border-radius:6px;overflow-x:auto}' +
-      'code{font-family:Consolas,Monaco,monospace}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d1d5db;padding:6px 10px}' +
-      'th{background:#f6f8fa}blockquote{border-left:3px solid #667eea;margin:8pt 0;padding:4pt 12pt;background:#f8f9ff;color:#555}' +
-      'img{max-width:100%}.chatsavor-math{max-width:100%;overflow-x:auto}' +
-      '.cs-question-block{margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#eef2ff;border:1px solid #dde3ff;border-left:3.5px solid #4f46e5;overflow-wrap:anywhere}' +
-      '.cs-question-header{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px;font-weight:600;color:#4f46e5}' +
-      '.cs-question-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:#4f46e5;color:#fff;font-size:11px;font-weight:700;flex:none}' +
-      '.cs-question-body{font-size:14px;line-height:1.7}.cs-question-body > *:first-child{margin-top:0}.cs-question-body > *:last-child{margin-bottom:0}' +
-      'hr.cs-qa-divider{border:0;border-top:1px dashed #cbd5e1;margin:14px 0 18px}' +
-      '@media (prefers-color-scheme:dark){.cs-question-block{background:#1e293b;border-color:#334155;border-left-color:#818cf8}.cs-question-header{color:#a5b4fc}.cs-question-badge{background:#6366f1}hr.cs-qa-divider{border-color:#475569}}' +
-      '</style></head><body>' + bodyHtml + '</body></html>';
+    if (runner()) return runner().singleFileHtml(bodyHtml, title);
+    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>' + escapeHtml(title) + '</title></head><body>' + bodyHtml + '</body></html>';
   }
 
   function downloadBlob(content, filename, mimeType) {
+    if (runner()) return runner().downloadBlob(content, filename, mimeType);
     saveBlob(new Blob([content], { type: mimeType + ';charset=utf-8' }), filename);
   }
 
   function downloadPdf(markdown, prepared) {
-    var meta = prepared && prepared.meta || (metaApi() ? metaApi().getPageMeta(null, markdown) : null);
-    var title = meta && meta.title || 'AI Response';
-    var preparedText = prepared ? prepared.text : markdown;
-    var html = window.ChatSavorMarkdown ? window.ChatSavorMarkdown.render(preparedText) : '<pre>' + escapeHtml(preparedText) + '</pre>';
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-      try {
-        return Promise.resolve(chrome.runtime.sendMessage({
-          type: 'CHATSAVOR_OPEN_PRINT',
-          payload: {
-            title: title,
-            html: html,
-            filename: (prepared ? prepared.filename : 'ai-response') + '.pdf',
-            markdown: preparedText,
-            platform: (meta && meta.platform) || 'AI',
-            datetime: (meta && meta.datetime) || (meta && meta.date) || ''
-          }
-        })).then(function() { return true; }).catch(function(error) {
-          console.error('[ChatSavor] print page unavailable:', error);
-          return legacyPdf(markdown, prepared);
-        });
-      } catch (ignored) { /* fall through to legacy exporter */ }
-    }
+    if (runner()) return runner().downloadPdf(markdown, prepared);
     return legacyPdf(markdown, prepared);
   }
 
   function legacyPdf(markdown, prepared) {
+    if (runner()) return runner().legacyPdf(markdown, prepared);
     if (window.ChatSavorPdf && typeof window.ChatSavorPdf.downloadMarkdownPdf === 'function') {
       var meta = prepared && prepared.meta || (metaApi() ? metaApi().getPageMeta(null, markdown) : null);
       return window.ChatSavorPdf.downloadMarkdownPdf(markdown, {
@@ -1503,23 +1608,18 @@ window.ChatSavorCore = (function() {
   }
 
   function docxHtml(bodyHtml) {
-    return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><title>AI Response</title><style>' +
-      'body{font-family:Calibri,sans-serif;font-size:11pt;line-height:1.6;color:#333}' +
-      'h1{font-size:18pt;margin:12pt 0 6pt}h2{font-size:15pt;margin:10pt 0 5pt}h3{font-size:12pt;margin:8pt 0 4pt}' +
-      'p{margin:6pt 0}ul,ol{margin:6pt 0;padding-left:24pt}' +
-      'pre{background:#f4f4f4;padding:8pt;font-family:Consolas,monospace;font-size:9pt;border:1px solid #ddd}' +
-      'code{font-family:Consolas,monospace;font-size:9pt}' +
-      'blockquote{border-left:3pt solid #667eea;margin:8pt 0;padding:4pt 12pt;color:#555}' +
-      'table{border-collapse:collapse;width:100%;margin:8pt 0}th,td{border:1px solid #ccc;padding:4pt 8pt;text-align:left}th{background:#f0f0f0;font-weight:bold}' +
-      '</style></head><body>' + bodyHtml + '</body></html>';
+    if (runner()) return runner().docxHtml(bodyHtml);
+    return '<html><body>' + bodyHtml + '</body></html>';
   }
 
   function downloadDocx(markdown) {
+    if (runner()) return runner().downloadDocx(markdown);
     var bodyHtml = window.ChatSavorMarkdown ? window.ChatSavorMarkdown.render(markdown) : '<pre>' + escapeHtml(markdown) + '</pre>';
     downloadBlob(docxHtml(bodyHtml), 'ai-response.doc', 'application/msword');
   }
 
   function escapeHtml(text) {
+    if (runner()) return runner().escapeHtml(text);
     var div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;

@@ -2,7 +2,7 @@
 (function() {
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
-  var SCRIPT_VERSION = '2.0.6';
+  var SCRIPT_VERSION = '2.1.0';
   if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();

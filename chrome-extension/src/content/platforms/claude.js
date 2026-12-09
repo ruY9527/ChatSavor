@@ -21,13 +21,24 @@
       // Always keep Claude's main prose answer. An Artifact card is supplementary:
       // only fall back to it when the message element itself has no readable body.
       var ownText = ctx.getText(el);
+      var mainResult = null;
       if (!ownText || ownText.length < 2) {
         var artifactBody = el.querySelector('[class*="artifact"] [class*="content"]');
         if (artifactBody && ctx.getText(artifactBody).length >= 2) {
-          return ctx.core.extractMarkdown(artifactBody);
+          mainResult = ctx.core.extractMarkdown(artifactBody);
         }
       }
-      return ctx.core.extractMarkdown(el);
+      if (!mainResult) mainResult = ctx.core.extractMarkdown(el);
+      // Detect an open side-panel Artifact outside the message element and append it once.
+      var sidePanel = document.querySelector('[data-testid="artifact-panel"], [class*="artifact-panel"], aside[aria-label*="Artifact" i]');
+      if (sidePanel && !el.contains(sidePanel) && ctx.isVisible(sidePanel)) {
+        var sideExtracted = ctx.core.extractMarkdown(sidePanel);
+        if (sideExtracted && sideExtracted.markdown && mainResult && mainResult.markdown &&
+            mainResult.markdown.indexOf(sideExtracted.markdown.slice(0, 60)) === -1) {
+          mainResult = { markdown: mainResult.markdown + '\n\n---\n\n### Artifact\n\n' + sideExtracted.markdown };
+        }
+      }
+      return mainResult;
     },
     isLikelyResponse: function (el) {
       if (el.querySelector(USER_SELECTOR)) return false;

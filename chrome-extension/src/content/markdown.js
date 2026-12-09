@@ -210,6 +210,36 @@ window.ChatSavorMarkdown = (function() {
       if (safe) img.setAttribute('src', safe);
       else img.remove();
     });
+    // Capture Mermaid diagrams before generic SVG stripping: prefer raw source into
+    // ```mermaid fences; otherwise preserve rendered SVG (even foreignObject-based).
+    Array.from(root.querySelectorAll('.mermaid, [data-mermaid], [data-mermaid-source], [class*="mermaid-diagram"], svg[id^="mermaid"]')).forEach(function(node) {
+      if (!root.contains(node) || node.closest('pre, code')) return;
+      var src = node.getAttribute('data-mermaid-source') || node.getAttribute('data-source') || '';
+      if (!src) {
+        var codeNode = node.querySelector('code.language-mermaid, pre code');
+        if (codeNode && (codeNode.textContent || '').trim()) src = codeNode.textContent.trim();
+      }
+      if (src) {
+        var pre = document.createElement('pre');
+        var code = document.createElement('code');
+        code.className = 'language-mermaid';
+        code.textContent = src.trim();
+        pre.appendChild(code);
+        node.replaceWith(pre);
+        return;
+      }
+      var svg = node.tagName && node.tagName.toLowerCase() === 'svg' ? node : node.querySelector('svg');
+      if (!svg) return;
+      var serialized = new XMLSerializer().serializeToString(svg);
+      var uri = normalizeSafeSvgDataUrl('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized));
+      if (!uri) return;
+      var img = document.createElement('img');
+      img.setAttribute('alt', 'Mermaid Diagram');
+      img.setAttribute('src', uri);
+      var wrap = document.createElement('p');
+      wrap.appendChild(img);
+      node.replaceWith(wrap);
+    });
     // Standalone data charts (<svg> with 2+ <text>) become portable Base64 images.
     Array.from(root.querySelectorAll('svg')).forEach(function(svg) {
       if (svg.closest('button, [role="button"], a')) return;
@@ -437,7 +467,15 @@ window.ChatSavorMarkdown = (function() {
 
   function render(markdown) {
     var m = getMarked();
-    return sanitizeHtml(m ? m.parse(markdown) : '<pre>' + escapeHtml(markdown) + '</pre>');
+    var clean = sanitizeHtml(m ? m.parse(markdown) : '<pre>' + escapeHtml(markdown) + '</pre>');
+    var hl = (typeof window !== 'undefined' && window.ChatSavorHighlight) || (typeof globalThis !== 'undefined' && globalThis.ChatSavorHighlight);
+    if (hl && typeof hl.highlightContainer === 'function' && clean.indexOf('<code') !== -1) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = clean;
+      hl.highlightContainer(tmp);
+      return tmp.innerHTML;
+    }
+    return clean;
   }
 
   function getFormulas(markdown) {

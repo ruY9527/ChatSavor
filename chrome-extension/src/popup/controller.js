@@ -62,6 +62,45 @@
       } catch (ignored) {}
     });
   }
+  var openKb = document.getElementById('open-kb');
+  if (openKb) {
+    openKb.addEventListener('click', function() {
+      try {
+        chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#kb') });
+      } catch (ignored) {}
+    });
+  }
+  var quickBadges = document.getElementById('quick-badges');
+  if (quickBadges && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+    try {
+      chrome.storage.local.get(['prefs', 'vaultProfiles'], function(res) {
+        if (!res) return;
+        var p = {};
+        var profiles = [];
+        try { p = JSON.parse(res.prefs || '{}') || {}; } catch (ignored) {}
+        try { profiles = JSON.parse(res.vaultProfiles || '[]') || []; } catch (ignored) {}
+        if (window.ChatSavorI18n && p.lang) {
+          window.ChatSavorI18n.setLang(p.lang);
+          window.ChatSavorI18n.applyToDocument(document);
+        }
+        var chips = [];
+        if (p.vaultWriteMode === 'append-daily') chips.push('Daily Note 追加');
+        else if (p.vaultWriteMode === 'append-file') chips.push('固定文件追加');
+        if (p.activeVaultProfile) {
+          var found = profiles.find(function(x) { return x && x.id === p.activeVaultProfile; });
+          if (found && found.name) chips.push('库：' + found.name);
+        }
+        if (p.redaction === true || p.redaction === '1' || p.redaction === 'true') chips.push('隐私脱敏已开');
+        quickBadges.innerHTML = '';
+        chips.forEach(function(text) {
+          var span = document.createElement('span');
+          span.className = 'status-chip';
+          span.textContent = text;
+          quickBadges.appendChild(span);
+        });
+      });
+    } catch (ignored) {}
+  }
   document.getElementById('convert-latest').addEventListener('click', function() { run(function() { return command('LATEST'); }); });
   document.getElementById('convert-selection').addEventListener('click', function() { run(function() { return command('SELECTION'); }); });
   document.getElementById('export-all').addEventListener('click', function() { run(function() { return command('EXPORT_ALL'); }); });

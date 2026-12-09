@@ -1,12 +1,13 @@
 {
   "name": "chatsavor",
-  "version": "2.0.6",
+  "version": "2.1.0",
   "private": true,
   "scripts": {
     "test": "node --test",
     "vendor:math": "node scripts/vendor-math.cjs",
     "sync:version": "node scripts/sync-version.cjs",
-    "check:version": "node scripts/sync-version.cjs --check"
+    "check:version": "node scripts/sync-version.cjs --check",
+    "pack:release": "node scripts/pack-release.cjs"
   },
   "devDependencies": {
     "jsdom": "^26.1.0",

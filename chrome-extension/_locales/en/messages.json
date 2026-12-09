@@ -1,0 +1,23 @@
+{
+  "extName": { "message": "ChatSavor" },
+  "extDesc": { "message": "100% offline AI chat exporter to Markdown, native-math Word (.docx), PDF, LaTeX, EPUB, slides & shareable cards" },
+  "cmdConvertLatest": { "message": "Convert latest AI reply in current chat" },
+  "cmdOpenMultiQa": { "message": "Open Multi-QA selector & batch exporter" },
+  "popupConvertLatest": { "message": "Convert Latest Reply" },
+  "popupExportAll": { "message": "Export Full Chat" },
+  "popupMultiSelect": { "message": "Multi-Select Replies" },
+  "popupConvertSelection": { "message": "Convert Selection" },
+  "popupReconnect": { "message": "Reconnect & Show Buttons" },
+  "popupMultiQa": { "message": "Multi-QA Selector & Export" },
+  "popupOpenKb": { "message": "Knowledge Base" },
+  "popupRulePicker": { "message": "Site Rule Picker" },
+  "popupCopyDiagnostics": { "message": "Copy Diagnostics" },
+  "optionsTitle": { "message": "ChatSavor Settings & Knowledge Base" },
+  "optionsSubtitle": { "message": "Manage export preferences, local history, templates and custom site rules" },
+  "navPrefs": { "message": "Export & Preferences" },
+  "navTemplates": { "message": "Templates, Presets & Vaults" },
+  "navPrivacy": { "message": "Privacy Redaction & Rules" },
+  "navKb": { "message": "Offline Knowledge Base" },
+  "navBackup": { "message": "Backup & Restore" },
+  "savePrefs": { "message": "Save Preferences" }
+}

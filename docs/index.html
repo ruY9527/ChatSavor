@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ChatSavor — 把 AI 深度对话，炼成永久的高保真知识资产</title>
-  <meta name="description" content="ChatSavor 是一款 100% 本地离线运行的 Chrome 扩展，支持 ChatGPT、Claude、DeepSeek 等 13+ AI 平台，一键高保真导出 Markdown、原生公式 Word(.docx)、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图。" />
+  <meta name="description" content="ChatSavor 是一款 100% 本地离线运行的 Chrome 扩展，支持 ChatGPT、Claude、DeepSeek、NotebookLM 等 15+ AI 平台，一键高保真导出 Markdown、原生公式 Word(.docx)、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图。" />
   <meta property="og:title" content="ChatSavor — AI 对话高保真提取与多格式导出神器" />
-  <meta property="og:description" content="13+ AI 平台 · 10+ 导出格式 · 原生 OMML 公式 · 本地可逆脱敏 · Obsidian 多库直写 · 100% 离线零构建。" />
+  <meta property="og:description" content="15+ AI 平台 · 10+ 导出格式 · 离线代码高亮 · 原生 OMML 公式 · Mermaid/Canvas 保真 · 本地可逆脱敏 · 中英双语 · 100% 离线零构建。" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://ruy9527.github.io/ChatSavor/" />
   <meta property="og:image" content="https://ruy9527.github.io/ChatSavor/assets/icon128.png" />
@@ -33,7 +33,7 @@
       <a href="#top" class="brand" aria-label="ChatSavor Home">
         <img src="./assets/icon.svg" alt="ChatSavor Logo" class="brand-logo" width="30" height="30" />
         <span class="brand-name">ChatSavor</span>
-        <span class="version-pill">v2.0.6</span>
+        <span class="version-pill">v2.1.0</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
@@ -85,7 +85,7 @@
         <div class="hero-copy reveal">
           <div class="status-badge">
             <span class="pulse-dot"></span>
-            <span data-i18n="hero.badge">v2.0.6 · 100% 本地离线 · 425/425 回归测试通过</span>
+            <span data-i18n="hero.badge">v2.1.0 · 100% 本地离线 · 443/443 回归测试通过</span>
           </div>
 
           <h1 class="hero-title">
@@ -94,7 +94,7 @@
           </h1>
 
           <p class="hero-subtitle" data-i18n="hero.subtitle">
-            零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek 等 13+ AI 平台，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。
+            零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、Open WebUI 等 15+ AI 平台，支持离线代码语法高亮、Mermaid/Canvas 保真与中英双语，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。
           </p>
 
           <div class="hero-ctas">
@@ -217,7 +217,7 @@
         <!-- Trust Metrics Strip -->
         <div class="metrics-strip reveal">
           <div class="metric-item">
-            <span class="metric-num">13+</span>
+            <span class="metric-num">15+</span>
             <span class="metric-label" data-i18n="metrics.platforms">专用 AI 平台适配器</span>
           </div>
           <div class="metric-divider"></div>
@@ -232,7 +232,7 @@
           </div>
           <div class="metric-divider"></div>
           <div class="metric-item">
-            <span class="metric-num">425/425</span>
+            <span class="metric-num">443/443</span>
             <span class="metric-label" data-i18n="metrics.tests">JSDOM 真行为回归测试</span>
           </div>
         </div>
@@ -244,7 +244,7 @@
       <div class="container">
         <div class="section-header reveal">
           <span class="section-eyebrow" data-i18n="platforms.eyebrow">UNIVERSAL COMPATIBILITY</span>
-          <h2 class="section-title" data-i18n="platforms.title">一次安装，打通 13+ 海内外主流 AI 平台</h2>
+          <h2 class="section-title" data-i18n="platforms.title">一次安装，打通 15+ 海内外主流 AI 平台</h2>
           <p class="section-desc" data-i18n="platforms.desc">
             每个平台均有深度定制的 DOM 适配器，精准识别流式输出、公式节点、思考过程与参考脚注；小众或自建站点更可通过「可视化规则拾取器」2 步无缝接入。
           </p>
@@ -711,7 +711,7 @@ tags: [ai-notes, llm]
               <div class="sec-badge-item">
                 <span class="sec-icon">🧪</span>
                 <div>
-                  <strong data-i18n="sec.b4Title">425 项自动化测试护航</strong>
+                  <strong data-i18n="sec.b4Title">443 项自动化测试护航</strong>
                   <span data-i18n="sec.b4Desc">node:test + JSDOM 全量回归 0 fail</span>
                 </div>
               </div>
@@ -738,7 +738,7 @@ tags: [ai-notes, llm]
               <!-- Nodes -->
               <rect x="34" y="70" width="102" height="62" rx="12" fill="rgba(15,23,42,0.85)" stroke="rgba(255,255,255,0.16)" />
               <text x="85" y="97" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">AI Chat DOM</text>
-              <text x="85" y="116" text-anchor="middle" fill="#94a3b8" font-size="10">13+ Platforms</text>
+              <text x="85" y="116" text-anchor="middle" fill="#94a3b8" font-size="10">15+ Platforms</text>
 
               <rect x="160" y="64" width="104" height="74" rx="14" fill="rgba(102,126,234,0.22)" stroke="#667eea" stroke-width="1.8" />
               <text x="212" y="96" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">ChatSavor</text>

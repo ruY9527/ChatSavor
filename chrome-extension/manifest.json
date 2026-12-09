@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ChatSavor",
-  "version": "2.0.6",
+  "default_locale": "zh_CN",
+  "version": "2.1.0",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
@@ -31,7 +32,8 @@
     "https://claude.ai/*",
     "https://perplexity.ai/*",
     "https://poe.com/*",
-    "https://aistudio.google.com/*"
+    "https://aistudio.google.com/*",
+    "https://notebooklm.google.com/*"
   ],
   "options_page": "src/options/options.html",
   "action": {
@@ -83,7 +85,8 @@
         "https://claude.ai/*",
         "https://perplexity.ai/*",
         "https://poe.com/*",
-        "https://aistudio.google.com/*"
+        "https://aistudio.google.com/*",
+        "https://notebooklm.google.com/*"
       ],
       "js": [
         "src/content/dom.js",
@@ -95,6 +98,7 @@
         "src/lib/zip.js",
         "src/lib/omml.js",
         "src/lib/docx-builder.js",
+        "src/lib/syntax-highlight.js",
         "src/content/markdown.js",
         "src/lib/latex-builder.js",
         "src/lib/card-image.js",
@@ -104,9 +108,13 @@
         "src/lib/slides-builder.js",
         "src/lib/history-db.js",
         "src/lib/redactor.js",
+        "src/lib/i18n.js",
+        "src/lib/incremental-tracker.js",
         "src/content/metadata.js",
         "src/content/assets-packager.js",
         "src/content/structured-extractor.js",
+        "src/content/prefs-store.js",
+        "src/content/export-runner.js",
         "src/content/core.js",
         "src/content/multi-qa-model.js",
         "src/content/multi-qa-picker.js",
@@ -125,7 +133,9 @@
         "src/content/platforms/deepseek.js",
         "src/content/platforms/claude.js",
         "src/content/platforms/perplexity.js",
-        "src/content/platforms/aistudio.js"
+        "src/content/platforms/aistudio.js",
+        "src/content/platforms/notebooklm.js",
+        "src/content/platforms/openwebui.js"
       ],
       "run_at": "document_idle",
       "all_frames": true,

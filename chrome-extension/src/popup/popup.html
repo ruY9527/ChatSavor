@@ -54,6 +54,11 @@
     .popup-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--cs-border); padding-top: 12px; gap: 8px; }
     .popup-footer-actions { display: inline-flex; align-items: center; gap: 4px; flex: none; }
     .hint { font-size: 11px; color: var(--cs-muted); }
+    .status-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .status-badges:empty { display: none; }
+    .status-chip { font-size: 11px; color: var(--cs-accent); background: var(--cs-accent-soft); border-radius: 999px; padding: 2px 8px; font-weight: 500; }
+    #open-kb { border: none; background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
+    #open-kb:hover { color: var(--cs-accent); background: var(--cs-accent-soft); }
     #start-rule-picker { border: none; background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
     #start-rule-picker:hover { color: var(--cs-accent); background: var(--cs-accent-soft); }
     #copy-diagnostics { border: none; background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
@@ -79,25 +84,28 @@
     <div class="status-card">
       <div class="status-row"><span id="status-dot" class="status-dot" data-state="idle"></span><p id="page-status" role="status">正在检查当前网页…</p></div>
       <p id="page-detail"></p>
+      <div id="quick-badges" class="status-badges"></div>
     </div>
     <div class="actions">
-      <button id="convert-latest">转换最新回复</button>
+      <button id="convert-latest" data-i18n="popupConvertLatest">转换最新回复</button>
       <div class="action-grid">
-        <button id="export-all">导出整场对话</button>
-        <button id="multi-select">多选回复导出</button>
-        <button id="convert-selection">转换选中内容</button>
-        <button id="scan-page">重连并显示按钮</button>
-        <button id="multi-qa-select">多问答选择导出</button>
+        <button id="export-all" data-i18n="popupExportAll">导出整场对话</button>
+        <button id="multi-select" data-i18n="popupMultiSelect">多选回复导出</button>
+        <button id="convert-selection" data-i18n="popupConvertSelection">转换选中内容</button>
+        <button id="scan-page" data-i18n="popupReconnect">重连并显示按钮</button>
+        <button id="multi-qa-select" data-i18n="popupMultiQa">多问答选择导出</button>
       </div>
     </div>
     <div class="popup-footer">
       <span class="hint">每条 AI 回复末尾会自动出现胶囊按钮</span>
       <div class="popup-footer-actions">
-        <button id="start-rule-picker" title="可视化点选 AI 回复区域，为当前站点生成通用规则">站点规则拾取</button>
-        <button id="copy-diagnostics">复制诊断</button>
+        <button id="open-kb" data-i18n="popupOpenKb" title="直达离线知识库">知识库</button>
+        <button id="start-rule-picker" data-i18n="popupRulePicker" title="可视化点选 AI 回复区域，为当前站点生成通用规则">站点规则拾取</button>
+        <button id="copy-diagnostics" data-i18n="popupCopyDiagnostics">复制诊断</button>
       </div>
     </div>
   </div>
+  <script src="../lib/i18n.js"></script>
   <script src="../connection.js"></script>
   <script src="controller.js"></script>
 </body>
