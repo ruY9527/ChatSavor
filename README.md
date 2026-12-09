@@ -6,7 +6,7 @@ AI 对话内容提取与转换工具 Chrome 扩展插件（Manifest V3，零构�
 
 单条回复与最新回复支持可选的 **「包含提问（Include Question）」**：自动配对用户提问，以问题卡片、章节标题或极简引用呈现，完整保留问答上下文；默认关闭。多问答工作台支持逐条勾选、元信息筛选、Shift 区间选择与批量直写本地库。
 
-当前版本：**v2.1.0** · 测试基线：**443/443 通过**（0 fail / 0 skipped）
+当前版本：**v2.2.0** · 测试基线：**459/459 通过**（0 fail / 0 skipped）
 
 ---
 
@@ -37,17 +37,18 @@ ChatSavor/
 │   ├── package.json          # NPM 脚本与开发依赖
 │   ├── scripts/              # 版本同步 / 公式库打包 / 商店发布包打包脚本（pack-release.cjs）
 │   ├── assets/               # 扩展图标（16/48/128 PNG + SVG 源）
-│   ├── tests/                # node:test + jsdom 回归测试（443 项）
+│   ├── tests/                # node:test + jsdom 回归测试（459 项）
 │   └── src/
 │       ├── background.js     # Service Worker（打印页、外链图抓取、本地库写盘、标签页恢复、快捷键与右键菜单）
 │       ├── connection.js     # 多 Frame 探测与连接逻辑
 │       ├── content/          # 内容脚本（平台基类、桥接、Markdown 引擎、偏好存储、导出调度、通用扫描器）
 │       │   ├── prefs-store.js           # 跨源偏好缓存与同步
 │       │   ├── export-runner.js         # HTML / PDF / DOCX / Blob 导出调度
+│       │   ├── scroll-collector.js      # 虚拟滚动长对话分段采集助手
 │       │   ├── structured-extractor.js  # 代码块 / 表格提取与 JSON-L 导出
 │       │   ├── rule-picker.js           # 可视化站点规则拾取器
 │       │   └── platforms/               # 15 个平台专用适配器（含 NotebookLM / Open WebUI）
-│       ├── lib/              # 离线库（zip / omml / docx-builder / latex-builder / card-image / epub-builder / slides-builder / history-db / redactor / template-engine / export-presets / syntax-highlight / incremental-tracker / i18n / katex / marked / turndown / pdf / fs-vault）
+│       ├── lib/              # 离线库（zip / omml / docx-builder / latex-builder / card-image / epub-builder / slides-builder / history-db / local-search / research-enhancer / logseq-builder / redactor / template-engine / export-presets / syntax-highlight / incremental-tracker / i18n / katex / marked / turndown / pdf / fs-vault）
 │       ├── popup/            # 扩展弹窗（状态灯 + 快捷操作 + 规则拾取）
 │       ├── options/          # 设置、模板、多本地库、预设与离线知识库
 │       └── export/           # 打印页与本地库授权写入页
@@ -71,6 +72,9 @@ ChatSavor/
 - **15 平台专用适配器**（含 NotebookLM、Open WebUI/LobeChat）+ Poe 内置通用规则 + 可视化自定义站点拾取器
 - **离线代码语法高亮 & Mermaid/Canvas 保真**：零依赖多语言词法高亮（预览/长图/PDF/HTML/幻灯片）、Mermaid 源码/SVG 无损捕获、Claude Artifact / Gemini Canvas 侧边栏联动提取
 - **工作台闭环与增量续导**：工作台就地切换导出预设与多本地库 Profile、胶囊快捷动作自定义、长对话增量续导（`仅新增` 芯片）、知识库行内编辑与多格式再导出
+- **离线知识库 2.0**：本地中文二元分词 + 英文词干倒排索引、按代码语言/公式/图片多维筛选、Obsidian `[[双链]]` MOC 主题索引自动生成、重复快照一键清理与行级 Diff
+- **Deep Research 增强 & Logseq 大纲导出**：一键插入自动目录（TOC）、BibTeX / APA / IEEE 学术引用导出、虚拟滚动分段采集助手、Logseq 原生块级缩进大纲（`.logseq.md`）
+- **长图 & PDF 主题工坊**：自定义长图字体/字号/圆角/渐变与 JSON 主题包导入导出；PDF 打印页支持双栏学术排版、三档页边距与学术封面页
 - **中英双语（i18n）与商店打包**：内置 `_locales/{zh_CN,en}` 双语界面与 `npm run pack:release` 一键纯净发布包
 - **六种提取方式**：单条回复、最新回复、整场对话、页内多选、多问答批量、划词兜底（含右键菜单与全局快捷键）
 - **提问与回答一起保存**：单条 / 最新回复可选包含对应用户提问，支持 `callout` / `heading` / `quote` 三种排版；实时开关、编辑保护与长提问预览折叠
@@ -96,10 +100,10 @@ ChatSavor/
 ```bash
 cd chrome-extension
 npm ci
-npm test                  # 443 项全量回归
+npm test                  # 459 项全量回归
 npm run check:version     # 版本一致性校验
 npm run sync:version      # 同步版本号
-npm run pack:release      # 生成商店纯净发布包 dist/ChatSavor-v2.1.0.zip
+npm run pack:release      # 生成商店纯净发布包 dist/ChatSavor-v2.2.0.zip
 npm run vendor:math       # 同步公式库
 ```
 
@@ -116,7 +120,7 @@ npm run vendor:math       # 同步公式库
 <!-- USER_USE_EMBED_START -->
 # ChatSavor 使用指南（USER_USE.md）
 
-> 适用版本：v2.1.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
+> 适用版本：v2.2.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
 
 本指南覆盖从安装、日常使用到全部导出格式、多问答工作台、模板与本地库、结构化提取、EPUB / 幻灯片 / 长图、离线知识库、隐私脱敏与故障排查的完整操作流程。
 
@@ -539,14 +543,14 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ```bash
 npm ci                       # 安装开发依赖
-npm test                     # 443 项全量单元测试（node --test + jsdom）
+npm test                     # 459 项全量单元测试（node --test + jsdom）
 npm run check:version        # 校验 package/manifest/bridge 版本一致
 npm run sync:version         # 以 package.json 为准同步版本号
 npm run pack:release         # 生成 Chrome Web Store / Edge 纯净发布包
 npm run vendor:math          # 同步打包 KaTeX 及许可证
 ```
 
-浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **443/443 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）。
+浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **459/459 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）。
 
 ---
 

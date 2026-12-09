@@ -200,6 +200,17 @@
           <input type="text" id="pdfWatermarkText" value="ChatSavor">
         </div>
       </div>
+      <div class="setting-row">
+        <div class="setting-text"><div class="title">长图自定义主题（JSON 主题包）</div><div class="desc">可选覆盖长图背景渐变、圆角、强调色、字体与字号缩放，留空使用内置三套主题</div></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <textarea id="customCardTheme" spellcheck="false" placeholder='{"accent":"#4f46e5","borderRadius":24,"fontScale":1.05}'></textarea>
+          <div class="row">
+            <button type="button" id="exportCardTheme" class="btn secondary">导出主题 JSON</button>
+            <button type="button" id="importCardTheme" class="btn secondary">导入主题 JSON</button>
+            <input type="file" id="cardThemeFile" accept="application/json" style="display:none">
+          </div>
+        </div>
+      </div>
       <div class="save-bar"><button id="save" class="btn">保存偏好设置</button></div>
     </div>
 
@@ -308,8 +319,11 @@
       <div class="row">
         <input type="text" id="historySearch" placeholder="搜索标题 / 平台 / 内容">
         <select id="historyPlatform"><option value="">全部平台</option></select>
+        <select id="historyContentType"><option value="">全部内容</option><option value="code">含代码</option><option value="math">含公式</option><option value="image">含图片</option></select>
+        <select id="historyCodeLang"><option value="">全部代码语言</option></select>
         <input type="text" id="historyTag" placeholder="按标签过滤">
         <label class="history-toggle"><input type="checkbox" id="historyStarred"> 仅看星标</label>
+        <button id="dedupeHistory" class="btn secondary">清理重复快照</button>
         <button id="clearHistory" class="btn secondary">清空全部</button>
       </div>
       <div class="history-summary" id="historyCount">共 0 条记录</div>
@@ -319,6 +333,7 @@
         <button id="collectionHtml" class="btn secondary">合并下载 .html</button>
         <button id="collectionEpub" class="btn secondary">合并下载 .epub</button>
         <button id="collectionZip" class="btn secondary">打包拆分 .zip</button>
+        <button id="collectionMoc" class="btn secondary">生成 MOC 索引 (.md)</button>
         <button id="collectionClear" class="btn secondary">清空勾选</button>
       </div>
       <div id="historyList"></div>
@@ -345,7 +360,9 @@
   <script src="../lib/export-presets.js"></script>
   <script src="../lib/epub-builder.js"></script>
   <script src="../lib/slides-builder.js"></script>
+  <script src="../lib/card-image.js"></script>
   <script src="../lib/history-db.js"></script>
+  <script src="../lib/local-search.js"></script>
   <script src="../lib/redactor.js"></script>
   <script src="../lib/i18n.js"></script>
   <script src="../lib/fs-vault.js"></script>

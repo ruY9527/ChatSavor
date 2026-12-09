@@ -38,13 +38,13 @@ test('V21-P5-2 ChatSavorI18n switches between zh and en and updates data-i18n no
   assert.equal(dom.window.document.querySelector('[data-i18n="popupConvertLatest"]').textContent, '转换最新回复');
 });
 
-test('V21-P5-3 version alignment and release packager dry-run succeed cleanly at 2.1.0', () => {
+test('V21-P5-3 version alignment and release packager dry-run succeed cleanly', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.1.0');
-  assert.equal(manifest.version, '2.1.0');
+  assert.match(pkg.version, /^2\.\d+\.\d+$/);
+  assert.equal(manifest.version, pkg.version);
   const checkOut = execFileSync(process.execPath, [path.join(root, 'scripts/sync-version.cjs'), '--check'], { encoding: 'utf8' });
-  assert.match(checkOut, /2\.1\.0/);
+  assert.ok(checkOut.includes(pkg.version));
   const packOut = execFileSync(process.execPath, [path.join(root, 'scripts/pack-release.cjs'), '--dry-run'], { encoding: 'utf8' });
-  assert.match(packOut, /ChatSavor-v2\.1\.0\.zip/);
+  assert.ok(packOut.includes(`ChatSavor-v${pkg.version}.zip`));
 });

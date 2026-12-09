@@ -176,15 +176,60 @@
     return holder.innerHTML;
   }
 
+  function isSafeColorOrGradient(val) {
+    var s = String(val || '').trim();
+    if (!s || s.length > 160 || /[;{}<>]|url\s*\(/i.test(s)) return false;
+    return /^(?:#[0-9a-f]{3,8}|rgba?\([0-9.,%\s]+\)|hsla?\([0-9.,%\sdeg]+\)|linear-gradient\([0-9a-zA-Z#%,.\s()-]+\))$/i.test(s);
+  }
+
+  function isSafeFontFamily(val) {
+    var s = String(val || '').trim();
+    if (!s || s.length > 140 || /[;{}<>()\\]/.test(s)) return false;
+    return /^[A-Za-z0-9\u4e00-\u9fff\s,"'-]+$/.test(s);
+  }
+
+  function sanitizeCustomTheme(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var out = {};
+    if (isSafeColorOrGradient(raw.canvas)) out.canvas = String(raw.canvas).trim();
+    if (isSafeColorOrGradient(raw.bg)) out.bg = String(raw.bg).trim();
+    if (isSafeColorOrGradient(raw.accent)) out.accent = String(raw.accent).trim();
+    if (isSafeFontFamily(raw.font)) out.font = String(raw.font).trim();
+    if (raw.borderRadius !== undefined && raw.borderRadius !== null && raw.borderRadius !== '') {
+      var r = Number(raw.borderRadius);
+      if (isFinite(r)) out.borderRadius = Math.max(0, Math.min(36, Math.round(r)));
+    }
+    if (raw.fontScale !== undefined && raw.fontScale !== null && raw.fontScale !== '') {
+      var fs = Number(raw.fontScale);
+      if (isFinite(fs)) out.fontScale = Math.max(0.75, Math.min(1.35, Number(fs.toFixed(2))));
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function exportThemeJson(customTheme) {
+    var clean = sanitizeCustomTheme(customTheme) || {};
+    return JSON.stringify({ schema: 'chatsavor-card-theme', version: 1, theme: clean }, null, 2);
+  }
+
+  function importThemeJson(jsonStr) {
+    var parsed = JSON.parse(String(jsonStr || ''));
+    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid theme JSON');
+    var payload = parsed.theme && typeof parsed.theme === 'object' ? parsed.theme : parsed;
+    var clean = sanitizeCustomTheme(payload);
+    if (!clean) throw new Error('No valid theme fields found');
+    return clean;
+  }
+
   function cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey, compact) {
     var s = function(sel, body) { return sel + '{' + body + '}'; };
-    var scale = compact ? 0.86 : 1;
+    var scale = (compact ? 0.86 : 1) * (theme.fontScale || 1);
+    var radius = theme.borderRadius !== undefined ? theme.borderRadius : 18;
     return [
       s('.cs-card-stage, .cs-card-stage *', 'box-sizing:border-box'),
       s('.cs-card-stage', 'margin:0;padding:' + outerPadding + 'px;width:' + outerWidth + 'px;background:' + theme.canvas +
         ';font-family:' + theme.font + ';color:' + theme.text + ';-webkit-font-smoothing:antialiased;'),
       s('.card', 'width:' + cardWidth + 'px;margin:0;background:' + theme.bg + ';border:1px solid ' + theme.border +
-        ';border-radius:18px;padding:' + (compact ? '24px 26px' : '36px 40px') + ';color:' + theme.text + ';font-family:' + theme.font +
+        ';border-radius:' + radius + 'px;padding:' + (compact ? '24px 26px' : '36px 40px') + ';color:' + theme.text + ';font-family:' + theme.font +
         ';box-shadow:0 12px 32px rgba(15,23,42,.10);overflow:hidden;overflow-wrap:anywhere;word-break:break-word;'),
       s('.brand', 'display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:1.5px;color:' +
         theme.accent + ';font-weight:700;text-transform:uppercase;margin-bottom:6px;'),
@@ -264,7 +309,9 @@
     var presetInfo = resolvePreset(options);
     var preset = presetInfo.preset;
     var themeKey = options.theme || 'light';
-    var theme = THEMES[themeKey] || THEMES.light;
+    var baseTheme = THEMES[themeKey] || THEMES.light;
+    var custom = sanitizeCustomTheme(options.customTheme);
+    var theme = custom ? Object.assign({}, baseTheme, custom) : baseTheme;
     var cardWidth = options.width || preset.width || DEFAULT_CARD_WIDTH;
     var outerPadding = options.outerPadding || preset.outerPadding || DEFAULT_OUTER_PADDING;
     var outerWidth = cardWidth + outerPadding * 2;
@@ -458,6 +505,7 @@
 
   window.ChatSavorCardImage = {
     THEMES: THEMES, LAYOUT_PRESETS: LAYOUT_PRESETS, resolvePreset: resolvePreset,
+    sanitizeCustomTheme: sanitizeCustomTheme, exportThemeJson: exportThemeJson, importThemeJson: importThemeJson,
     computeSlices: computeSlices, serializeStrictXhtml: serializeStrictXhtml,
     prepareHtmlForCard: prepareHtmlForCard, buildCardSlicesDom: buildCardSlicesDom, renderToBlobs: renderToBlobs,
   };

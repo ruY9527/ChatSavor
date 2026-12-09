@@ -30,6 +30,7 @@ window.ChatSavorPrefs = (function() {
     activeVaultProfile: '',
     lang: 'auto',
     wideModal: false,
+    customCardTheme: null,
   };
 
   var cached = {};

@@ -14,6 +14,9 @@
   var watermarkTextInput = document.getElementById('watermarkText');
   var watermarkOpacityInput = document.getElementById('watermarkOpacity');
   var autoPrintCheck = document.getElementById('autoPrint');
+  var pdfColumnsSel = document.getElementById('pdfColumns');
+  var pdfMarginSel = document.getElementById('pdfMargin');
+  var pdfCoverCheck = document.getElementById('pdfCover');
   var printBtn = document.getElementById('print');
 
   // Address-bar hygiene: drop the long random ?id=... token after reading it.
@@ -23,6 +26,7 @@
     pdfFooterMode: 'none', pdfFooterText: '',
     pdfWatermarkMode: 'none', pdfWatermarkText: 'ChatSavor', pdfWatermarkOpacity: 0.07,
     pdfAutoPrint: true,
+    pdfColumns: '1', pdfMargin: '18', pdfCover: false,
   };
   var state = {};
   Object.keys(DEFAULTS).forEach(function(k) { state[k] = DEFAULTS[k]; });
@@ -108,9 +112,54 @@
     }
   }
 
+  function renderLayout() {
+    if (!content) return;
+    content.classList.toggle('two-column', String(state.pdfColumns) === '2');
+    var marginMm = /^(12|18|24)$/.test(String(state.pdfMargin)) ? String(state.pdfMargin) : '18';
+    var style = document.getElementById('dynamic-page-style');
+    if (style && marginMm !== '18') {
+      style.textContent = '@media print { .print-frame > tbody > tr > td.page-body-cell { padding: 0 ' + marginMm + 'mm !important; } .page-margin-top, .page-margin-bottom { height: ' + marginMm + 'mm !important; padding-left: ' + marginMm + 'mm !important; padding-right: ' + marginMm + 'mm !important; } }';
+    } else if (style) {
+      style.textContent = '';
+    }
+    var existingCover = content.querySelector('.cs-pdf-cover');
+    if (state.pdfCover) {
+      if (!existingCover) {
+        var cover = document.createElement('section');
+        cover.className = 'cs-pdf-cover';
+        var brand = document.createElement('div');
+        brand.className = 'cs-pdf-cover-brand';
+        brand.textContent = 'ChatSavor Academic Export';
+        var heading = document.createElement('h1');
+        heading.className = 'cs-pdf-cover-title';
+        heading.textContent = meta.title || 'AI Response';
+        var metaRow = document.createElement('div');
+        metaRow.className = 'cs-pdf-cover-meta';
+        var bits = [];
+        if (meta.platform) bits.push('平台：' + meta.platform);
+        if (meta.datetime) bits.push('日期：' + meta.datetime);
+        var bodyTextLen = Array.from(content.childNodes).reduce(function(acc, n) {
+          if (n.nodeType === 1 && n.classList && n.classList.contains('cs-pdf-cover')) return acc;
+          return acc + (n.textContent || '').trim().length;
+        }, 0);
+        bits.push('字数：' + bodyTextLen);
+        bits.forEach(function(b) {
+          var span = document.createElement('span');
+          span.textContent = b;
+          metaRow.appendChild(span);
+        });
+        cover.appendChild(brand); cover.appendChild(heading); cover.appendChild(metaRow);
+        content.insertBefore(cover, content.firstChild);
+      }
+    } else if (existingCover) {
+      existingCover.remove();
+    }
+  }
+
   function refreshAll() {
     renderFooter();
     renderWatermark();
+    renderLayout();
   }
 
   function onUserChange() {
@@ -138,6 +187,9 @@
       if (!state.pdfAutoPrint && autoPrintTimer !== null) { clearTimeout(autoPrintTimer); autoPrintTimer = null; }
       onUserChange();
     });
+    if (pdfColumnsSel) pdfColumnsSel.addEventListener('change', function() { state.pdfColumns = pdfColumnsSel.value; onUserChange(); });
+    if (pdfMarginSel) pdfMarginSel.addEventListener('change', function() { state.pdfMargin = pdfMarginSel.value; onUserChange(); });
+    if (pdfCoverCheck) pdfCoverCheck.addEventListener('change', function() { state.pdfCover = pdfCoverCheck.checked; onUserChange(); });
     if (printBtn) printBtn.addEventListener('click', function() { window.print(); });
   }
 
@@ -148,6 +200,9 @@
     if (watermarkTextInput) { watermarkTextInput.value = state.pdfWatermarkText; watermarkTextInput.disabled = state.pdfWatermarkMode === 'none'; }
     if (watermarkOpacityInput) watermarkOpacityInput.value = state.pdfWatermarkOpacity;
     if (autoPrintCheck) autoPrintCheck.checked = state.pdfAutoPrint !== false;
+    if (pdfColumnsSel) pdfColumnsSel.value = String(state.pdfColumns || '1');
+    if (pdfMarginSel) pdfMarginSel.value = String(state.pdfMargin || '18');
+    if (pdfCoverCheck) pdfCoverCheck.checked = state.pdfCover === true || state.pdfCover === 'true';
   }
 
   function scheduleAutoPrint() {
@@ -220,7 +275,6 @@
       applyStateToControls();
       bindControls();
       show(payload.html || '', payload.title || 'ChatSavor', payload);
-      setDynamicMargin(false);
     }
     if (!store) { proceed(); return; }
     store.get('prefs', function(result) {

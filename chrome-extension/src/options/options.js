@@ -43,6 +43,9 @@
       if ($('redactWords')) $('redactWords').value = Array.isArray(prefs.redactWords) ? prefs.redactWords.join('\n') : (prefs.redactWords || '');
       if ($('quickAction')) $('quickAction').value = /^(copy-md|save-vault|copy-card)$/.test(prefs.quickAction) ? prefs.quickAction : 'copy-md';
       if ($('lang')) $('lang').value = /^(auto|zh|en)$/.test(prefs.lang) ? prefs.lang : 'auto';
+      if ($('customCardTheme')) {
+        $('customCardTheme').value = prefs.customCardTheme ? JSON.stringify(prefs.customCardTheme, null, 2) : '';
+      }
       if (globalThis.ChatSavorI18n) {
         globalThis.ChatSavorI18n.setLang(prefs.lang || 'auto');
         globalThis.ChatSavorI18n.applyToDocument(document);
@@ -247,9 +250,31 @@
     });
   }
 
+  function parseCustomCardThemeInput() {
+    var el = $('customCardTheme');
+    if (!el) return prefs.customCardTheme || null;
+    var raw = el.value.trim();
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    var cardApi = globalThis.ChatSavorCardImage;
+    if (cardApi && typeof cardApi.sanitizeCustomTheme === 'function') {
+      var payload = parsed && parsed.theme && typeof parsed.theme === 'object' ? parsed.theme : parsed;
+      return cardApi.sanitizeCustomTheme(payload);
+    }
+    return parsed;
+  }
+
   function saveAllPrefs() {
     var templ = collectTemplatePrefs();
-    prefs = {
+    var parsedCardTheme = null;
+    try {
+      parsedCardTheme = parseCustomCardThemeInput();
+    } catch (error) {
+      message('长图自定义主题 JSON 格式不正确：' + (error && error.message || error));
+      return;
+    }
+    // Preserve non-form keys persisted by other surfaces (e.g. print.js pdfColumns/pdfMargin/pdfCover, wideModal, cardLayout).
+    prefs = Object.assign({}, prefs, {
       frontmatter: $('frontmatter').checked,
       cotMode: $('cotMode').value,
       includeQuestion: $('includeQuestion').checked,
@@ -270,7 +295,8 @@
       quickAction: $('quickAction') ? $('quickAction').value : (prefs.quickAction || 'copy-md'),
       lang: $('lang') ? $('lang').value : (prefs.lang || 'auto'),
       activeVaultProfile: prefs.activeVaultProfile || '',
-    };
+      customCardTheme: parsedCardTheme,
+    });
     Object.keys(templ).forEach(function(key) { prefs[key] = templ[key]; });
     // chrome.storage.local is the single cross-context source of truth.
     // The localStorage mirror below is only for backward compatibility.
@@ -284,6 +310,37 @@
   $('save').addEventListener('click', saveAllPrefs);
   if ($('saveTemplates')) $('saveTemplates').addEventListener('click', saveAllPrefs);
   if ($('savePrivacy')) $('savePrivacy').addEventListener('click', saveAllPrefs);
+  if ($('exportCardTheme')) $('exportCardTheme').addEventListener('click', function() {
+    try {
+      var themeObj = parseCustomCardThemeInput() || {};
+      var cardApi = globalThis.ChatSavorCardImage;
+      var json = cardApi && cardApi.exportThemeJson ? cardApi.exportThemeJson(themeObj) : JSON.stringify({ schema: 'chatsavor-card-theme', version: 1, theme: themeObj }, null, 2);
+      downloadBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), 'chatsavor-card-theme.json');
+      message('已导出长图主题包 JSON。');
+    } catch (error) {
+      message('导出失败：' + (error && error.message || error));
+    }
+  });
+  if ($('importCardTheme')) $('importCardTheme').addEventListener('click', function() {
+    if ($('cardThemeFile')) $('cardThemeFile').click();
+  });
+  if ($('cardThemeFile')) $('cardThemeFile').addEventListener('change', function(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      try {
+        var cardApi = globalThis.ChatSavorCardImage;
+        var clean = cardApi && cardApi.importThemeJson ? cardApi.importThemeJson(reader.result) : JSON.parse(reader.result);
+        if ($('customCardTheme')) $('customCardTheme').value = JSON.stringify(clean, null, 2);
+        message('已导入长图主题包，点击「保存偏好设置」生效。');
+      } catch (error) {
+        message('主题 JSON 无效：' + (error && error.message || error));
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
 
   // ---------- Phase 5：离线知识库（IndexedDB 优先，storage.local 回退） ----------
   var selectedIds = {};
@@ -412,7 +469,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -452,6 +509,15 @@
         message('已导出台集 EPUB（' + result.chapters.length + ' 章）。');
         return;
       }
+      if (kind === 'moc') {
+        var ls = globalThis.ChatSavorLocalSearch;
+        var mocMd = ls && ls.generateObsidianMoc
+          ? ls.generateObsidianMoc(picked, { title: 'ChatSavor 主题索引 (MOC)' })
+          : '# MOC\n\n' + picked.map(function(i) { return '- [[' + (i.title || 'Note') + ']]'; }).join('\n');
+        downloadBlob(new Blob([mocMd], { type: 'text/markdown;charset=utf-8' }), 'ChatSavor_MOC_' + stamp + '.md');
+        message('已生成 Obsidian MOC 索引（' + picked.length + ' 篇双链）。');
+        return;
+      }
       if (kind === 'zip') {
         var zip = globalThis.ChatSavorZip;
         if (!zip || typeof zip.pack !== 'function') { message('ZIP 模块未加载。'); return; }
@@ -465,11 +531,37 @@
     });
   }
 
+  function codeLangOptions(langs) {
+    var select = $('historyCodeLang');
+    if (!select) return;
+    var existing = Array.prototype.map.call(select.options, function(o) { return o.value; }).filter(Boolean);
+    (langs || []).forEach(function(lang) {
+      if (existing.indexOf(lang) === -1) {
+        var opt = document.createElement('option');
+        opt.value = lang; opt.textContent = lang.toUpperCase();
+        select.appendChild(opt);
+      }
+    });
+  }
+
   function renderHistory(query) {
     var filter = currentFilter(query);
-    fetchRecords(filter, function(records) {
+    var contentType = $('historyContentType') ? $('historyContentType').value : '';
+    var codeLang = $('historyCodeLang') ? $('historyCodeLang').value : '';
+    var ls = globalThis.ChatSavorLocalSearch;
+    // When inverted index is loaded, fetch platform/tag/starred records and apply fast faceted search.
+    var fetchFilter = ls ? Object.assign({}, filter, { query: '' }) : filter;
+    fetchRecords(fetchFilter, function(rawRecords) {
+      var records = rawRecords;
+      if (ls && typeof ls.buildIndex === 'function') {
+        var idx = ls.buildIndex(rawRecords);
+        codeLangOptions(idx.allCodeLangs());
+        if (filter.query || contentType || codeLang) {
+          records = idx.search(filter.query, { contentType: contentType, codeLang: codeLang }).map(function(hit) { return hit.record; });
+        }
+      }
       currentRecords = records;
-      platformOptions(records);
+      platformOptions(rawRecords);
       var container = $('historyList');
       if (!container) return;
       container.innerHTML = '';
@@ -643,8 +735,27 @@
 
   $('historySearch').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyPlatform')) $('historyPlatform').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('historyContentType')) $('historyContentType').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('historyCodeLang')) $('historyCodeLang').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyTag')) $('historyTag').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyStarred')) $('historyStarred').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('dedupeHistory')) $('dedupeHistory').addEventListener('click', function() {
+    var ls = globalThis.ChatSavorLocalSearch;
+    if (!ls || typeof ls.findDuplicates !== 'function') return;
+    fetchRecords({ query: '', platform: '', tag: '', starredOnly: false }, function(all) {
+      var res = ls.findDuplicates(all, 'content');
+      if (!res.duplicateCount) { message('未发现重复快照。'); return; }
+      persistRecords(function(api2) {
+        return res.duplicateIds.reduce(function(p, id) {
+          return p.then(function() { return api2.deleteRecord(id); });
+        }, Promise.resolve());
+      }, function() {
+        res.duplicateIds.forEach(function(id) { delete selectedIds[id]; });
+        renderHistory($('historySearch').value);
+        message('已清理 ' + res.duplicateCount + ' 条重复快照。');
+      });
+    });
+  });
   $('clearHistory').addEventListener('click', function() {
     var api2 = historyApi();
     var finish = function() { selectedIds = {}; renderHistory(''); message('历史记录已清空。'); };
@@ -655,6 +766,7 @@
   if ($('collectionHtml')) $('collectionHtml').addEventListener('click', function() { exportCollection('html'); });
   if ($('collectionEpub')) $('collectionEpub').addEventListener('click', function() { exportCollection('epub'); });
   if ($('collectionZip')) $('collectionZip').addEventListener('click', function() { exportCollection('zip'); });
+  if ($('collectionMoc')) $('collectionMoc').addEventListener('click', function() { exportCollection('moc'); });
   if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
 
   // ---------- 全量备份 / 恢复 ----------

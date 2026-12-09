@@ -374,6 +374,7 @@ window.ChatSavorCore = (function() {
             layoutPreset: savedCardLayout(),
             showPageNumber: savedShowPageNumber(),
             footerSignature: savedFooterSignature(),
+            customTheme: cachedPrefs.customCardTheme || null,
           }).then(function(res) {
             if (res.blobs.length && navigator.clipboard && typeof navigator.clipboard.write === 'function' && window.ClipboardItem) {
               return navigator.clipboard.write([new ClipboardItem({ 'image/png': res.blobs[0] })]).then(function() {
@@ -1331,6 +1332,7 @@ window.ChatSavorCore = (function() {
         layoutPreset: cardLayout.value,
         showPageNumber: savedShowPageNumber(),
         footerSignature: savedFooterSignature(),
+        customTheme: cachedPrefs.customCardTheme || null,
       };
     }
     var btnCopyCard = makeBtn('复制长图', 'btn btn-secondary', function() {
@@ -1510,10 +1512,61 @@ window.ChatSavorCore = (function() {
       }
     }
 
+    var researchApi = window.ChatSavorResearch || null;
+    var logseqApi = window.ChatSavorLogseq || null;
+    var researchDock = null;
+    if (researchApi || logseqApi) {
+      researchDock = document.createElement('div');
+      researchDock.className = 'research-dock';
+      researchDock.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 20px;background:var(--cs-surface);border-top:1px solid var(--cs-border);';
+      var dockLabelResearch = document.createElement('span');
+      dockLabelResearch.className = 'dock-label';
+      dockLabelResearch.setAttribute('aria-hidden', 'true');
+      dockLabelResearch.textContent = '学术与大纲';
+      researchDock.appendChild(dockLabelResearch);
+      if (researchApi) {
+        var btnToc = makeBtn('插入目录', 'btn btn-format', function() {
+          var nextMd = researchApi.insertToc(rawMd());
+          if (nextMd === rawMd()) { copyStatus.textContent = '正文无标题或已包含目录。'; return; }
+          userEdited = true;
+          baseMarkdown = nextMd;
+          mdDiv.value = nextMd;
+          mdDiv.textContent = nextMd;
+          markdown = withRedaction(effectiveMd());
+          refreshRenderedContent();
+          copyStatus.textContent = '✅ 已在文首插入目录（TOC）。';
+        });
+        var btnBib = makeBtn('.bib (引用)', 'btn btn-format', function() {
+          var links = researchApi.extractLinks(markdown);
+          if (!links.length) { copyStatus.textContent = '正文中未检测到外链引用。'; return; }
+          var meta = metaApi().getPageMeta(options.platformId, markdown);
+          var baseName = metaApi().buildFilename(meta, 'bib').replace(/\.bib$/i, '');
+          var bib = researchApi.formatReferences(links, 'bibtex', { date: meta.date });
+          saveBlob(new Blob([bib], { type: 'application/x-bibtex;charset=utf-8' }), baseName + '.bib');
+          copyStatus.textContent = '✅ 已导出 ' + links.length + ' 条 BibTeX 参考文献。';
+        });
+        researchDock.appendChild(btnToc);
+        researchDock.appendChild(btnBib);
+      }
+      if (logseqApi) {
+        var btnLogseq = makeBtn('.logseq.md', 'btn btn-format', function() {
+          var meta = metaApi().getPageMeta(options.platformId, markdown);
+          var baseName = metaApi().buildFilename(meta, 'md').replace(/\.md$/i, '');
+          var customTags = String(cachedPrefs.customTags || '').split(/[,，\n]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+          var out = logseqApi.toLogseqOutline(markdown, meta, { customTags: customTags });
+          saveBlob(new Blob([out], { type: 'text/markdown;charset=utf-8' }), baseName + '.logseq.md');
+          saveHistory(markdown, meta);
+          copyStatus.textContent = '✅ 已导出 Logseq 大纲笔记（.logseq.md）。';
+        });
+        researchDock.appendChild(btnLogseq);
+      }
+    }
+
     modal.appendChild(header); modal.appendChild(tabs);
     if (formulas.length || unconverted) modal.appendChild(compatibility);
     modal.appendChild(body); modal.appendChild(copyStatus);
     if (structuredApi) modal.appendChild(structuredDock);
+    if (researchDock) modal.appendChild(researchDock);
     modal.appendChild(footer);
     overlay.appendChild(modal); shadow.appendChild(overlay);
 
