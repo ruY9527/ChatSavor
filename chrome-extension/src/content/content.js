@@ -89,4 +89,14 @@
   } else {
     startWithCustomRules();
   }
+
+  // Exposed so the visual rule picker can re-apply freshly saved rules at once.
+  try {
+    window.ChatSavorGeneric = {
+      start: start,
+      startWithCustomRules: startWithCustomRules,
+      getHost: getHost,
+      getSelectors: getSelectors
+    };
+  } catch (ignored) {}
 })();

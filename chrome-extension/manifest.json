@@ -3,7 +3,7 @@
   "name": "ChatSavor",
   "version": "2.0.6",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "host_permissions": [
     "https://chat.openai.com/*",
@@ -44,6 +44,16 @@
   },
   "background": {
     "service_worker": "src/background.js"
+  },
+  "commands": {
+    "convert-latest": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "转换当前对话的最新一条 AI 回复"
+    },
+    "open-multi-qa": {
+      "suggested_key": { "default": "Alt+Shift+M" },
+      "description": "打开多问答选择与导出工作台"
+    }
   },
   "content_scripts": [
     {
@@ -88,13 +98,21 @@
         "src/content/markdown.js",
         "src/lib/latex-builder.js",
         "src/lib/card-image.js",
+        "src/lib/template-engine.js",
+        "src/lib/export-presets.js",
+        "src/lib/epub-builder.js",
+        "src/lib/slides-builder.js",
+        "src/lib/history-db.js",
+        "src/lib/redactor.js",
         "src/content/metadata.js",
         "src/content/assets-packager.js",
+        "src/content/structured-extractor.js",
         "src/content/core.js",
         "src/content/multi-qa-model.js",
         "src/content/multi-qa-picker.js",
         "src/content/platform-base.js",
         "src/content/content.js",
+        "src/content/rule-picker.js",
         "src/content/platforms/chatgpt.js",
         "src/content/platforms/gemini.js",
         "src/content/platforms/doubao.js",

@@ -22,6 +22,8 @@
     '.mqa-meta{display:flex;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)}.mqa-meta span{background:var(--surface);border-radius:4px;padding:2px 6px}.mqa-item-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}',
     'footer{padding:14px 20px;border-top:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;gap:12px}.settings{gap:12px;font-size:12px}.settings label{display:inline-flex;align-items:center;gap:5px}.settings input{accent-color:var(--accent)}',
     '.export-actions{justify-content:flex-end}.mqa-preview{background:#4f46e5;color:#fff;border-color:#4f46e5}.mqa-preview:hover:enabled{background:#4338ca;color:#fff}.mqa-status{margin:0;color:var(--muted);font-size:12px}.mqa-status:empty{display:none}.empty{text-align:center;color:var(--muted);padding:24px}',
+    '.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:12px;background:var(--bg);color:var(--text)}.chip.active{background:var(--soft);border-color:var(--accent);color:var(--accent)}.chip-n{color:var(--muted);margin-left:4px}',
+    '.mqa-vault{background:var(--bg)}',
     '@media(max-width:600px){.overlay{padding:8px}.workbench{max-height:95vh;max-width:100%}header,.toolbar,footer{padding:12px}.mqa-list{padding:10px}.mqa-item{gap:7px;flex-wrap:wrap}.mqa-item-actions{width:100%}.settings{gap:8px}.mqa-count{order:3;width:100%}.export-actions button{flex:1}}'
   ].join('\n');
 
@@ -77,11 +79,27 @@
     finally { record.timer = setTimeout(function () { clearHighlight(state); }, 1200); }
   }
 
+  var FILTERS = [['all', '全部'], ['selected', '已选'], ['thinking', '含思考'], ['math', '含公式'], ['code', '含代码']];
+
+  function matchesFilter(item, filter) {
+    if (!filter || filter === 'all') return true;
+    if (filter === 'selected') return !!item.selected;
+    if (filter === 'thinking') return !!(item.hasThinking || item._extracted && item._extracted.thinking);
+    if (filter === 'math') return !!item.hasMath;
+    if (filter === 'code') return !!item.hasCode;
+    return true;
+  }
+
   function visibleItems(state) {
     var term = state.search.trim().toLowerCase();
     return state.items.filter(function (item) {
+      if (!matchesFilter(item, state.filter)) return false;
       return !term || (item.questionPreview + '\n' + item.answerPreview).toLowerCase().indexOf(term) !== -1;
     });
+  }
+
+  function filterCount(state, filter) {
+    return state.items.filter(function (item) { return matchesFilter(item, filter); }).length;
   }
 
   function updateStats(state) {
@@ -89,6 +107,27 @@
     state.count.textContent = '已选 ' + count + ' / 共 ' + state.items.length + ' 组问答';
     state.preview.textContent = '预览并导出 (已选 ' + count + ' 组)';
     state.preview.disabled = state.split.disabled = count === 0;
+    if (state.vault) state.vault.disabled = count === 0;
+    if (!state.chips) return;
+    Array.prototype.forEach.call(state.chips.querySelectorAll('.chip'), function (chip) {
+      var key = chip.dataset.filter;
+      chip.classList.toggle('active', key === state.filter);
+      chip.setAttribute('aria-pressed', key === state.filter ? 'true' : 'false');
+      var label = chip.querySelector('.chip-n');
+      if (label) label.textContent = String(filterCount(state, key));
+    });
+  }
+
+  // Shift-click selects the whole visible range, anchored on the last clicked card.
+  function applyRangeSelection(state, item, anchorId) {
+    var visible = visibleItems(state);
+    var from = visible.findIndex(function (entry) { return entry.id === anchorId; });
+    var to = visible.indexOf(item);
+    if (from === -1 || to === -1) { state.lastClickedId = item.id; renderList(state); return; }
+    var target = !item.selected;
+    visible.slice(Math.min(from, to), Math.max(from, to) + 1).forEach(function (entry) { entry.selected = target; });
+    state.lastClickedId = item.id;
+    renderList(state);
   }
 
   function renderList(state) {
@@ -101,10 +140,20 @@
       var checkbox = el('input', 'mqa-check');
       checkbox.type = 'checkbox'; checkbox.checked = item.selected;
       checkbox.setAttribute('aria-label', '选择问答 ' + (index + 1));
+      checkbox.addEventListener('click', function (event) {
+        if (event && event.shiftKey && state.lastClickedId && state.lastClickedId !== item.id) {
+          // Cancelling click keeps the toggle out of the DOM so only the range applies.
+          event.preventDefault();
+          applyRangeSelection(state, item, state.lastClickedId);
+          return;
+        }
+        state.lastClickedId = item.id;
+      });
       checkbox.addEventListener('change', function () {
         item.selected = checkbox.checked;
         card.classList.toggle('selected', item.selected);
-        updateStats(state);
+        if (state.filter === 'selected') renderList(state);
+        else updateStats(state);
       });
       card.appendChild(checkbox);
       card.appendChild(el('span', 'mqa-badge', 'Q' + (index + 1)));
@@ -118,6 +167,9 @@
       var meta = el('div', 'mqa-meta');
       meta.appendChild(el('span', '', (item.charCount >= 1000 ? (item.charCount / 1000).toFixed(1) + 'k' : item.charCount) + ' 字'));
       if (item.hasThinking || item._extracted && item._extracted.thinking) meta.appendChild(el('span', '', '含思考'));
+      if (item.hasMath) meta.appendChild(el('span', '', '含公式'));
+      if (item.hasCode) meta.appendChild(el('span', '', '含代码'));
+      if (item.hasImage) meta.appendChild(el('span', '', '含图'));
       content.appendChild(meta); card.appendChild(content);
       var actions = el('div', 'mqa-item-actions');
       [-1, 1].forEach(function (offset) {
@@ -140,18 +192,20 @@
     updateStats(state);
   }
 
-  function exportSelected(state, split) {
+  function exportSelected(state, mode) {
     var model = window.ChatSavorMultiQAModel;
     var selected = state.items.filter(function (item) { return item.selected; });
     if (!selected.length) return;
-    var preserved = { items: state.items, prefs: Object.assign({}, state.prefs), search: state.search, scrollTop: state.list.scrollTop };
+    var preserved = { items: state.items, prefs: Object.assign({}, state.prefs), search: state.search, filter: state.filter, lastClickedId: state.lastClickedId, scrollTop: state.list.scrollTop };
     // Remove Shadow DOM and restore every page highlight BEFORE touching converters.
     close();
     try {
       var extracted = selected.map(function (item) { return model.extractQAItem(state.adapter, item); });
-      if (split) {
+      if (mode === 'zip') {
         model.buildSplitZip(extracted, preserved.prefs);
         open(state.adapter, preserved);
+      } else if (mode === 'vault') {
+        writeToVault(state, extracted, preserved);
       } else {
         var markdown = model.composeMultiQAMarkdown(extracted, preserved.prefs);
         if (!markdown.trim()) throw new Error('选中的问答没有可导出的内容。');
@@ -166,12 +220,59 @@
     }
   }
 
+  // One permission round-trip for the whole bundle; writer.html opens only if needed.
+  function writeToVault(state, extracted, preserved) {
+    var model = window.ChatSavorMultiQAModel;
+    var status = function (text) { if (active) active.status.textContent = text; };
+    if (typeof model.buildSplitFilesAsync !== 'function') throw new Error('本地库批量写入模块缺失。');
+    model.buildSplitFilesAsync(extracted, Object.assign({}, preserved.prefs, { bundleAssets: true })).then(function (result) {
+      var files = result.files.map(function (file) {
+        return typeof file.data === 'string'
+          ? { relativePath: file.relativePath, data: file.data }
+          : { relativePath: file.relativePath, base64: toBase64(file.data) };
+      });
+      var dir = String((window.ChatSavorCore.getPrefs().vaultDir || '')).replace(/^\/+|\/+$/g, '');
+      return new Promise(function (resolve, reject) {
+        try {
+          chrome.runtime.sendMessage({
+            type: 'CHATSAVOR_WRITE_VAULT_BATCH', subDir: dir, filename: result.filename, files: files
+          }, function (response) {
+            if (chrome.runtime && chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); return; }
+            if (!response || !response.ok) { reject(new Error(response && response.error || '写入失败')); return; }
+            resolve(response);
+          });
+        } catch (error) { reject(error); }
+      });
+    }).then(function (response) {
+      open(state.adapter, preserved);
+      if (!active) return;
+      active.status.textContent = response.mode === 'silent'
+        ? '✅ 已写入本地库：' + (response.written || 0) + ' 个文件。'
+        : '已在新标签页中打开授权页，授权后会写入 ' + (response.written || 0) + ' 个文件。';
+    }).catch(function (error) {
+      open(state.adapter, preserved);
+      if (active) active.status.textContent = '写入本地库未完成：' + String(error && error.message || error);
+    });
+  }
+
+  function toBase64(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
   function open(adapter, preservedState) {
     close();
     var model = window.ChatSavorMultiQAModel;
     var items = preservedState && preservedState.items || model.collectQAItems(adapter);
     if (!items.length) throw new Error('暂时没有识别到可选择的问答。');
-    var state = { adapter: adapter, items: items.slice(), prefs: {}, controls: {}, search: preservedState && preservedState.search || '', previousFocus: document.activeElement, dirty: false };
+    var state = {
+      adapter: adapter, items: items.slice(), prefs: {}, controls: {},
+      search: preservedState && preservedState.search || '',
+      filter: preservedState && preservedState.filter || 'all',
+      lastClickedId: preservedState && preservedState.lastClickedId || null,
+      previousFocus: document.activeElement, dirty: false
+    };
     active = state;
     state.prefs = preservedState ? Object.assign({}, preservedState.prefs) : model.loadPrefs(function (prefs) {
       if (active !== state || state.dirty) return;
@@ -200,6 +301,20 @@
     var toolbar = el('div', 'toolbar');
     var search = el('input', 'mqa-search'); search.type = 'search'; search.placeholder = '搜索提问或回答'; search.setAttribute('aria-label', '搜索提问或回答'); search.value = state.search;
     search.addEventListener('input', function () { state.search = search.value; renderList(state); }); toolbar.appendChild(search);
+    state.chips = el('div', 'chips');
+    state.chips.setAttribute('role', 'group');
+    state.chips.setAttribute('aria-label', '按元信息筛选');
+    FILTERS.forEach(function (pair) {
+      var chip = button(pair[1], 'chip', function () {
+        state.filter = pair[0];
+        renderList(state);
+      });
+      chip.dataset.filter = pair[0];
+      chip.setAttribute('aria-pressed', 'false');
+      chip.appendChild(el('span', 'chip-n', '0'));
+      state.chips.appendChild(chip);
+    });
+    toolbar.appendChild(state.chips);
     var actions = el('div', 'actions');
     [['全选', 'all'], ['清空', 'clear'], ['反选', 'invert'], ['最近 3 组', 'recent'], ['恢复原序', 'reset']].forEach(function (pair) {
       actions.appendChild(button(pair[0], 'mqa-' + pair[1], function () {
@@ -241,9 +356,11 @@
     footer.appendChild(settings);
     state.status = el('p', 'mqa-status'); state.status.setAttribute('role', 'status'); footer.appendChild(state.status);
     var exports = el('div', 'actions export-actions');
-    state.split = button('拆分导出 ZIP', 'mqa-split', function () { exportSelected(state, true); });
-    state.preview = button('', 'mqa-preview', function () { exportSelected(state, false); });
-    exports.appendChild(state.split); exports.appendChild(state.preview); footer.appendChild(exports); panel.appendChild(footer);
+    state.vault = button('写入本地库', 'mqa-vault', function () { exportSelected(state, 'vault'); });
+    state.split = button('拆分导出 ZIP', 'mqa-split', function () { exportSelected(state, 'zip'); });
+    state.preview = button('', 'mqa-preview', function () { exportSelected(state, 'preview'); });
+    exports.appendChild(state.vault); exports.appendChild(state.split); exports.appendChild(state.preview);
+    footer.appendChild(exports); panel.appendChild(footer);
     overlay.appendChild(panel); shadow.appendChild(overlay);
     overlay.addEventListener('click', function (event) { if (event.target === overlay) close(); });
     state.keydown = function (event) {

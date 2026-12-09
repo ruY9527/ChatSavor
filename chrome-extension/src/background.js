@@ -82,8 +82,15 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
     } catch (error) { console.warn('[ChatSavor] Could not restore open tabs:', error.message); }
   }
 
-  chrome.runtime.onInstalled.addListener(function() { return restoreOpenTabs(true); });
-  chrome.runtime.onStartup.addListener(function() { return restoreOpenTabs(false); });
+  chrome.runtime.onInstalled.addListener(function() {
+    // Rebuild the selection menu on every install/update so ids never duplicate.
+    ensureSelectionMenu();
+    return restoreOpenTabs(true);
+  });
+  chrome.runtime.onStartup.addListener(function() {
+    ensureSelectionMenu();
+    return restoreOpenTabs(false);
+  });
   chrome.tabs.onUpdated.addListener(function(tabId, change, tab) {
     if (change.status === 'complete' && isSupportedUrl(tab.url)) connectTab(tabId);
   });
@@ -160,7 +167,26 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
     return bytes;
   }
 
-  function saveToVault(message, sendResponse) {
+  // Shared permission gate for every vault write: silent when granted, else writer.html.
+  // `vaultId` selects one of the multi-vault profiles; empty keeps the legacy root.
+  function withVaultHandle(onGranted, onPrompt, vaultId) {
+    var vault = globalThis.ChatSavorFsVault;
+    if (!vault || typeof vault.getDirectoryHandle !== 'function') { onPrompt(); return; }
+    var lookup = (vaultId && typeof vault.getVaultHandleById === 'function')
+      ? vault.getVaultHandleById(vaultId)
+      : vault.getDirectoryHandle();
+    lookup.then(function(handle) {
+      if (!handle || !handle.queryPermission) return null;
+      return handle.queryPermission({ mode: 'readwrite' }).then(function(perm) {
+        return perm === 'granted' ? handle : null;
+      });
+    }).then(function(handle) {
+      if (!handle) { onPrompt(); return; }
+      onGranted(handle);
+    }).catch(function() { onPrompt(); });
+  }
+
+  function writeBatchToVault(message, sendResponse) {
     var vault = globalThis.ChatSavorFsVault;
     function promptUser() {
       var token = 'vault_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -168,8 +194,8 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         if (chrome.storage && chrome.storage.session && chrome.storage.session.set) {
           var payload = {};
           payload[token] = {
-            subDir: message.subDir || '', filename: message.filename || 'note.md',
-            markdown: message.markdown || '', assets: message.assets || [],
+            mode: 'batch', subDir: message.subDir || '',
+            files: message.files || [],
           };
           chrome.storage.session.set(payload, function() {
             chrome.tabs.create({ url: chrome.runtime.getURL('src/export/writer.html?id=' + encodeURIComponent(token)) });
@@ -181,28 +207,70 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       chrome.tabs.create({ url: chrome.runtime.getURL('src/export/writer.html?id=' + encodeURIComponent(token)) });
       sendResponse({ ok: true, mode: 'prompt', token: token });
     }
-    if (!vault || typeof vault.getDirectoryHandle !== 'function') { promptUser(); return; }
-    vault.getDirectoryHandle().then(function(handle) {
-      if (!handle || !handle.queryPermission) { promptUser(); return null; }
-      return handle.queryPermission({ mode: 'readwrite' }).then(function(perm) {
-        if (perm !== 'granted') { promptUser(); return null; }
-        return handle;
+    withVaultHandle(function(handle) {
+      var files = (message.files || []).map(function(file) {
+        // Text payloads travel as data; binary payloads travel as base64.
+        return { relativePath: file.relativePath, data: file.data !== undefined ? file.data : toBytes(file.base64) };
       });
-    }).then(function(handle) {
-      if (!handle) return;
+      vault.writeBatchToDirectory(handle, message.subDir || '', files).then(function(result) {
+        sendResponse({ ok: true, mode: 'silent', written: result.written, files: result.files });
+      }).catch(function(error) { sendResponse({ ok: false, error: String(error && error.message || error) }); });
+    }, promptUser, message.vaultId);
+  }
+
+  function saveToVault(message, sendResponse) {
+    var vault = globalThis.ChatSavorFsVault;
+    var writeMode = message.writeMode || 'create';
+    function promptUser() {
+      var token = 'vault_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      try {
+        if (chrome.storage && chrome.storage.session && chrome.storage.session.set) {
+          var payload = {};
+          payload[token] = {
+            subDir: message.subDir || '', filename: message.filename || 'note.md',
+            markdown: message.markdown || '', assets: message.assets || [],
+            writeMode: writeMode, dailySubDir: message.dailySubDir || '',
+            appendFilename: message.appendFilename || '',
+          };
+          chrome.storage.session.set(payload, function() {
+            chrome.tabs.create({ url: chrome.runtime.getURL('src/export/writer.html?id=' + encodeURIComponent(token)) });
+            sendResponse({ ok: true, mode: 'prompt', token: token });
+          });
+          return;
+        }
+      } catch (ignored) {}
+      chrome.tabs.create({ url: chrome.runtime.getURL('src/export/writer.html?id=' + encodeURIComponent(token)) });
+      sendResponse({ ok: true, mode: 'prompt', token: token });
+    }
+    withVaultHandle(function(handle) {
       var assets = (message.assets || []).map(function(a) {
         return { name: a.name, bytes: toBytes(a.base64), mimeType: a.mimeType, originalPath: a.path };
       });
-      return vault.writeBundleToDirectory(handle, message.subDir || '', message.filename || 'note.md',
-        message.markdown || '', assets, message.filename).then(function(result) {
-        sendResponse({ ok: true, mode: 'silent', filename: result.filename, assets: result.assets });
+      var write = typeof vault.writeNoteToDirectory === 'function'
+        ? vault.writeNoteToDirectory(handle, {
+          subDir: message.subDir || '', filename: message.filename || 'note.md',
+          markdown: message.markdown || '', assets: assets,
+          writeMode: writeMode, dailySubDir: message.dailySubDir || '',
+          appendFilename: message.appendFilename || '',
+        })
+        : vault.writeBundleToDirectory(handle, message.subDir || '', message.filename || 'note.md',
+          message.markdown || '', assets, message.filename);
+      write.then(function(result) {
+        sendResponse({
+          ok: true, mode: 'silent', filename: result.filename, assets: result.assets,
+          appended: result.appended === true, created: result.created !== false,
+        });
       }).catch(function(error) { sendResponse({ ok: false, error: String(error && error.message || error) }); });
-    }).catch(function(error) { sendResponse({ ok: false, error: String(error && error.message || error) }); });
+    }, promptUser, message.vaultId);
   }
 
   chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
     if (message && message.type === 'CHATSAVOR_SAVE_TO_VAULT') {
       saveToVault(message, sendResponse);
+      return true;
+    }
+    if (message && message.type === 'CHATSAVOR_WRITE_VAULT_BATCH') {
+      writeBatchToVault(message, sendResponse);
       return true;
     }
     if (message && message.type === 'CHATSAVOR_FETCH_IMAGE') {
@@ -231,4 +299,78 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       return true; // keep the message channel open for async storage.session reads
     }
   });
+
+  // ── Phase 6: global shortcuts + selection context menu ──
+  // Both surfaces dispatch the very same content-script commands the popup uses, so
+  // there is exactly one conversion path and one error path.
+  var COMMAND_MAP = { 'convert-latest': 'LATEST', 'open-multi-qa': 'OPEN_MULTI_QA' };
+  var SELECTION_MENU_ID = 'chatsavor-convert-selection';
+
+  function activeTab() {
+    return chrome.tabs.query({ active: true, currentWindow: true }).then(function(tabs) {
+      return (tabs && tabs[0]) || null;
+    });
+  }
+
+  // Runs one command against a tab; resolves a compact report instead of throwing so
+  // the service worker never surfaces an unhandled rejection.
+  async function dispatchCommand(tabId, command, options) {
+    var opts = options || {};
+    if (!tabId) return { ok: false, error: 'no active tab' };
+    try {
+      var response = await connection.connect(tabId, { command: command, force: opts.force === true });
+      saveReport(tabId, { ok: true, version: manifest.version, command: command, frameId: response.frameId, frames: response.frames });
+      return { ok: true, command: command, response: response };
+    } catch (error) {
+      var message = String(error && error.message || error);
+      // Same URL redaction rule as connectTab(): never leak full page URLs into storage.
+      message = message.replace(/https?:\/\/[^\s"'<>]+/gi, function(url) {
+        try { return new URL(url).origin + '/[redacted]'; } catch (ignored) { return '[redacted URL]'; }
+      });
+      saveReport(tabId, { ok: false, error: message, command: command });
+      return { ok: false, command: command, error: message };
+    }
+  }
+
+  function ensureSelectionMenu() {
+    if (!chrome.contextMenus || typeof chrome.contextMenus.create !== 'function') return;
+    // removeAll first so reloads never accumulate duplicate menu entries.
+    if (typeof chrome.contextMenus.removeAll === 'function') {
+      try { chrome.contextMenus.removeAll(function() { createSelectionMenu(); }); return; } catch (ignored) {}
+    }
+    createSelectionMenu();
+  }
+
+  function createSelectionMenu() {
+    try {
+      chrome.contextMenus.create({
+        id: SELECTION_MENU_ID,
+        title: '使用 ChatSavor 转换选中内容',
+        contexts: ['selection'],
+      }, function() { void chrome.runtime.lastError; });
+    } catch (ignored) {}
+  }
+
+  if (chrome.commands && chrome.commands.onCommand && chrome.commands.onCommand.addListener) {
+    chrome.commands.onCommand.addListener(function(command) {
+      var mapped = COMMAND_MAP[command];
+      if (!mapped) return;
+      activeTab().then(function(tab) {
+        if (!tab) return null;
+        return dispatchCommand(tab.id, mapped, { force: mapped === 'OPEN_MULTI_QA' });
+      }).catch(function(error) { console.warn('[ChatSavor] shortcut failed:', String(error && error.message || error)); });
+    });
+  }
+
+  if (chrome.contextMenus && chrome.contextMenus.onClicked && chrome.contextMenus.onClicked.addListener) {
+    chrome.contextMenus.onClicked.addListener(function(info, tab) {
+      if (!info || info.menuItemId !== SELECTION_MENU_ID) return;
+      var tabId = tab && tab.id;
+      // The click itself grants activeTab, so force-inject the content scripts on pages
+      // outside the static match list before dispatching the selection conversion.
+      dispatchCommand(tabId, 'SELECTION', { force: true }).catch(function(error) {
+        console.warn('[ChatSavor] context menu failed:', String(error && error.message || error));
+      });
+    });
+  }
 })();

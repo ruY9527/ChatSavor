@@ -38,11 +38,158 @@
       $('pdfFooterText').value = prefs.pdfFooterText || '';
       $('pdfWatermarkMode').value = prefs.pdfWatermarkMode || 'none';
       $('pdfWatermarkText').value = prefs.pdfWatermarkText || 'ChatSavor';
+      if ($('redaction')) $('redaction').checked = prefs.redaction === true || prefs.redaction === '1' || prefs.redaction === 'true';
+      if ($('redactMode')) $('redactMode').value = prefs.redactMode === 'mask' ? 'mask' : 'placeholder';
+      if ($('redactWords')) $('redactWords').value = Array.isArray(prefs.redactWords) ? prefs.redactWords.join('\n') : (prefs.redactWords || '');
+      fillTemplateFields(prefs);
       load('customRules', [], function(rules) { $('customRules').value = JSON.stringify(rules || [], null, 2); });
+      renderVaultProfiles();
+      renderPresets();
+    });
+  }
+
+  // ---- Phase 2: filename / frontmatter templates, write modes, multi-vault, presets ----
+  function fillTemplateFields(source) {
+    var p = source || {};
+    if ($('filenameTemplate')) $('filenameTemplate').value = p.filenameTemplate || '';
+    if ($('frontmatterStyle')) $('frontmatterStyle').value = p.frontmatterStyle || 'obsidian';
+    if ($('customTags')) $('customTags').value = p.customTags || '';
+    if ($('customFrontmatterTemplate')) $('customFrontmatterTemplate').value = p.customFrontmatterTemplate || '';
+    if ($('vaultWriteMode')) $('vaultWriteMode').value = fsVaultApi().normalizeWriteMode
+      ? fsVaultApi().normalizeWriteMode(p.vaultWriteMode)
+      : (p.vaultWriteMode || 'create');
+    if ($('vaultDailySubDir')) $('vaultDailySubDir').value = p.vaultDailySubDir || '';
+    if ($('vaultAppendFilename')) $('vaultAppendFilename').value = p.vaultAppendFilename || '';
+    syncCustomTemplateRow();
+  }
+  function syncCustomTemplateRow() {
+    var row = $('customTemplateRow');
+    if (!row || !$('frontmatterStyle')) return;
+    row.style.display = $('frontmatterStyle').value === 'custom' ? '' : 'none';
+  }
+  function fsVaultApi() { return globalThis.ChatSavorFsVault || {}; }
+  function collectTemplatePrefs() {
+    return {
+      filenameTemplate: $('filenameTemplate') ? $('filenameTemplate').value.trim() : '',
+      frontmatterStyle: $('frontmatterStyle') ? $('frontmatterStyle').value : 'obsidian',
+      customTags: $('customTags') ? $('customTags').value.trim() : '',
+      customFrontmatterTemplate: $('customFrontmatterTemplate') ? $('customFrontmatterTemplate').value : '',
+      vaultWriteMode: $('vaultWriteMode') ? $('vaultWriteMode').value : 'create',
+      vaultDailySubDir: $('vaultDailySubDir') ? $('vaultDailySubDir').value.trim() : '',
+      vaultAppendFilename: $('vaultAppendFilename') ? $('vaultAppendFilename').value.trim() : '',
+    };
+  }
+  function mirrorLocalStorage(p) {
+    try {
+      localStorage.setItem('chatsavor_frontmatter', p.frontmatter ? '1' : '0');
+      localStorage.setItem('chatsavor_cot_mode', p.cotMode);
+      localStorage.setItem('chatsavor_includeQuestion', p.includeQuestion ? '1' : '0');
+      localStorage.setItem('chatsavor_questionStyle', p.questionStyle);
+      localStorage.setItem('chatsavor_theme', p.theme);
+      localStorage.setItem('chatsavor_obsidian_vault', p.vault);
+      localStorage.setItem('chatsavor_filenameTemplate', p.filenameTemplate || '');
+      localStorage.setItem('chatsavor_frontmatterStyle', p.frontmatterStyle || 'obsidian');
+      localStorage.setItem('chatsavor_customTags', p.customTags || '');
+      localStorage.setItem('chatsavor_vaultWriteMode', p.vaultWriteMode || 'create');
+      localStorage.setItem('chatsavor_redaction', p.redaction ? '1' : '0');
+      localStorage.setItem('chatsavor_redactMode', p.redactMode || 'placeholder');
+      localStorage.setItem('chatsavor_redactWords', p.redactWords || '');
+    } catch (ignored) {}
+  }
+
+  function renderVaultProfiles() {
+    var list = $('vaultProfileList');
+    if (!list) return;
+    var api2 = fsVaultApi();
+    list.innerHTML = '';
+    if (!api2.listVaultProfiles) return;
+    api2.listVaultProfiles().then(function(profiles) {
+      list.innerHTML = '';
+      if (!profiles.length) {
+        var empty = document.createElement('div');
+        empty.className = 'history-empty';
+        empty.textContent = '暂无本地库 Profile，点击「新增本地库」绑定第二个知识库文件夹。';
+        list.appendChild(empty);
+        return;
+      }
+      profiles.forEach(function(profile) {
+        var item = document.createElement('div');
+        item.className = 'profile-item';
+        item.dataset.id = profile.id;
+        var name = document.createElement('span');
+        name.className = 'profile-name';
+        name.textContent = profile.name || '未命名库';
+        var desc = document.createElement('span');
+        desc.className = 'profile-desc';
+        desc.textContent = (profile.subDir ? profile.subDir + '/' : '库根目录') + (profile.bound ? '' : ' · 未授权');
+        var badge = document.createElement('span');
+        badge.className = 'profile-badge';
+        badge.textContent = profile.bound ? '已绑定' : '待授权';
+        var del = document.createElement('button');
+        del.className = 'danger';
+        del.textContent = '删除';
+        del.addEventListener('click', function() {
+          api2.deleteVaultProfile(profile.id).then(function() { renderVaultProfiles(); message('已删除本地库 Profile。'); });
+        });
+        item.appendChild(name); item.appendChild(desc); item.appendChild(badge); item.appendChild(del);
+        list.appendChild(item);
+      });
+    }).catch(function() {});
+  }
+
+  function renderPresets() {
+    var list = $('exportProfileList');
+    if (!list) return;
+    var presets = globalThis.ChatSavorPresets;
+    list.innerHTML = '';
+    if (!presets) return;
+    Promise.resolve(presets.listProfiles()).then(function(profiles) {
+      list.innerHTML = '';
+      (profiles || []).forEach(function(profile) {
+        var item = document.createElement('div');
+        item.className = 'profile-item';
+        item.dataset.id = profile.id;
+        var name = document.createElement('span');
+        name.className = 'profile-name';
+        name.textContent = profile.name;
+        var desc = document.createElement('span');
+        desc.className = 'profile-desc';
+        desc.textContent = profile.description || '';
+        var badge = document.createElement('span');
+        badge.className = 'profile-badge';
+        badge.textContent = profile.builtin ? '内置' : '自定义';
+        var apply = document.createElement('button');
+        apply.className = 'apply-preset';
+        apply.dataset.id = profile.id;
+        apply.textContent = '应用';
+        apply.addEventListener('click', function() {
+          prefs = presets.applyToPrefs(profile, prefs);
+          fillTemplateFields(prefs);
+          if (prefs.frontmatter !== undefined) $('frontmatter').checked = !!prefs.frontmatter;
+          if (prefs.cotMode) $('cotMode').value = prefs.cotMode;
+          if (prefs.questionStyle) $('questionStyle').value = prefs.questionStyle;
+          if (prefs.theme) $('theme').value = prefs.theme;
+          mirrorLocalStorage(prefs);
+          save('prefs', prefs, function() { message('已应用预设：' + profile.name); });
+        });
+        item.appendChild(name); item.appendChild(desc); item.appendChild(badge); item.appendChild(apply);
+        if (!profile.builtin) {
+          var del = document.createElement('button');
+          del.className = 'danger';
+          del.textContent = '删除';
+          del.addEventListener('click', function() {
+            var keep = (profiles || []).filter(function(x) { return !x.builtin && x.id !== profile.id; });
+            presets.saveCustomProfiles(keep, function() { renderPresets(); });
+          });
+          item.appendChild(del);
+        }
+        list.appendChild(item);
+      });
     });
   }
 
   $('save').addEventListener('click', function() {
+    var templ = collectTemplatePrefs();
     prefs = {
       frontmatter: $('frontmatter').checked,
       cotMode: $('cotMode').value,
@@ -58,40 +205,240 @@
       pdfWatermarkText: $('pdfWatermarkText').value.trim() || 'ChatSavor',
       pdfWatermarkOpacity: prefs.pdfWatermarkOpacity === undefined ? 0.07 : prefs.pdfWatermarkOpacity,
       pdfAutoPrint: prefs.pdfAutoPrint === undefined ? true : prefs.pdfAutoPrint,
+      redaction: $('redaction') ? $('redaction').checked : false,
+      redactMode: $('redactMode') ? $('redactMode').value : 'placeholder',
+      redactWords: $('redactWords') ? $('redactWords').value.trim() : '',
     };
+    Object.keys(templ).forEach(function(key) { prefs[key] = templ[key]; });
     // chrome.storage.local is the single cross-context source of truth.
     // The localStorage mirror below is only for backward compatibility.
-    try {
-      localStorage.setItem('chatsavor_frontmatter', prefs.frontmatter ? '1' : '0');
-      localStorage.setItem('chatsavor_cot_mode', prefs.cotMode);
-      localStorage.setItem('chatsavor_includeQuestion', prefs.includeQuestion ? '1' : '0');
-      localStorage.setItem('chatsavor_questionStyle', prefs.questionStyle);
-      localStorage.setItem('chatsavor_theme', prefs.theme);
-      localStorage.setItem('chatsavor_obsidian_vault', prefs.vault);
-    } catch (ignored) {}
+    mirrorLocalStorage(prefs);
     save('prefs', prefs, function() { message('偏好已保存。'); });
   });
 
-  function renderHistory(query) {
+  // ---------- Phase 5：离线知识库（IndexedDB 优先，storage.local 回退） ----------
+  var selectedIds = {};
+  var currentRecords = [];
+
+  function historyApi() {
+    return globalThis.ChatSavorHistoryDB || null;
+  }
+
+  function safeFilename(name) {
+    return String(name || 'ai-response').replace(/[<>:"/\\|?*\x00-\x1F]/g, '').slice(0, 80) || 'ai-response';
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function currentFilter(query) {
+    return {
+      query: typeof query === 'string' ? query : ($('historySearch') ? $('historySearch').value : ''),
+      platform: $('historyPlatform') ? $('historyPlatform').value : '',
+      starredOnly: $('historyStarred') ? $('historyStarred').checked : false,
+      tag: $('historyTag') ? $('historyTag').value : '',
+    };
+  }
+
+  function normalizeItem(item) {
+    var api2 = historyApi();
+    if (api2 && typeof api2.normalizeRecord === 'function') return api2.normalizeRecord(item);
+    var markdown = item && typeof item.markdown === 'string' ? item.markdown : '';
+    return {
+      id: (item && item.id) || 'legacy_' + Math.random().toString(36).slice(2, 10),
+      title: (item && item.title) || 'AI Response',
+      platform: (item && item.platform) || 'AI',
+      platformId: (item && item.platformId) || '',
+      sourceUrl: (item && item.sourceUrl) || '',
+      mode: (item && item.mode) || 'single',
+      markdown: markdown,
+      charCount: markdown.length,
+      time: (item && item.time) || '',
+      timestamp: (item && item.timestamp) || 0,
+      starred: !!(item && item.starred),
+      tags: Array.isArray(item && item.tags) ? item.tags.slice() : [],
+    };
+  }
+
+  // 统一取数：优先 IndexedDB（首次自动迁移旧 storage.local 历史）；不可用时读 chrome.storage.local['history']。
+  function fetchRecords(filter, callback) {
+    var api2 = historyApi();
+    if (api2 && typeof api2.listRecords === 'function') {
+      var ready = typeof api2.migrateLegacy === 'function' ? Promise.resolve(api2.migrateLegacy()).catch(function() {}) : Promise.resolve();
+      ready.then(function() {
+        return api2.listRecords(filter);
+      }).then(function(records) {
+        callback((records || []).map(normalizeItem), true);
+      }, function() {
+        load('history', [], function(list) { callback((list || []).map(normalizeItem), false); });
+      });
+      return;
+    }
     load('history', [], function(list) {
-      var container = $('historyList');
-      container.innerHTML = '';
-      var q = (query || '').toLowerCase();
-      var matched = (list || []).filter(function(item) {
+      var q = String(filter.query || '').toLowerCase();
+      var kept = (list || []).map(normalizeItem).filter(function(item) {
+        if (filter.starredOnly && !item.starred) return false;
+        if (filter.platform && item.platform !== filter.platform) return false;
+        if (filter.tag) {
+          var wanted = String(filter.tag).replace(/^#+/, '').toLowerCase();
+          if (!item.tags.some(function(tag) { return tag.toLowerCase() === wanted; })) return false;
+        }
         return !q || [item.title, item.platform, item.markdown].join(' ').toLowerCase().indexOf(q) !== -1;
       });
-      if (!matched.length) {
+      callback(kept, false);
+    });
+  }
+
+  function persistRecords(mutator, done) {
+    var api2 = historyApi();
+    if (api2 && typeof api2.listRecords === 'function') {
+      mutator(api2).then(function() { if (done) done(); }, function() { if (done) done(); });
+      return;
+    }
+    load('history', [], function(list) {
+      var items = (list || []).map(normalizeItem);
+      mutator({
+        updateRecord: function(id, patch) {
+          items = items.map(function(item) { return item.id === id ? Object.assign({}, item, patch) : item; });
+          return Promise.resolve();
+        },
+        deleteRecord: function(id) {
+          items = items.filter(function(item) { return item.id !== id; });
+          return Promise.resolve();
+        },
+        clearAll: function() {
+          items = [];
+          return Promise.resolve();
+        },
+        importRecords: function() { return Promise.resolve({ imported: 0 }); },
+        listRecords: function() { return Promise.resolve(items); },
+        addRecord: function(record) { items.unshift(normalizeItem(record)); return Promise.resolve(record); },
+      }).then(function() {
+        save('history', items, function() { if (done) done(); });
+      });
+    });
+  }
+
+  function platformOptions(records) {
+    var select = $('historyPlatform');
+    if (!select) return;
+    var names = {};
+    records.forEach(function(item) { if (item.platform) names[item.platform] = true; });
+    var existing = Array.prototype.map.call(select.options, function(o) { return o.value; }).filter(Boolean);
+    Object.keys(names).forEach(function(name) {
+      if (existing.indexOf(name) === -1) {
+        var option = document.createElement('option');
+        option.value = name; option.textContent = name;
+        select.appendChild(option);
+      }
+    });
+  }
+
+  function updateCollectionBar(count) {
+    var label = $('historySelectedCount');
+    var selected = Object.keys(selectedIds).length;
+    if (label) label.textContent = '已勾选 ' + selected + ' 条';
+    ['collectionMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionClear'].forEach(function(id) {
+      var btn = $(id);
+      if (btn) btn.disabled = selected === 0;
+    });
+    if ($('historyCount')) $('historyCount').textContent = '共 ' + count + ' 条记录';
+  }
+
+  function collectSelection(records) {
+    var byId = {};
+    (records || []).forEach(function(item) { byId[item.id] = item; });
+    return Object.keys(selectedIds).map(function(id) { return byId[id]; }).filter(Boolean);
+  }
+
+  function exportCollection(kind) {
+    fetchRecords(currentFilter(''), function(records) {
+      var picked = collectSelection(records);
+      if (!picked.length) { message('请先勾选至少一条记录。'); return; }
+      var api2 = historyApi();
+      var stamp = new Date().toISOString().slice(0, 10);
+      if (kind === 'md') {
+        var md = api2 && api2.composeCollectionMarkdown ? api2.composeCollectionMarkdown(picked) : picked.map(function(item) { return '# ' + item.title + '\n\n' + item.markdown; }).join('\n\n---\n\n');
+        downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), 'ChatSavor_合集_' + stamp + '.md');
+        message('已合并下载 ' + picked.length + ' 条记录（.md）。');
+        return;
+      }
+      if (kind === 'html') {
+        var html = api2 && api2.composeCollectionHtml ? api2.composeCollectionHtml(picked) : '<!doctype html><meta charset="utf-8"><pre>' + picked.map(function(i) { return i.markdown; }).join('\n\n') + '</pre>';
+        downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'ChatSavor_合集_' + stamp + '.html');
+        message('已合并下载 ' + picked.length + ' 条记录（.html）。');
+        return;
+      }
+      if (kind === 'epub') {
+        var epub = globalThis.ChatSavorEpub;
+        if (!epub || typeof epub.buildEpubBlob !== 'function') { message('EPUB 模块未加载。'); return; }
+        var markdown = api2 && api2.composeCollectionMarkdown ? api2.composeCollectionMarkdown(picked, { title: 'ChatSavor 跨对话合集' }) : picked.map(function(item) { return '## ' + item.title + '\n\n' + item.markdown; }).join('\n\n---\n\n');
+        var result = epub.buildEpubBlob(markdown, { title: 'ChatSavor 跨对话合集', platform: 'ChatSavor', date: stamp, url: '' });
+        downloadBlob(result.blob, result.filename);
+        message('已导出台集 EPUB（' + result.chapters.length + ' 章）。');
+        return;
+      }
+      if (kind === 'zip') {
+        var zip = globalThis.ChatSavorZip;
+        if (!zip || typeof zip.pack !== 'function') { message('ZIP 模块未加载。'); return; }
+        var index = api2 && api2.collectionIndex ? api2.collectionIndex(picked) : { markdown: '# 合集目录索引\n', entries: picked.map(function(item, i) { return { name: (i + 1) + '_' + safeFilename(item.title) + '.md', markdown: item.markdown }; }) };
+        var entries = [{ name: '00_合集索引.md', data: index.markdown }].concat(index.entries.map(function(entry) {
+          return { name: entry.name, data: entry.markdown };
+        }));
+        downloadBlob(zip.pack(entries, 'application/zip'), 'ChatSavor_合集_' + stamp + '.zip');
+        message('已打包 ' + picked.length + ' 条记录（拆分 ZIP）。');
+      }
+    });
+  }
+
+  function renderHistory(query) {
+    var filter = currentFilter(query);
+    fetchRecords(filter, function(records) {
+      currentRecords = records;
+      platformOptions(records);
+      var container = $('historyList');
+      if (!container) return;
+      container.innerHTML = '';
+      updateCollectionBar(records.length);
+      if (!records.length) {
         var empty = document.createElement('div');
         empty.className = 'history-empty';
-        empty.textContent = q ? '没有匹配的导出历史记录。' : '暂无导出历史记录，在任意 AI 对话页点击导出后将自动归档于此';
+        empty.textContent = filter.query ? '没有匹配的导出历史记录。' : '暂无导出历史记录，在任意 AI 对话页点击导出后将自动归档于此';
         container.appendChild(empty);
         return;
       }
-      matched.forEach(function(item) {
+      records.forEach(function(item) {
         var box = document.createElement('div');
         box.className = 'history-item';
+        if (item.starred) box.classList.add('starred');
         var head = document.createElement('div');
         head.className = 'history-head';
+        var pick = document.createElement('label');
+        pick.className = 'history-pick';
+        var check = document.createElement('input');
+        check.type = 'checkbox';
+        check.className = 'history-check';
+        check.checked = !!selectedIds[item.id];
+        check.addEventListener('change', function() {
+          if (check.checked) selectedIds[item.id] = true;
+          else delete selectedIds[item.id];
+          updateCollectionBar(currentRecords.length);
+        });
+        pick.appendChild(check);
+        var star = document.createElement('button');
+        star.className = 'history-star';
+        star.type = 'button';
+        star.title = item.starred ? '取消星标' : '标记星标';
+        star.textContent = item.starred ? '★' : '☆';
+        star.addEventListener('click', function() {
+          var next = !item.starred;
+          persistRecords(function(api2) { return api2.updateRecord(item.id, { starred: next }); }, function() { renderHistory(filter.query); });
+        });
         var platformBadge = document.createElement('span');
         platformBadge.className = 'platform-badge';
         platformBadge.textContent = item.platform || 'AI';
@@ -101,9 +448,27 @@
         var metaEl = document.createElement('span');
         metaEl.className = 'history-meta';
         metaEl.textContent = (item.time || '') + ' · ' + String((item.markdown || '').length) + ' 字';
-        head.appendChild(platformBadge); head.appendChild(titleEl); head.appendChild(metaEl);
+        head.appendChild(pick); head.appendChild(star); head.appendChild(platformBadge); head.appendChild(titleEl); head.appendChild(metaEl);
         var pre = document.createElement('pre');
         pre.textContent = item.markdown || '';
+        box.appendChild(head); box.appendChild(pre);
+        if (item.tags && item.tags.length) {
+          var tagRow = document.createElement('div');
+          tagRow.className = 'history-tags';
+          item.tags.forEach(function(tag) {
+            var chip = document.createElement('span');
+            chip.className = 'history-tag';
+            chip.textContent = tag;
+            tagRow.appendChild(chip);
+          });
+          box.appendChild(tagRow);
+        }
+        if (item.sourceUrl) {
+          var source = document.createElement('div');
+          source.className = 'history-source';
+          source.textContent = '来源：' + item.sourceUrl;
+          box.appendChild(source);
+        }
         var actions = document.createElement('div');
         actions.className = 'history-actions';
         var copy = document.createElement('button');
@@ -120,13 +485,8 @@
         var download = document.createElement('button');
         download.className = 'secondary'; download.textContent = '下载 .md';
         download.addEventListener('click', function() {
-          var filename = (item.title || 'ai-response').replace(/[<>:"/\\|?*\x00-\x1F]/g, '') + '.md';
-          var blob = new Blob([item.markdown || ''], { type: 'text/markdown;charset=utf-8' });
-          var url = URL.createObjectURL(blob);
-          var a = document.createElement('a');
-          a.href = url; a.download = filename;
-          document.body.appendChild(a); a.click(); document.body.removeChild(a);
-          setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+          var filename = safeFilename(item.title) + '.md';
+          downloadBlob(new Blob([item.markdown || ''], { type: 'text/markdown;charset=utf-8' }), filename);
           message('已下载：' + filename);
         });
         var preview = document.createElement('button');
@@ -140,20 +500,137 @@
             w.document.close();
           }
         });
+        var tagEdit = document.createElement('input');
+        tagEdit.type = 'text';
+        tagEdit.className = 'history-tag-edit';
+        tagEdit.placeholder = '标签，逗号分隔';
+        tagEdit.value = (item.tags || []).join(', ');
+        tagEdit.addEventListener('change', function() {
+          var tags = tagEdit.value.split(/[,，]/).map(function(tag) { return tag.trim(); }).filter(Boolean);
+          persistRecords(function(api2) { return api2.updateRecord(item.id, { tags: tags }); }, function() { renderHistory(filter.query); });
+        });
         var del = document.createElement('button');
         del.className = 'secondary'; del.textContent = '删除';
         del.addEventListener('click', function() {
-          save('history', (list || []).filter(function(x) { return x !== item; }), function() { renderHistory(query); });
+          delete selectedIds[item.id];
+          persistRecords(function(api2) { return api2.deleteRecord(item.id); }, function() { renderHistory(filter.query); });
         });
-        actions.appendChild(copy); actions.appendChild(download); actions.appendChild(preview); actions.appendChild(del);
-        box.appendChild(head); box.appendChild(pre); box.appendChild(actions);
+        actions.appendChild(copy); actions.appendChild(download); actions.appendChild(preview); actions.appendChild(tagEdit); actions.appendChild(del);
+        box.appendChild(actions);
         container.appendChild(box);
       });
     });
   }
 
   $('historySearch').addEventListener('input', function() { renderHistory($('historySearch').value); });
-  $('clearHistory').addEventListener('click', function() { save('history', [], function() { renderHistory(''); message('历史记录已清空。'); }); });
+  if ($('historyPlatform')) $('historyPlatform').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('historyTag')) $('historyTag').addEventListener('input', function() { renderHistory($('historySearch').value); });
+  if ($('historyStarred')) $('historyStarred').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  $('clearHistory').addEventListener('click', function() {
+    var api2 = historyApi();
+    var finish = function() { selectedIds = {}; renderHistory(''); message('历史记录已清空。'); };
+    if (api2 && typeof api2.clearAll === 'function') Promise.resolve(api2.clearAll()).then(finish, finish);
+    else save('history', [], finish);
+  });
+  if ($('collectionMd')) $('collectionMd').addEventListener('click', function() { exportCollection('md'); });
+  if ($('collectionHtml')) $('collectionHtml').addEventListener('click', function() { exportCollection('html'); });
+  if ($('collectionEpub')) $('collectionEpub').addEventListener('click', function() { exportCollection('epub'); });
+  if ($('collectionZip')) $('collectionZip').addEventListener('click', function() { exportCollection('zip'); });
+  if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
+
+  // ---------- 全量备份 / 恢复 ----------
+  function exportBackup() {
+    var api2 = historyApi();
+    var tasks = [
+      new Promise(function(resolve) { load('prefs', {}, resolve); }),
+      new Promise(function(resolve) { load('multiQaPrefs', {}, resolve); }),
+      new Promise(function(resolve) { load('customRules', [], resolve); }),
+      new Promise(function(resolve) { load('exportProfiles', [], resolve); }),
+      api2 && typeof api2.exportAll === 'function'
+        ? Promise.resolve(api2.exportAll()).catch(function() { return []; })
+        : new Promise(function(resolve) { load('history', [], resolve); }),
+    ];
+    Promise.all(tasks).then(function(values) {
+      var payload = {
+        backupVersion: 1,
+        exportedAt: new Date().toISOString(),
+        prefs: values[0] || {},
+        multiQaPrefs: values[1] || {},
+        customRules: values[2] || [],
+        exportProfiles: values[3] || [],
+        history: (values[4] || []).map(normalizeItem),
+      };
+      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'chatsavor-backup-' + new Date().toISOString().slice(0, 10) + '.json');
+      message('已导出全量备份（' + payload.history.length + ' 条历史）。');
+    });
+  }
+
+  function applyBackup(payload, mode) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('备份文件结构不正确');
+    var api2 = historyApi();
+    var history = Array.isArray(payload.history) ? payload.history : [];
+    var restore = function() {
+      var jobs = [];
+      if (payload.prefs) jobs.push(new Promise(function(resolve) { save('prefs', payload.prefs, resolve); }));
+      if (payload.multiQaPrefs) jobs.push(new Promise(function(resolve) { save('multiQaPrefs', payload.multiQaPrefs, resolve); }));
+      if (payload.customRules) jobs.push(new Promise(function(resolve) { save('customRules', payload.customRules, resolve); }));
+      if (payload.exportProfiles) jobs.push(new Promise(function(resolve) { save('exportProfiles', payload.exportProfiles, resolve); }));
+      return Promise.all(jobs);
+    };
+    var importHistory = api2 && typeof api2.importRecords === 'function'
+      ? Promise.resolve(api2.importRecords(history, mode))
+      : new Promise(function(resolve) {
+        load('history', [], function(existing) {
+          var base = mode === 'overwrite' ? [] : (existing || []).map(normalizeItem);
+          var seen = {};
+          base.forEach(function(item) { seen[item.id] = true; });
+          var merged = base.concat(history.map(normalizeItem).filter(function(item) {
+            if (seen[item.id]) return false;
+            seen[item.id] = true;
+            return true;
+          }));
+          save('history', merged, function() { resolve({ imported: merged.length - base.length, mode: mode }); });
+        });
+      });
+    return importHistory.then(function(result) {
+      return restore().then(function() { return result; });
+    });
+  }
+
+  var pendingImportMode = 'merge';
+  if ($('exportBackup')) $('exportBackup').addEventListener('click', exportBackup);
+  if ($('importBackupMerge')) $('importBackupMerge').addEventListener('click', function() { pendingImportMode = 'merge'; $('backupFile').click(); });
+  if ($('importBackupOverwrite')) $('importBackupOverwrite').addEventListener('click', function() { pendingImportMode = 'overwrite'; $('backupFile').click(); });
+  if ($('backupFile')) $('backupFile').addEventListener('change', function(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      var payload;
+      try {
+        payload = JSON.parse(reader.result);
+      } catch (error) {
+        message('备份文件不是合法 JSON，已取消导入。');
+        return;
+      }
+      applyBackup(payload, pendingImportMode).then(function(result) {
+        loadPrefs();
+        selectedIds = {};
+        renderHistory('');
+        message('已导入备份（' + (result && result.mode === 'overwrite' ? '覆盖' : '合并') + '，历史 ' + historyCountText(result) + '）。');
+      }).catch(function(error) {
+        message('导入失败：' + (error && error.message || error));
+      });
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  });
+
+  function historyCountText(result) {
+    if (!result) return '0 条';
+    if (typeof result.imported === 'number') return '新增 ' + result.imported + ' 条';
+    return '已更新';
+  }
 
   $('saveRules').addEventListener('click', function() {
     try {
@@ -202,7 +679,38 @@
   });
   refreshBoundStatus();
 
+  if ($('frontmatterStyle')) $('frontmatterStyle').addEventListener('change', syncCustomTemplateRow);
+
+  var profileSeq = 0;
+  if ($('addVaultProfile')) $('addVaultProfile').addEventListener('click', function() {
+    var api2 = fsVaultApi();
+    if (!api2.saveVaultProfile || typeof window.showDirectoryPicker !== 'function') { message('当前浏览器不支持多本地库绑定。'); return; }
+    window.showDirectoryPicker({ mode: 'readwrite' }).then(function(handle) {
+      profileSeq += 1;
+      var id = 'vault_' + Date.now() + '_' + profileSeq;
+      var name = handle && handle.name ? handle.name : '本地库 ' + profileSeq;
+      return api2.saveVaultProfile(id, name, handle, '').then(function() {
+        renderVaultProfiles();
+        message('已新增本地库 Profile：' + name);
+      });
+    }).catch(function(error) { message('新增失败：' + (error && error.message || error)); });
+  });
+
+  if ($('savePreset')) $('savePreset').addEventListener('click', function() {
+    var presets = globalThis.ChatSavorPresets;
+    if (!presets) { message('预设模块未加载。'); return; }
+    var name = window.prompt('为当前偏好命名（例如「我的周报模板」）', '自定义预设 ' + new Date().toISOString().slice(0, 10));
+    if (!name) return;
+    var current = Object.assign({}, prefs, collectTemplatePrefs());
+    var profile = { id: 'custom_' + Date.now(), name: name, description: '自定义导出预设', prefs: presets.presetPatch({ prefs: current }) };
+    Promise.resolve(presets.listProfiles()).then(function(list) {
+      var custom = (list || []).filter(function(x) { return !x.builtin; });
+      custom.push(profile);
+      presets.saveCustomProfiles(custom, function() { renderPresets(); message('已保存预设：' + name); });
+    });
+  });
+
   loadPrefs();
   renderHistory('');
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory };
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup };
 })();

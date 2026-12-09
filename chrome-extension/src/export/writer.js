@@ -31,13 +31,35 @@
 
   function performWrite(handle) {
     if (!handle) { status.textContent = '未能获取文件夹句柄。'; return; }
+    if (payload.mode === 'batch') {
+      var files = (payload.files || []).map(function(file) {
+        return { relativePath: file.relativePath, data: file.data !== undefined ? file.data : toBytes(file.base64) };
+      });
+      if (typeof vault.writeBatchToDirectory !== 'function') { status.textContent = '当前版本缺少批量写入模块。'; return; }
+      vault.writeBatchToDirectory(handle, payload.subDir, files).then(function(result) {
+        status.textContent = '✅ 已写入 ' + result.written + ' 个文件到 ' +
+          (payload.subDir ? payload.subDir + '/' : '库根目录') + '，后续导出将自动静默保存！';
+        try { chrome.storage.session.remove(id); } catch (ignored) {}
+      }).catch(function(error) { status.textContent = '写入失败：' + (error && error.message || error); });
+      return;
+    }
     var assets = (payload.assets || []).map(function(a) {
       return { name: a.name, bytes: toBytes(a.base64), mimeType: a.mimeType, originalPath: a.path };
     });
-    vault.writeBundleToDirectory(handle, payload.subDir, payload.filename, payload.markdown, assets, payload.filename)
+    var write = typeof vault.writeNoteToDirectory === 'function'
+      ? vault.writeNoteToDirectory(handle, {
+        subDir: payload.subDir, filename: payload.filename, markdown: payload.markdown,
+        assets: assets, writeMode: payload.writeMode || 'create',
+        dailySubDir: payload.dailySubDir || '', appendFilename: payload.appendFilename || '',
+      })
+      : vault.writeBundleToDirectory(handle, payload.subDir, payload.filename, payload.markdown, assets, payload.filename);
+    write
       .then(function(result) {
-        status.textContent = '✅ 已保存：' + (payload.subDir ? payload.subDir + '/' : '') + result.filename +
-          '（含 ' + result.assets + ' 张离线图片），后续导出将自动静默保存！';
+        status.textContent = result.appended
+          ? '✅ 已追加到 ' + (result.dir ? result.dir + '/' : '') + result.filename +
+            '（含 ' + result.assets + ' 张离线图片），后续导出将自动静默追加！'
+          : '✅ 已保存：' + (payload.subDir ? payload.subDir + '/' : '') + result.filename +
+            '（含 ' + result.assets + ' 张离线图片），后续导出将自动静默保存！';
         try { chrome.storage.session.remove(id); } catch (ignored) {}
       }).catch(function(error) { status.textContent = '写入失败：' + (error && error.message || error); });
   }
@@ -67,8 +89,11 @@
   readPayload().then(function(result) {
     payload = result;
     if (!payload) { hint.textContent = '未找到待保存内容，请从预览弹窗重新点击“保存到本地库”。'; primary.disabled = true; return; }
-    hint.textContent = '目标：' + (payload.subDir || '库根目录') + '/' + payload.filename +
-      '（含 ' + (payload.assets || []).length + ' 张图片）';
+    hint.textContent = payload.mode === 'batch'
+      ? '目标：' + (payload.subDir || '库根目录') + '/（共 ' + (payload.files || []).length + ' 个文件）'
+      : '目标：' + (payload.subDir || '库根目录') + '/' + payload.filename +
+        '（含 ' + (payload.assets || []).length + ' 张图片）' +
+        (payload.writeMode && payload.writeMode !== 'create' ? ' · 追加模式' : '');
     // Cache the handle at init so the click handler needs no async IndexedDB round-trip.
     vault.getDirectoryHandle().then(function(handle) {
       cachedHandle = handle || null;

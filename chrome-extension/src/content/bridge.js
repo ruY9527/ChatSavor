@@ -216,6 +216,14 @@
       var opened = window.ChatSavorMultiQAPicker.open(adapter);
       return { ok: true, multiQaOpen: true, count: opened.count, status: status() };
     }
+    if (command === 'START_RULE_PICKER') {
+      if (!window.ChatSavorRulePicker) throw new Error('规则拾取器尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
+      if (window.ChatSavorRulePicker.isOpen()) window.ChatSavorRulePicker.close();
+      var picked = window.ChatSavorRulePicker.open({ onClose: function() {
+        try { if (adapter && typeof adapter.scan === 'function') adapter.scan(true); } catch (ignored) {}
+      } });
+      return { ok: true, pickerOpen: !!(picked && picked.open), hostPattern: picked && picked.hostPattern, status: status() };
+    }
     if (command === 'EXPORT_ALL') {
       if (!adapter || typeof adapter.getTurns !== 'function') throw new Error('当前页面不支持整场对话导出。');
       var turns = adapter.getTurns();

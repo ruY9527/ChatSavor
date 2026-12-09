@@ -74,6 +74,16 @@
   document.getElementById('multi-qa-select').addEventListener('click', function() {
     run(async function() { await command('OPEN_MULTI_QA'); window.close(); });
   });
+  var rulePickerBtn = document.getElementById('start-rule-picker');
+  if (rulePickerBtn) {
+    rulePickerBtn.addEventListener('click', function() {
+      run(async function() {
+        await command('START_RULE_PICKER');
+        detailText.textContent = '已开启站点规则拾取：在网页上点选 AI 回复区域，再点选提问或跳过，即可保存通用规则。';
+        window.close();
+      });
+    });
+  }
   document.getElementById('copy-diagnostics').addEventListener('click', function() {
     run(async function() {
       try { await command('STATUS'); } catch (error) { lastError = cleanError(error); }

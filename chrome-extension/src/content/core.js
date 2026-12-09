@@ -17,11 +17,19 @@ window.ChatSavorCore = (function() {
     frontmatter: false, cotMode: 'omit', vault: '', vaultDir: '',
     includeQuestion: false, questionStyle: 'callout',
     theme: 'auto', historyEnabled: true,
+    vaultWriteMode: 'create', vaultDailySubDir: '', vaultAppendFilename: '',
+    filenameTemplate: '', frontmatterStyle: 'obsidian', customTags: '',
+    cardLayout: 'standard', cardTheme: 'light', showPageNumber: true, footerSignature: '',
+    redaction: false, redactMode: 'placeholder', redactWords: '',
   };
   var PREFS_DEFAULTS = {
     frontmatter: false, cotMode: 'omit', vault: '', vaultDir: '',
     includeQuestion: false, questionStyle: 'callout',
     theme: 'auto', historyEnabled: true,
+    vaultWriteMode: 'create', vaultDailySubDir: '', vaultAppendFilename: '',
+    filenameTemplate: '', frontmatterStyle: 'obsidian', customTags: '',
+    cardLayout: 'standard', cardTheme: 'light', showPageNumber: true, footerSignature: '',
+    redaction: false, redactMode: 'placeholder', redactWords: '',
   };
 
   function legacyKey(key) { return key === 'vault' ? 'chatsavor_obsidian_vault' : 'chatsavor_' + key; }
@@ -95,15 +103,84 @@ window.ChatSavorCore = (function() {
   function includeQuestionEnabled() { return cachedPrefs.includeQuestion === true || cachedPrefs.includeQuestion === '1' || cachedPrefs.includeQuestion === 'true'; }
   function savedQuestionStyle() { return /^(callout|heading|quote)$/.test(cachedPrefs.questionStyle) ? cachedPrefs.questionStyle : 'callout'; }
   function savedTheme() { return cachedPrefs.theme || 'auto'; }
+  function savedCardLayout() {
+    var layout = String(cachedPrefs.cardLayout || '');
+    if (!layout) { try { layout = localStorage.getItem('chatsavor_cardLayout') || ''; } catch (ignored) {} }
+    return /^(standard|mobile|xhs-3x4)$/.test(layout) ? layout : 'standard';
+  }
+  function savedShowPageNumber() { return cachedPrefs.showPageNumber !== false && cachedPrefs.showPageNumber !== 'false'; }
+  function savedFooterSignature() { return String(cachedPrefs.footerSignature || ''); }
+  // ── Phase 6: local privacy redaction ──
+  function redactorApi() { return window.ChatSavorRedactor || null; }
+  function redactionEnabled() { return cachedPrefs.redaction === true || cachedPrefs.redaction === '1' || cachedPrefs.redaction === 'true'; }
+  function savedRedactMode() { return cachedPrefs.redactMode === 'mask' ? 'mask' : 'placeholder'; }
+  function savedRedactWords() {
+    var raw = cachedPrefs.redactWords;
+    if (Array.isArray(raw)) return raw;
+    return String(raw || '').split(/[\n,，]+/).map(function(w) { return w.trim(); }).filter(Boolean);
+  }
+  function redactOptions() {
+    return { mode: savedRedactMode(), customWords: savedRedactWords() };
+  }
+  // Apply the local redactor when the user turned the toggle on. Everything that
+  // leaves this modal (preview, copy, cards, PDF/Word/LaTeX/HTML/ZIP/EPUB/Slides)
+  // routes through effectiveMd(), so enabling it is a single switch.
+  function applyRedaction(text) {
+    var api = redactorApi();
+    if (!api || typeof api.redact !== 'function' || !redactionEnabled()) {
+      return { text: String(text == null ? '' : text), count: 0, summary: null };
+    }
+    return api.redact(text, redactOptions());
+  }
+  function redactionBadge(count) {
+    var api = redactorApi();
+    if (!api || typeof api.badgeText !== 'function') return count ? '已脱敏 ' + count + ' 处' : '未命中敏感信息';
+    return api.badgeText(count);
+  }
   function savedVault() { return cachedPrefs.vault || ''; }
   function savedVaultDir() { return cachedPrefs.vaultDir || ''; }
+  function savedWriteMode() {
+    var mode = String(cachedPrefs.vaultWriteMode || 'create');
+    return /^(create|append-daily|append-file)$/.test(mode) ? mode : 'create';
+  }
+  function savedDailySubDir() { return cachedPrefs.vaultDailySubDir || ''; }
+  function savedAppendFilename() { return cachedPrefs.vaultAppendFilename || ''; }
+  function savedFrontmatterStyle() {
+    var style = String(cachedPrefs.frontmatterStyle || 'obsidian');
+    return /^(obsidian|logseq|hugo|custom)$/.test(style) ? style : 'obsidian';
+  }
+  // Which target note an append export lands in; shared by vault writes and the
+  // Obsidian URI so both surfaces agree on the destination.
+  function appendTarget(meta, ext) {
+    var m = meta || {};
+    var mode = savedWriteMode();
+    if (mode === 'append-daily') {
+      var dailyName = m.date || '';
+      if (!dailyName) {
+        var now = new Date();
+        function p2(n) { return n < 10 ? '0' + n : String(n); }
+        dailyName = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
+      }
+      return { mode: mode, subDir: savedDailySubDir() || savedVaultDir(), filename: dailyName + '.md' };
+    }
+    if (mode === 'append-file') {
+      return { mode: mode, subDir: savedVaultDir(), filename: savedAppendFilename() || 'AI-Inbox.md' };
+    }
+    return { mode: 'create', subDir: savedVaultDir(), filename: '' };
+  }
   function buildObsidianUri(markdown, pageMeta) {
     var vault = savedVault();
     var vaultDir = savedVaultDir().replace(/^\/+|\/+$/g, '');
     var name = (pageMeta && pageMeta.title) || 'AI Response';
-    var noteName = vaultDir ? vaultDir + '/' + name : name;
+    var target = appendTarget(pageMeta);
+    var append = target.mode !== 'create';
+    if (append) {
+      var dir = String(target.subDir || '').replace(/^\/+|\/+$/g, '');
+      name = dir ? dir + '/' + target.filename.replace(/\.md$/, '') : target.filename.replace(/\.md$/, '');
+    }
+    var noteName = append ? name : (vaultDir ? vaultDir + '/' + name : name);
     return 'obsidian://new?name=' + encodeURIComponent(noteName) + '&content=' + encodeURIComponent(markdown) +
-      (vault ? '&vault=' + encodeURIComponent(vault) : '');
+      (vault ? '&vault=' + encodeURIComponent(vault) : '') + (append ? '&append=true' : '');
   }
 
   // For binary/document exports: never inject raw YAML into the rendered body.
@@ -132,9 +209,26 @@ window.ChatSavorCore = (function() {
   }
 
   var historyQueue = Promise.resolve();
+  var historyMode = 'single';
   function saveHistory(markdown, pageMeta) {
     if (cachedPrefs.historyEnabled === false || cachedPrefs.historyEnabled === 'false') return;
     try {
+      var historyDb = window.ChatSavorHistoryDB;
+      if (historyDb && typeof historyDb.addRecord === 'function') {
+        var meta = pageMeta || {};
+        historyQueue = historyQueue.then(function() {
+          return historyDb.addRecord({
+            title: meta.title || 'AI Response',
+            platform: meta.platform || 'AI',
+            platformId: meta.platformId || '',
+            sourceUrl: meta.url || '',
+            mode: meta.mode || historyMode || 'single',
+            markdown: markdown,
+            time: meta.datetime || '',
+          }).catch(function() {});
+        });
+        return;
+      }
       if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
       // Serialize read-modify-write so rapid exports don't overwrite each other.
       historyQueue = historyQueue.then(function() {
@@ -278,6 +372,7 @@ window.ChatSavorCore = (function() {
     if (activeModalCleanup) { activeModalCleanup(); activeModalCleanup = null; }
     document.querySelectorAll('.ai-saver-modal-host').forEach(function(node) { node.remove(); });
     options = options || {};
+    historyMode = options.mode || 'single';
     var thinking = options.thinking || '';
     var thinkingMode = savedCotMode();
     var question = String(options.question || '').trim();
@@ -304,7 +399,18 @@ window.ChatSavorCore = (function() {
       return (includeQuestion && mdApi && typeof mdApi.applyQuestionMode === 'function')
         ? mdApi.applyQuestionMode(withCot, question, true, questionStyle) : withCot;
     };
-    markdown = effectiveMd();
+    // Phase 6: the raw (un-redacted) document text drives the Markdown editor, so the
+    // user can always flip the toggle off and get the original content back. The
+    // `markdown` variable is the redacted view used by preview, copy and every export.
+    var redactionState = { count: 0, summary: null };
+    function rawMd() { return effectiveMd(); }
+    function withRedaction(text) {
+      var result = applyRedaction(text);
+      redactionState.count = result.count;
+      redactionState.summary = result.summary;
+      return result.text;
+    }
+    markdown = withRedaction(effectiveMd());
 
     var host = document.createElement('div');
     host.className = 'ai-saver-modal-host';
@@ -400,12 +506,19 @@ window.ChatSavorCore = (function() {
       '.question-toggle input:checked + .switch-slider,.frontmatter-toggle input:checked + .switch-slider{background:var(--cs-accent);}',
       '.question-toggle input:checked + .switch-slider:before,.frontmatter-toggle input:checked + .switch-slider:before{transform:translateX(13px);}',
       '.question-toggle input:focus-visible + .switch-slider,.frontmatter-toggle input:focus-visible + .switch-slider{outline:2px solid var(--cs-accent);outline-offset:2px;}',
+      '.redaction-toggle{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--cs-text-secondary);cursor:pointer;padding:3px 7px;border-radius:7px;border:1px solid var(--cs-border);background:var(--cs-bg);}',
+      '.redaction-toggle input{position:absolute;opacity:0;width:0;height:0;}',
+      '.redaction-toggle .redact-text{white-space:nowrap;}',
+      '.redaction-toggle input:checked ~ .redact-text{color:var(--cs-accent);font-weight:600;}',
+      '.redact-badge{font-variant-numeric:tabular-nums;font-size:11px;color:var(--cs-muted);}',
+      '.redact-badge.active{color:var(--cs-accent);}',
       '.modal-body{padding:22px 28px;}',
       '.modal-footer{display:flex;flex-direction:column;gap:10px;padding:12px 20px 14px;background:var(--cs-surface);border-top:1px solid var(--cs-border);}',
       '.footer-row-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}',
       '.action-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
       '.card-capsule{display:inline-flex;align-items:center;background:var(--cs-bg);border:1px solid var(--cs-border);border-radius:9px;padding:2px;gap:2px;}',
       '.card-capsule select.card-theme-select{border:none;background:transparent;font-size:12px;padding:5px 6px;color:var(--cs-text-secondary);}',
+      '.card-capsule select.card-layout-select{border:none;background:transparent;font-size:12px;padding:5px 6px;color:var(--cs-text-secondary);}',
       '.capsule-sep{width:1px;height:18px;background:var(--cs-border);}',
       '.footer-row-bottom{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed var(--cs-border);}',
       '.dock-label{font-size:11.5px;font-weight:600;color:var(--cs-muted);margin-right:4px;}',
@@ -418,6 +531,22 @@ window.ChatSavorCore = (function() {
       '.btn-format:hover{border-color:var(--cs-accent);background:var(--cs-accent-soft);color:var(--cs-accent);}',
       '.btn-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;}',
       '.btn-label{display:inline;}',
+      '.code-list,.table-list{padding:14px 16px;display:flex;flex-direction:column;gap:14px;overflow:auto;max-height:58vh;}',
+      '.structured-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+      '.structured-bar strong{font-size:12.5px;color:var(--cs-text-secondary);}',
+      '.structured-card{border:1px solid var(--cs-border);border-radius:10px;overflow:hidden;background:var(--cs-bg);}',
+      '.structured-head{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--cs-surface-2);border-bottom:1px solid var(--cs-border);flex-wrap:wrap;}',
+      '.structured-head strong{font-size:12px;color:var(--cs-text-secondary);}',
+      '.structured-head code{font-size:11.5px;color:var(--cs-muted);background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:6px;padding:1px 6px;word-break:break-all;}',
+      '.structured-head .spacer{margin-left:auto;}',
+      '.structured-card pre{margin:0;padding:10px 12px;overflow:auto;max-height:260px;font-size:12px;line-height:1.55;}',
+      '.structured-card table{border-collapse:collapse;width:100%;font-size:12px;}',
+      '.structured-card th,.structured-card td{border:1px solid var(--cs-border);padding:5px 8px;text-align:left;vertical-align:top;}',
+      '.structured-card th{background:var(--cs-surface-2);font-weight:600;}',
+      '.structured-scroll{overflow:auto;max-height:280px;}',
+      '.structured-tip{padding:6px 12px;font-size:11.5px;color:var(--cs-muted);border-top:1px dashed var(--cs-border);}',
+      '.structured-dock{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 28px 0;}',
+      '.structured-dock .dock-label{margin-right:2px;}',
       'button:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px;}',
     ].join('\n');
     shadow.appendChild(style);
@@ -470,6 +599,36 @@ window.ChatSavorCore = (function() {
       backPickerBtn.textContent = '← 重选问答';
       backPickerBtn.addEventListener('click', function() { closeModal(); options.onBackToPicker(); });
       headerRight.appendChild(backPickerBtn);
+    }
+    // Phase 6: privacy redaction toggle + hit badge. Non-destructive: turning it on
+    // only changes what the modal previews/exports; the source text stays intact, so
+    // flipping it back restores the original content verbatim (user edits included).
+    var redactCheck = null;
+    var redactBadge = null;
+    if (redactorApi()) {
+      var redactLabel = document.createElement('label');
+      redactLabel.className = 'redaction-toggle';
+      redactLabel.setAttribute('title', '本地正则脱敏：导出前隐藏密钥、邮箱、手机号、IP 与身份证号');
+      redactCheck = document.createElement('input');
+      redactCheck.type = 'checkbox';
+      redactCheck.className = 'redact-check';
+      redactCheck.checked = redactionEnabled();
+      var redactText = document.createElement('span');
+      redactText.className = 'redact-text';
+      redactText.textContent = '隐私脱敏';
+      redactBadge = document.createElement('span');
+      redactBadge.className = 'redact-badge';
+      redactBadge.setAttribute('role', 'status');
+      redactBadge.setAttribute('aria-live', 'polite');
+      redactLabel.appendChild(redactCheck);
+      redactLabel.appendChild(redactText);
+      redactLabel.appendChild(redactBadge);
+      redactCheck.addEventListener('change', function() {
+        cachedPrefs.redaction = redactCheck.checked;
+        persistPref('redaction', redactCheck.checked);
+        syncRenderedContent();
+      });
+      headerRight.appendChild(redactLabel);
     }
     var expandBtn = document.createElement('button');
     expandBtn.type = 'button';
@@ -526,6 +685,15 @@ window.ChatSavorCore = (function() {
     tabFormulas.className = 'tab';
     tabFormulas.textContent = '公式 (' + formulas.length + ')';
     if (formulas.length) tabGroup.appendChild(tabFormulas);
+    var structuredApi = window.ChatSavorStructured || null;
+    var tabCode = document.createElement('button');
+    tabCode.type = 'button';
+    tabCode.className = 'tab';
+    tabCode.textContent = '代码 (0)';
+    var tabTable = document.createElement('button');
+    tabTable.type = 'button';
+    tabTable.className = 'tab';
+    tabTable.textContent = '表格 (0)';
     tabs.appendChild(tabGroup);
 
     var tabsControls = document.createElement('div');
@@ -578,8 +746,8 @@ window.ChatSavorCore = (function() {
 
     var mdDiv = document.createElement('textarea');
     mdDiv.className = 'raw-md raw-md-editor';
-    mdDiv.value = markdown;
-    mdDiv.textContent = markdown; // keeps .raw-md textContent assertions compatible
+    mdDiv.value = userEdited || !redactionEnabled() ? markdown : rawMd();
+    mdDiv.textContent = mdDiv.value; // keeps .raw-md textContent assertions compatible
     mdDiv.style.display = 'none';
     var editTimer = null;
     function commitEditor() {
@@ -587,7 +755,7 @@ window.ChatSavorCore = (function() {
       editTimer = null;
       userEdited = true;
       baseMarkdown = mdDiv.value;
-      markdown = effectiveMd();
+      markdown = withRedaction(effectiveMd());
       refreshRenderedContent();
     }
     mdDiv.addEventListener('input', function() {
@@ -600,6 +768,138 @@ window.ChatSavorCore = (function() {
     var formulaDiv = document.createElement('div');
     formulaDiv.className = 'formula-list';
     formulaDiv.style.display = 'none';
+
+    var codeDiv = document.createElement('div');
+    codeDiv.className = 'code-list';
+    codeDiv.style.display = 'none';
+    var tableDiv = document.createElement('div');
+    tableDiv.className = 'table-list';
+    tableDiv.style.display = 'none';
+    var codeBlocks = [];
+    var tableBlocks = [];
+
+    function structuredFileName(block) {
+      return block && block.filename ? block.filename : ('snippet_' + String((block && block.index || 0) + 1) + '.' + (block && block.lang ? block.lang : 'txt'));
+    }
+
+    function rebuildCodeTab(md) {
+      codeBlocks = structuredApi ? structuredApi.extractCodeBlocks(md) : [];
+      tabCode.textContent = '代码 (' + codeBlocks.length + ')';
+      if (codeBlocks.length) {
+        if (!tabCode.parentNode) tabGroup.appendChild(tabCode);
+      } else if (tabCode.parentNode) {
+        tabCode.parentNode.removeChild(tabCode);
+        if (tabCode.classList.contains('active')) selectTab(tabPreview, previewDiv);
+      }
+      codeDiv.innerHTML = '';
+      if (!codeBlocks.length) return;
+      var bar = document.createElement('div');
+      bar.className = 'structured-bar';
+      var barLabel = document.createElement('strong');
+      barLabel.textContent = '共 ' + codeBlocks.length + ' 段代码';
+      var zipAll = makeBtn('打包全部代码 (.zip)', 'btn btn-secondary', function() {
+        var meta = metaApi().getPageMeta(options.platformId, md);
+        var baseName = metaApi().buildFilename(meta, 'zip').replace(/\.zip$/i, '');
+        var result = structuredApi.buildCodeZip(codeBlocks, baseName);
+        saveBlob(result.blob, result.filename);
+        copyStatus.textContent = '✅ 已打包 ' + result.count + ' 段代码。';
+      });
+      bar.appendChild(barLabel); bar.appendChild(zipAll);
+      codeDiv.appendChild(bar);
+      codeBlocks.forEach(function(block) {
+        var card = document.createElement('div');
+        card.className = 'structured-card code-card';
+        var head = document.createElement('div');
+        head.className = 'structured-head';
+        var name = document.createElement('strong');
+        name.textContent = String(block.lang || 'text').toUpperCase() + ' · ' + block.lineCount + ' 行';
+        var fileTag = document.createElement('code');
+        fileTag.textContent = structuredFileName(block);
+        var spacer = document.createElement('span');
+        spacer.className = 'spacer';
+        var copyBtn = makeBtn('复制代码', 'btn btn-secondary', function() {
+          copyWithFeedback(copyBtn, function() { return window.ChatSavorMarkdown.copyText(block.code); });
+        });
+        var downloadBtn = makeBtn('下载单文件', 'btn btn-secondary', function() {
+          saveBlob(new Blob([block.code], { type: 'text/plain;charset=utf-8' }), structuredFileName(block));
+        });
+        head.appendChild(name); head.appendChild(fileTag); head.appendChild(spacer);
+        head.appendChild(copyBtn); head.appendChild(downloadBtn);
+        var pre = document.createElement('pre');
+        pre.textContent = block.code;
+        card.appendChild(head); card.appendChild(pre);
+        codeDiv.appendChild(card);
+      });
+    }
+
+    function rebuildTableTab(md) {
+      tableBlocks = structuredApi ? structuredApi.extractTables(md) : [];
+      tabTable.textContent = '表格 (' + tableBlocks.length + ')';
+      if (tableBlocks.length) {
+        if (!tabTable.parentNode) tabGroup.appendChild(tabTable);
+      } else if (tabTable.parentNode) {
+        tabTable.parentNode.removeChild(tabTable);
+        if (tabTable.classList.contains('active')) selectTab(tabPreview, previewDiv);
+      }
+      tableDiv.innerHTML = '';
+      if (!tableBlocks.length) return;
+      var bar = document.createElement('div');
+      bar.className = 'structured-bar';
+      var barLabel = document.createElement('strong');
+      barLabel.textContent = '共 ' + tableBlocks.length + ' 张表格';
+      bar.appendChild(barLabel);
+      tableDiv.appendChild(bar);
+      tableBlocks.forEach(function(table) {
+        var card = document.createElement('div');
+        card.className = 'structured-card table-card';
+        var head = document.createElement('div');
+        head.className = 'structured-head';
+        var name = document.createElement('strong');
+        name.textContent = '表格 ' + (table.index + 1) + ' · ' + table.rowCount + ' 行 × ' + table.colCount + ' 列';
+        var spacer = document.createElement('span');
+        spacer.className = 'spacer';
+        var copyTsv = makeBtn('复制 TSV (Excel)', 'btn btn-secondary', function() {
+          copyWithFeedback(copyTsv, function() { return window.ChatSavorMarkdown.copyText(structuredApi.tableToTsv(table)).then(function() { return true; }); });
+        });
+        var downloadCsv = makeBtn('下载 .csv', 'btn btn-secondary', function() {
+          var meta = metaApi().getPageMeta(options.platformId, md);
+          var baseName = metaApi().buildFilename(meta, 'csv').replace(/\.csv$/i, '');
+          saveBlob(new Blob([structuredApi.tableToCsv(table)], { type: 'text/csv;charset=utf-8' }), baseName + '_table' + (table.index + 1) + '.csv');
+        });
+        head.appendChild(name); head.appendChild(spacer); head.appendChild(copyTsv); head.appendChild(downloadCsv);
+        var scroll = document.createElement('div');
+        scroll.className = 'structured-scroll';
+        var domTable = document.createElement('table');
+        var thead = document.createElement('thead');
+        var headRow = document.createElement('tr');
+        table.headers.forEach(function(cell) {
+          var th = document.createElement('th');
+          th.textContent = cell;
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        var tbody = document.createElement('tbody');
+        table.rows.forEach(function(row) {
+          var tr = document.createElement('tr');
+          row.forEach(function(cell) {
+            var td = document.createElement('td');
+            td.textContent = cell;
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        domTable.appendChild(thead); domTable.appendChild(tbody);
+        scroll.appendChild(domTable);
+        card.appendChild(head); card.appendChild(scroll);
+        tableDiv.appendChild(card);
+      });
+    }
+
+    function rebuildStructured(md) {
+      if (!structuredApi) return;
+      rebuildCodeTab(md);
+      rebuildTableTab(md);
+    }
 
     // Single source of truth for formula tab count, visibility and list items.
     function rebuildFormulas(md) {
@@ -646,11 +946,24 @@ window.ChatSavorCore = (function() {
 
     function refreshRenderedContent() {
       previewDiv.innerHTML = window.ChatSavorMarkdown.render(markdown);
-      mdDiv.value = markdown;
-      mdDiv.textContent = markdown;
+      // The editor always shows the un-redacted source so the toggle stays reversible.
+      var editorText = redactionEnabled() ? rawMd() : markdown;
+      mdDiv.value = editorText;
+      mdDiv.textContent = editorText;
       docStats.textContent = String(markdown.length) + ' 字符' + (options.turnsCount ? ' · ' + options.turnsCount + ' 轮' : '');
+      updateRedactionBadge();
       rebuildFormulas(markdown);
+      rebuildStructured(markdown);
       bindQuestionFolding();
+    }
+
+    function updateRedactionBadge() {
+      if (!redactBadge) return;
+      var enabled = redactionEnabled();
+      redactBadge.textContent = enabled ? redactionBadge(redactionState.count) : '';
+      redactBadge.classList.toggle('active', !!enabled);
+      redactBadge.setAttribute('data-count', String(redactionState.count || 0));
+      if (redactCheck) redactCheck.checked = enabled;
     }
 
     function syncRenderedContent() {
@@ -665,7 +978,7 @@ window.ChatSavorCore = (function() {
         baseMarkdown = text;
       }
       userEdited = false;
-      markdown = effectiveMd();
+      markdown = withRedaction(effectiveMd());
       renderedQuestion = includeQuestion;
       renderedThinkingMode = thinkingMode;
       refreshRenderedContent();
@@ -687,11 +1000,15 @@ window.ChatSavorCore = (function() {
     }
 
     rebuildFormulas(markdown);
+    rebuildStructured(markdown);
+    updateRedactionBadge();
     body.appendChild(formulaDiv);
+    body.appendChild(codeDiv);
+    body.appendChild(tableDiv);
 
     function selectTab(activeTab, activeView) {
-      [tabPreview, tabMarkdown, tabFormulas].forEach(function(tab) { tab.classList.toggle('active', tab === activeTab); });
-      [previewDiv, mdDiv, formulaDiv].forEach(function(view) { view.style.display = view === activeView ? '' : 'none'; });
+      [tabPreview, tabMarkdown, tabFormulas, tabCode, tabTable].forEach(function(tab) { tab.classList.toggle('active', tab === activeTab); });
+      [previewDiv, mdDiv, formulaDiv, codeDiv, tableDiv].forEach(function(view) { view.style.display = view === activeView ? '' : 'none'; });
     }
 
     tabPreview.addEventListener('click', function() {
@@ -701,6 +1018,8 @@ window.ChatSavorCore = (function() {
       selectTab(tabMarkdown, mdDiv);
     });
     tabFormulas.addEventListener('click', function() { selectTab(tabFormulas, formulaDiv); });
+    tabCode.addEventListener('click', function() { selectTab(tabCode, codeDiv); });
+    tabTable.addEventListener('click', function() { selectTab(tabTable, tableDiv); });
 
     var compatibility = document.createElement('p');
     compatibility.className = 'compatibility';
@@ -831,10 +1150,15 @@ window.ChatSavorCore = (function() {
           type: 'CHATSAVOR_SAVE_TO_VAULT',
           subDir: vaultDir, filename: (meta ? meta.buildFilename(pageMeta, 'md') : 'ai-response.md'),
           markdown: result.markdown, assets: assets,
+          writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(),
+          appendFilename: savedAppendFilename(),
         }, function(response) {
           if (response && response.ok && response.mode === 'silent') {
             saveHistory(markdown, pageMeta);
-            copyStatus.textContent = '✅ 已静默保存到本地库（含 ' + assets.length + ' 张图片）';
+            var where = response.filename || 'note.md';
+            copyStatus.textContent = response.appended
+              ? '✅ 已追加到 ' + where + '（含 ' + assets.length + ' 张图片）'
+              : '✅ 已静默保存到本地库（含 ' + assets.length + ' 张图片）';
           } else if (response && response.ok && response.mode === 'prompt') {
             copyStatus.textContent = '已打开授权页面，请点击确认保存到本地库。';
           } else {
@@ -854,6 +1178,26 @@ window.ChatSavorCore = (function() {
     });
     try { cardTheme.value = localStorage.getItem('chatsavor_card_theme') || 'light'; } catch (ignored) {}
     cardTheme.addEventListener('change', function() { try { localStorage.setItem('chatsavor_card_theme', cardTheme.value); } catch (ignored) {} });
+
+    // Social ratio presets (Phase 4 D). Defaults reproduce the historical card exactly.
+    var cardLayout = document.createElement('select');
+    cardLayout.className = 'card-layout-select';
+    cardLayout.title = '长图比例预设';
+    [['standard', '标准 760'], ['mobile', '手机 480'], ['xhs-3x4', '小红书 3:4']].forEach(function(pair) {
+      var opt = document.createElement('option');
+      opt.value = pair[0]; opt.textContent = pair[1];
+      cardLayout.appendChild(opt);
+    });
+    try { cardLayout.value = savedCardLayout(); } catch (ignored) {}
+    cardLayout.addEventListener('change', function() { try { localStorage.setItem('chatsavor_cardLayout', cardLayout.value); } catch (ignored) {} });
+    function cardRenderOptions() {
+      return {
+        theme: cardTheme.value,
+        layoutPreset: cardLayout.value,
+        showPageNumber: savedShowPageNumber(),
+        footerSignature: savedFooterSignature(),
+      };
+    }
     var btnCopyCard = makeBtn('复制长图', 'btn btn-secondary', function() {
       var api = window.ChatSavorCardImage;
       if (!api) { copyStatus.textContent = '长图卡片模块尚未加载。'; return; }
@@ -861,7 +1205,7 @@ window.ChatSavorCore = (function() {
       btnCopyCard.disabled = true;
       var pageMeta = metaApi() ? metaApi().getPageMeta(null, markdown) : {};
       copyStatus.textContent = '正在生成高清长图…';
-      api.renderToBlobs(markdown, pageMeta, { theme: cardTheme.value })
+      api.renderToBlobs(markdown, pageMeta, cardRenderOptions())
         .then(function(result) {
           if (!result.blobs.length || result.blobs[0].size === 0) { copyStatus.textContent = '长图生成失败：渲染结果为空，请重试。'; return; }
           if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && window.ClipboardItem) {
@@ -882,7 +1226,7 @@ window.ChatSavorCore = (function() {
       var pageMeta = meta ? meta.getPageMeta(null, markdown) : {};
       var base = meta ? meta.buildFilename(pageMeta, 'png').replace(/\.png$/, '') : 'ai-response';
       copyStatus.textContent = '正在生成高清长图…';
-      api.renderToBlobs(markdown, pageMeta, { theme: cardTheme.value }).then(function(result) {
+      api.renderToBlobs(markdown, pageMeta, cardRenderOptions()).then(function(result) {
         if (!result.blobs.length || result.blobs[0].size === 0) { copyStatus.textContent = '长图生成失败：渲染结果为空，请重试。'; return; }
         if (!result.sliced) { saveBlob(result.blobs[0], base + '.png'); saveHistory(markdown, pageMeta); copyStatus.textContent = '已下载高清长图。'; return; }
         var entries = result.blobs.map(function(blob, i) { return { name: 'card_' + String(i + 1).padStart(2, '0') + '.png', data: blob }; });
@@ -937,6 +1281,7 @@ window.ChatSavorCore = (function() {
     var cardCapsule = document.createElement('div');
     cardCapsule.className = 'card-capsule';
     cardCapsule.appendChild(cardTheme);
+    cardCapsule.appendChild(cardLayout);
     var capsuleSep = document.createElement('span');
     capsuleSep.className = 'capsule-sep';
     capsuleSep.setAttribute('aria-hidden', 'true');
@@ -964,9 +1309,77 @@ window.ChatSavorCore = (function() {
     footer.appendChild(footerTop);
     footer.appendChild(footerBottom);
 
+    // Structured export dock lives OUTSIDE .modal-footer so the exact 12-label
+    // footer contract asserted by tests/multi-qa.test.cjs stays untouched.
+    var structuredDock = document.createElement('div');
+    structuredDock.className = 'structured-dock';
+    if (structuredApi) {
+      var dockLabelStructured = document.createElement('span');
+      dockLabelStructured.className = 'dock-label';
+      dockLabelStructured.setAttribute('aria-hidden', 'true');
+      dockLabelStructured.textContent = '结构化数据';
+      structuredDock.appendChild(dockLabelStructured);
+
+      var buildPayload = function() {
+        var meta = metaApi().getPageMeta(options.platformId, markdown);
+        var turn = { index: 0, question: includeQuestion ? (question || '') : '', answer: markdown, thinking: '' };
+        return {
+          platform: meta.platform,
+          title: meta.title,
+          sourceUrl: meta.url,
+          mode: options.mode || 'single',
+          turns: [turn],
+        };
+      };
+      var structuredStatus = copyStatus;
+      var makeStructuredBtn = function(label, format) {
+        return makeBtn(label, 'btn btn-format', function() {
+          var meta = metaApi().getPageMeta(options.platformId, markdown);
+          var baseName = metaApi().buildFilename(meta, format).replace(new RegExp('\\.' + format + '$', 'i'), '');
+          var text = structuredApi.buildStructuredExport(buildPayload(), format);
+          saveBlob(new Blob([text], { type: format === 'jsonl' ? 'application/x-ndjson;charset=utf-8' : 'application/json;charset=utf-8' }), baseName + '.' + format);
+          structuredStatus.textContent = '✅ 已导出结构化数据（.' + format + '）。';
+        });
+      };
+      structuredDock.appendChild(makeStructuredBtn('.json', 'json'));
+      structuredDock.appendChild(makeStructuredBtn('.jsonl', 'jsonl'));
+
+      // Phase 4 offline reading/presentation forms.
+      var epubApi = window.ChatSavorEpub || null;
+      if (epubApi) {
+        var btnEpub = makeBtn('.epub', 'btn btn-format', function() {
+          try {
+            var meta = metaApi().getPageMeta(options.platformId, markdown);
+            var result = epubApi.buildEpubBlob(markdown, meta);
+            saveBlob(result.blob, result.filename);
+            copyStatus.textContent = '✅ 已生成 EPUB 3.0 电子书（' + result.chapters.length + ' 章）。';
+          } catch (error) {
+            copyStatus.textContent = 'EPUB 生成失败：' + (error && error.message ? error.message : error);
+          }
+        });
+        structuredDock.appendChild(btnEpub);
+      }
+      var slidesApi = window.ChatSavorSlides || null;
+      if (slidesApi) {
+        var btnSlides = makeBtn('.slides.html', 'btn btn-format', function() {
+          try {
+            var meta = metaApi().getPageMeta(options.platformId, markdown);
+            var html = slidesApi.buildSlidesHtml(markdown, meta);
+            saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), slidesApi.filenameFor(meta));
+            copyStatus.textContent = '✅ 已生成离线幻灯片（键盘 ← → 翻页，O 总览，T 主题，F 全屏）。';
+          } catch (error) {
+            copyStatus.textContent = '幻灯片生成失败：' + (error && error.message ? error.message : error);
+          }
+        });
+        structuredDock.appendChild(btnSlides);
+      }
+    }
+
     modal.appendChild(header); modal.appendChild(tabs);
     if (formulas.length || unconverted) modal.appendChild(compatibility);
-    modal.appendChild(body); modal.appendChild(copyStatus); modal.appendChild(footer);
+    modal.appendChild(body); modal.appendChild(copyStatus);
+    if (structuredApi) modal.appendChild(structuredDock);
+    modal.appendChild(footer);
     overlay.appendChild(modal); shadow.appendChild(overlay);
 
     var closeModal = function() {

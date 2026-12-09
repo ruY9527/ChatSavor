@@ -42,7 +42,15 @@
     return String(name || '').replace(/\\/g, '/').replace(/^\/+/, '');
   }
 
-  // entries: [{ name: string, data: string | Uint8Array | ArrayBuffer }]
+  var STORED = 0;
+
+  // entries: [{ name: string, data: string | Uint8Array | ArrayBuffer, store?: boolean }]
+  //
+  // Every entry is written with compression method 0 (STORED), no extra field, in
+  // the exact order given. That is what EPUB 3.0 requires for its first `mimetype`
+  // entry, and it also keeps the packer dependency-free. `store: true` is accepted
+  // as a documentation flag; `store: false` still yields STORED because deflate is
+  // intentionally not implemented here.
   function packBytes(entries) {
     var chunks = [];
     var central = [];
@@ -58,7 +66,7 @@
       lv.setUint32(0, 0x04034b50, true);
       lv.setUint16(4, 20, true);   // version needed
       lv.setUint16(6, flag, true); // general purpose bit flag
-      lv.setUint16(8, 0, true);    // stored, no compression
+      lv.setUint16(8, STORED, true); // stored, no compression
       lv.setUint16(10, 0, true); lv.setUint16(12, 0, true);
       lv.setUint32(14, crc, true);
       lv.setUint32(18, data.length, true);
@@ -102,5 +110,5 @@
     return new Blob([packBytes(entries)], { type: mimeType || 'application/zip' });
   }
 
-  globalThis.ChatSavorZip = { crc32: crc32, utf8: utf8, packBytes: packBytes, pack: pack };
+  globalThis.ChatSavorZip = { crc32: crc32, utf8: utf8, packBytes: packBytes, pack: pack, STORED: STORED };
 })();

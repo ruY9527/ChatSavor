@@ -73,7 +73,42 @@
     };
   }
 
+  function templateApi() {
+    return window.ChatSavorTemplate || null;
+  }
+
+  function savedFilenameTemplate() {
+    try {
+      var stored = window.localStorage && window.localStorage.getItem('chatsavor_filenameTemplate');
+      if (stored) return stored;
+    } catch (ignored) {}
+    return '';
+  }
+
+  function savedFrontmatterStyle() {
+    try {
+      var stored = window.localStorage && window.localStorage.getItem('chatsavor_frontmatterStyle');
+      if (stored) return stored;
+    } catch (ignored) {}
+    return '';
+  }
+
+  function savedCustomTags() {
+    try {
+      var stored = window.localStorage && window.localStorage.getItem('chatsavor_customTags');
+      if (stored) return String(stored).split(',');
+    } catch (ignored) {}
+    return [];
+  }
+
+  // Filename now flows through the template engine, so a user template can produce
+  // relative sub-paths ({{platform}}/{{year}}-{{month}}/...). The default template keeps
+  // the historical layout byte for byte, and a slash-free render keeps the old contract.
   function buildFilename(meta, ext) {
+    var engine = templateApi();
+    if (engine && typeof engine.renderFilename === 'function') {
+      return engine.renderFilename(savedFilenameTemplate() || engine.DEFAULT_FILENAME_TEMPLATE, meta, ext);
+    }
     var safe = String(meta && meta.title || 'ai-response')
       .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
       .replace(/\s+/g, '-')
@@ -91,6 +126,12 @@
 
   function withFrontmatter(markdown, meta, enabled) {
     if (enabled !== true) return markdown;
+    var engine = templateApi();
+    if (engine && typeof engine.renderFrontmatter === 'function') {
+      var style = savedFrontmatterStyle() || 'obsidian';
+      var header = engine.renderFrontmatter(style, meta, { customTags: savedCustomTags() });
+      return header + String(markdown || '');
+    }
     var id = meta && meta.platformId || 'generic';
     var tag = String(id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ai';
     var header = [
@@ -108,5 +149,14 @@
     return header + String(markdown || '');
   }
 
-  window.ChatSavorMeta = { getPageMeta: getPageMeta, buildFilename: buildFilename, withFrontmatter: withFrontmatter };
+  window.ChatSavorMeta = {
+    getPageMeta: getPageMeta,
+    buildFilename: buildFilename,
+    withFrontmatter: withFrontmatter,
+    splitRelativePath: function (path) {
+      var engine = templateApi();
+      if (engine && typeof engine.splitRelativePath === 'function') return engine.splitRelativePath(path);
+      return { dir: '', filename: String(path || ''), path: String(path || '') };
+    },
+  };
 })();

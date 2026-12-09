@@ -67,6 +67,20 @@
     return String(text || '').replace(/\s+/g, ' ').trim().slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
   }
 
+  // Per-item structure signals used by the picker badges and filter chips.
+  function hasCodeMarkup(el) {
+    try { return !!(el && el.querySelector && el.querySelector('pre, code')); } catch (ignored) { return false; }
+  }
+
+  function hasMathMarkup(el, text) {
+    try { if (el && el.querySelector && el.querySelector('.katex, mjx-container, math, [data-math]')) return true; } catch (ignored) {}
+    return /\$\$[\s\S]+?\$\$/.test(String(text || ''));
+  }
+
+  function hasImageMarkup(el) {
+    try { return !!(el && el.querySelector && el.querySelector('img, svg')); } catch (ignored) { return false; }
+  }
+
   function collectQAItems(adapter) {
     if (!adapter) return [];
     var turns = typeof adapter.getTurns === 'function' ? adapter.getTurns() : [];
@@ -99,7 +113,10 @@
         questionEl: questionEl || null, replyEl: turn.element,
         questionPreview: summary(plainText(questionEl), 120), answerPreview: summary(answerText, 160),
         charCount: answerText.length, hasQuestion: !!questionEl, selected: true, _extracted: null,
-        hasThinking: !!scope.querySelector('[class*="thinking"], [class*="reasoning"], [data-testid*="thinking"]')
+        hasThinking: !!scope.querySelector('[class*="thinking"], [class*="reasoning"], [data-testid*="thinking"]'),
+        hasCode: hasCodeMarkup(turn.element),
+        hasMath: hasMathMarkup(turn.element, answerText),
+        hasImage: hasImageMarkup(turn.element)
       });
     });
     return items;
@@ -208,21 +225,44 @@
     var meta = pageMeta || (metaApi ? metaApi.getPageMeta(null, items[0].question || items[0].answer) : {});
     var frontmatter = core.getPrefs().frontmatter;
     var enabled = frontmatter === true || frontmatter === 'true' || frontmatter === '1';
-    var indexLines = ['# 问答目录索引', '', '来源平台：' + (meta.platform || 'AI'), '导出时间：' + (meta.datetime || meta.date || new Date().toISOString()), '来源：' + (meta.url || ''), ''];
+    var indexLines = splitIndexLines(meta);
     var entries = items.map(function (item, index) {
       var label = summary(item.question || item.answer, 40) || '回答';
-      var safe = label.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').replace(/[. ]+$/g, '_');
-      var name = String(index + 1).padStart(2, '0') + '_' + safe + '.md';
+      var name = splitNoteName(item, index);
       var markdown = composeMultiQAMarkdown([item], Object.assign({}, options, { includeToc: false, numbering: false }));
       if (enabled && metaApi) markdown = metaApi.withFrontmatter(markdown, Object.assign({}, meta, { title: label }), true);
       // Encode destinations so spaces, parentheses and # remain valid Markdown links.
-      indexLines.push((index + 1) + '. [' + label.replace(/[\\[\]]/g, '\\$&') + '](./' + encodeURIComponent(name).replace(/[()']/g, function (ch) { return '%' + ch.charCodeAt(0).toString(16); }) + ')');
+      indexLines.push((index + 1) + '. [' + label.replace(/[\\[\]]/g, '\\$&') + '](' + encodeIndexDestination(name) + ')');
       return { name: name, data: markdown };
     });
     entries.unshift({ name: '00_目录索引.md', data: indexLines.join('\n') + '\n' });
     var blob = window.ChatSavorZip.pack(entries);
+    var filename = splitZipFilename(meta, items.length);
+    triggerDownload(blob, filename);
+    return { blob: blob, filename: filename };
+  }
+
+  function splitIndexLines(meta) {
+    return ['# 问答目录索引', '', '来源平台：' + (meta.platform || 'AI'), '导出时间：' + (meta.datetime || meta.date || new Date().toISOString()), '来源：' + (meta.url || ''), ''];
+  }
+
+  function splitNoteName(item, index) {
+    var label = summary(item.question || item.answer, 40) || '回答';
+    var safe = label.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').replace(/[. ]+$/g, '_');
+    return String(index + 1).padStart(2, '0') + '_' + safe + '.md';
+  }
+
+  function encodeIndexDestination(name) {
+    return './' + encodeURIComponent(name).replace(/[()']/g, function (ch) { return '%' + ch.charCodeAt(0).toString(16); });
+  }
+
+  function splitZipFilename(meta, count) {
+    var metaApi = window.ChatSavorMeta;
     var base = metaApi ? metaApi.buildFilename(meta, 'md').replace(/\.md$/i, '') : 'ai-response';
-    var filename = base + '_multi-qa_' + items.length + 'items.zip';
+    return base + '_multi-qa_' + count + 'items.zip';
+  }
+
+  function triggerDownload(blob, filename) {
     var url = URL.createObjectURL(blob);
     var anchor = document.createElement('a');
     anchor.href = url; anchor.download = filename;
@@ -233,12 +273,92 @@
       anchor.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
-    return { blob: blob, filename: filename };
+  }
+
+  // Async split export: same note shape plus offline assets, deduped across items.
+  function buildSplitFilesAsync(extractedItems, options, pageMeta) {
+    var opts = Object.assign({}, options || {});
+    var bundleAssets = opts.bundleAssets !== false;
+    var items = normalizedItems(extractedItems);
+    if (!items.length) return Promise.reject(new Error('请至少选择一组有内容的问答。'));
+    var core = window.ChatSavorCore;
+    var metaApi = window.ChatSavorMeta;
+    var meta = pageMeta || (metaApi ? metaApi.getPageMeta(null, items[0].question || items[0].answer) : {});
+    var frontmatter = core && typeof core.getPrefs === 'function' ? core.getPrefs().frontmatter : null;
+    var enabled = frontmatter === true || frontmatter === 'true' || frontmatter === '1';
+    var assetsApi = bundleAssets ? window.ChatSavorAssets : null;
+    var stats = { total: 0, fetched: 0, failed: 0 };
+    var notes = [];
+    var assetFiles = [];
+    var seenUrl = new Map();
+    var chain = Promise.resolve();
+    items.forEach(function (item, index) {
+      chain = chain.then(function () {
+        var label = summary(item.question || item.answer, 40) || '回答';
+        var name = splitNoteName(item, index);
+        var markdown = composeMultiQAMarkdown([item], Object.assign({}, opts, { includeToc: false, numbering: false }));
+        if (enabled && metaApi) markdown = metaApi.withFrontmatter(markdown, Object.assign({}, meta, { title: label }), true);
+        if (!assetsApi || typeof assetsApi.collectAndFetchAssets !== 'function') {
+          notes.push({ relativePath: name, data: markdown });
+          return null;
+        }
+        // Known URLs are rewritten first so a shared image is fetched only once.
+        return assetsApi.collectAndFetchAssets(rewriteKnownAssets(markdown, seenUrl)).then(function (result) {
+          var group = 'qa' + String(index + 1).padStart(2, '0');
+          if (result && result.stats) {
+            stats.total += result.stats.total || 0;
+            stats.fetched += result.stats.fetched || 0;
+            stats.failed += result.stats.failed || 0;
+          }
+          var body = String(result && result.markdown || markdown);
+          (result && result.assets || []).forEach(function (asset) {
+            var base = String(asset.name || 'fig.png').replace(/^.*\//, '');
+            var key = asset.originalUrl || asset.path || base;
+            var target = seenUrl.get(key);
+            if (!target) {
+              target = 'assets/' + group + '_' + base;
+              seenUrl.set(key, target);
+              assetFiles.push({ relativePath: target, data: asset.bytes });
+            }
+            body = body.split('./assets/' + base).join('./' + target);
+          });
+          notes.push({ relativePath: name, data: body });
+        });
+      });
+    });
+    var indexLines = splitIndexLines(meta);
+    items.forEach(function (item, index) {
+      var label = summary(item.question || item.answer, 40) || '回答';
+      indexLines.push((index + 1) + '. [' + label.replace(/[\\[\]]/g, '\\$&') + '](' + encodeIndexDestination(splitNoteName(item, index)) + ')');
+    });
+    return chain.then(function () {
+      var files = [{ relativePath: '00_目录索引.md', data: indexLines.join('\n') + '\n' }].concat(notes, assetFiles);
+      return { files: files, stats: stats, filename: splitZipFilename(meta, items.length), noteCount: notes.length };
+    });
+  }
+
+  function rewriteKnownAssets(markdown, seenUrl) {
+    var text = String(markdown || '');
+    seenUrl.forEach(function (target, url) {
+      if (!url || url.indexOf('assets/') === 0) return;
+      text = text.split(url).join('./' + target);
+    });
+    return text;
+  }
+
+  function buildSplitZipAsync(extractedItems, options, pageMeta) {
+    return buildSplitFilesAsync(extractedItems, options, pageMeta).then(function (result) {
+      var entries = result.files.map(function (file) { return { name: file.relativePath, data: file.data }; });
+      var blob = window.ChatSavorZip.pack(entries, 'application/zip');
+      triggerDownload(blob, result.filename);
+      return { blob: blob, filename: result.filename, stats: result.stats, entriesCount: entries.length };
+    });
   }
 
   window.ChatSavorMultiQAModel = {
     collectQAItems: collectQAItems, extractQAItem: extractQAItem,
     composeMultiQAMarkdown: composeMultiQAMarkdown, buildSplitZip: buildSplitZip,
+    buildSplitZipAsync: buildSplitZipAsync, buildSplitFilesAsync: buildSplitFilesAsync,
     loadPrefs: loadPrefs, savePrefs: savePrefs
   };
 })();

@@ -9,6 +9,18 @@
   var DEFAULT_MAX_SLICE_HEIGHT = 3600;
   var MAX_CANVAS_SIDE = 16000;
 
+  // Social-media layout presets. 'standard' reproduces the historical defaults 1:1.
+  var LAYOUT_PRESETS = {
+    standard: { width: 760, maxSliceHeight: 3600, outerPadding: 32, compact: false },
+    mobile: { width: 480, maxSliceHeight: 3200, outerPadding: 18, compact: true },
+    'xhs-3x4': { width: 600, maxSliceHeight: 800, outerPadding: 24, compact: true },
+  };
+
+  function resolvePreset(options) {
+    var key = String((options && options.layoutPreset) || 'standard');
+    return { key: LAYOUT_PRESETS[key] ? key : 'standard', preset: LAYOUT_PRESETS[key] || LAYOUT_PRESETS.standard };
+  }
+
   var THEMES = {
     light: { name: '极简白', canvas: '#f1f5f9', bg: '#ffffff', text: '#1e293b', muted: '#64748b', qBg: '#f5f7ff', qBorder: '#dde3ff',
       code: '#f8fafc', border: '#e2e8f0', accent: '#667eea', font: '-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif', titleFont: '-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif' },
@@ -164,37 +176,38 @@
     return holder.innerHTML;
   }
 
-  function cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey) {
+  function cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey, compact) {
     var s = function(sel, body) { return sel + '{' + body + '}'; };
+    var scale = compact ? 0.86 : 1;
     return [
       s('.cs-card-stage, .cs-card-stage *', 'box-sizing:border-box'),
       s('.cs-card-stage', 'margin:0;padding:' + outerPadding + 'px;width:' + outerWidth + 'px;background:' + theme.canvas +
         ';font-family:' + theme.font + ';color:' + theme.text + ';-webkit-font-smoothing:antialiased;'),
       s('.card', 'width:' + cardWidth + 'px;margin:0;background:' + theme.bg + ';border:1px solid ' + theme.border +
-        ';border-radius:18px;padding:36px 40px;color:' + theme.text + ';font-family:' + theme.font +
+        ';border-radius:18px;padding:' + (compact ? '24px 26px' : '36px 40px') + ';color:' + theme.text + ';font-family:' + theme.font +
         ';box-shadow:0 12px 32px rgba(15,23,42,.10);overflow:hidden;overflow-wrap:anywhere;word-break:break-word;'),
       s('.brand', 'display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:1.5px;color:' +
         theme.accent + ';font-weight:700;text-transform:uppercase;margin-bottom:6px;'),
-      s('h1', 'font-size:24px;margin:10px 0 20px;font-family:' + theme.titleFont + ';line-height:1.38;color:' + theme.text + ';font-weight:700;'),
-      s('h2', 'font-size:19px;margin:20px 0 10px;line-height:1.4;color:' + theme.text + ';'),
-      s('h3, h4, h5, h6', 'font-size:16px;margin:16px 0 8px;line-height:1.45;color:' + theme.text + ';'),
-      s('p, li', 'font-size:15px;line-height:1.78;margin:10px 0;color:' + theme.text + ';'),
+      s('h1', 'font-size:' + Math.round(24 * scale) + 'px;margin:10px 0 ' + Math.round(20 * scale) + 'px;font-family:' + theme.titleFont + ';line-height:1.38;color:' + theme.text + ';font-weight:700;'),
+      s('h2', 'font-size:' + Math.round(19 * scale) + 'px;margin:20px 0 10px;line-height:1.4;color:' + theme.text + ';'),
+      s('h3, h4, h5, h6', 'font-size:' + Math.round(16 * scale) + 'px;margin:16px 0 8px;line-height:1.45;color:' + theme.text + ';'),
+      s('p, li', 'font-size:' + Math.round(15 * scale) + 'px;line-height:1.78;margin:10px 0;color:' + theme.text + ';'),
       s('ul, ol', 'margin:10px 0;padding-left:24px;'),
       s('li', 'margin:4px 0;'),
       s('hr', 'border:none;border-top:1px solid ' + theme.border + ';margin:18px 0;'),
       s('a', 'color:' + theme.accent + ';text-decoration:none;'),
       s('pre', 'background:' + theme.code + ';border:1px solid ' + theme.border + ';padding:14px 16px;border-radius:10px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;margin:12px 0;line-height:1.55;'),
-      s('code', 'font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:13.5px;background:' + theme.code + ';padding:2px 5px;border-radius:4px;'),
+      s('code', 'font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:' + (13.5 * scale).toFixed(1) + 'px;background:' + theme.code + ';padding:2px 5px;border-radius:4px;'),
       s('pre code', 'background:transparent;padding:0;border-radius:0;'),
       s('blockquote', 'border-left:4px solid ' + theme.accent + ';background:' + theme.code + ';padding:8px 14px;border-radius:0 8px 8px 0;color:' + theme.muted + ';margin:12px 0;'),
       s('.cs-question-block', 'margin:0 0 20px;padding:16px 18px;border:1px solid ' + theme.qBorder + ';border-left:4px solid ' + theme.accent + ';border-radius:12px;background:' + theme.qBg + ';'),
       s('.cs-question-header', 'display:flex;align-items:center;gap:8px;margin-bottom:10px;color:' + theme.accent + ';font-size:12px;font-weight:700;'),
       s('.cs-question-badge', 'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:' + theme.accent + ';color:#fff;font-size:12px;font-weight:700;flex:none;'),
-      s('.cs-question-body > p', 'font-size:15px;line-height:1.78;color:' + theme.text + ';'),
+      s('.cs-question-body > p', 'font-size:' + Math.round(15 * scale) + 'px;line-height:1.78;color:' + theme.text + ';'),
       s('.cs-question-body > *:first-child', 'margin-top:0;'),
       s('.cs-question-body > *:last-child', 'margin-bottom:0;'),
       s('hr.cs-qa-divider', 'border:0;border-top:1px dashed ' + theme.border + ';margin:16px 0 20px;'),
-      s('table', 'width:100%;border-collapse:collapse;table-layout:fixed;margin:14px 0;font-size:13.5px;'),
+      s('table', 'width:100%;border-collapse:collapse;table-layout:fixed;margin:14px 0;font-size:' + (13.5 * scale).toFixed(1) + 'px;'),
       s('th, td', 'border:1px solid ' + theme.border + ';padding:8px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;'),
       s('th', 'background:' + theme.code + ';font-weight:600;'),
       s('img', 'display:block;max-width:100%;height:auto;margin:12px auto;border-radius:8px;'),
@@ -203,7 +216,8 @@
         ';border:1px dashed ' + theme.border + ';padding:6px 10px;border-radius:6px;margin:6px 0;'),
       s('.chatsavor-math', 'max-width:100%;'),
       s('div.chatsavor-math', 'margin:14px 0;text-align:center;overflow:hidden;'),
-      s('.meta', 'margin-top:24px;padding-top:14px;border-top:1px solid ' + theme.border + ';font-size:12px;color:' + theme.muted + ';display:flex;justify-content:space-between;align-items:center;'),
+      s('.meta', 'margin-top:24px;padding-top:14px;border-top:1px solid ' + theme.border + ';font-size:12px;color:' + theme.muted + ';display:flex;justify-content:space-between;align-items:center;gap:10px;'),
+      s('.meta .page-number', 'flex:none;font-variant-numeric:tabular-nums;'),
     ].filter(Boolean).join('\n');
   }
 
@@ -245,14 +259,19 @@
 
   function buildCardSlicesDom(sanitizedBodyHtml, pageMeta, options) {
     options = options || {};
+    var presetInfo = resolvePreset(options);
+    var preset = presetInfo.preset;
     var themeKey = options.theme || 'light';
     var theme = THEMES[themeKey] || THEMES.light;
-    var cardWidth = options.width || DEFAULT_CARD_WIDTH;
-    var outerPadding = options.outerPadding || DEFAULT_OUTER_PADDING;
+    var cardWidth = options.width || preset.width || DEFAULT_CARD_WIDTH;
+    var outerPadding = options.outerPadding || preset.outerPadding || DEFAULT_OUTER_PADDING;
     var outerWidth = cardWidth + outerPadding * 2;
-    var maxSliceHeight = options.maxSliceHeight || DEFAULT_MAX_SLICE_HEIGHT;
+    var maxSliceHeight = options.maxSliceHeight || preset.maxSliceHeight || DEFAULT_MAX_SLICE_HEIGHT;
     var meta = pageMeta || {};
     var watermark = options.watermarkText || 'ChatSavor';
+    var showHeader = options.showHeader !== false;
+    var showPageNumber = options.showPageNumber !== false;
+    var footerSignature = String(options.footerSignature == null ? '' : options.footerSignature).trim();
     var realLayout = hasRealLayout();
 
     // 1) Normalize images (viewBox SVG + neutralize external).
@@ -265,7 +284,7 @@
     var measureRoot = measureHost.attachShadow ? measureHost.attachShadow({ mode: 'open' }) : measureHost;
 
     var styleEl = document.createElement('style');
-    styleEl.textContent = cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey);
+    styleEl.textContent = cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey, preset.compact);
     measureRoot.appendChild(styleEl);
 
     // 3) Clean block children: drop whitespace-only text nodes, wrap stray text in <p>.
@@ -319,22 +338,24 @@
       var stageEl = document.createElement('div');
       stageEl.className = 'cs-card-stage';
       var styleClone = document.createElement('style');
-      styleClone.textContent = cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey);
+      styleClone.textContent = cardCss(theme, cardWidth, outerWidth, outerPadding, themeKey, preset.compact);
       stageEl.appendChild(styleClone);
       var cardEl = document.createElement('div');
-      cardEl.className = 'card';
-      var brand = document.createElement('div');
-      brand.className = 'brand';
-      var brandText = document.createElement('span');
-      brandText.textContent = 'ChatSavor · ' + (meta.platform || 'AI');
-      brand.appendChild(brandText);
-      if (si > 0) {
-        var cont = document.createElement('span');
-        cont.textContent = '续 ' + (si + 1) + '/' + slices.length;
-        cont.style.cssText = 'font-size:11px;letter-spacing:0;font-weight:400;';
-        brand.appendChild(cont);
+      cardEl.className = 'card' + (preset.compact ? ' compact' : '');
+      if (showHeader) {
+        var brand = document.createElement('div');
+        brand.className = 'brand';
+        var brandText = document.createElement('span');
+        brandText.textContent = 'ChatSavor · ' + (meta.platform || 'AI');
+        brand.appendChild(brandText);
+        if (si > 0) {
+          var cont = document.createElement('span');
+          cont.textContent = '续 ' + (si + 1) + '/' + slices.length;
+          cont.style.cssText = 'font-size:11px;letter-spacing:0;font-weight:400;';
+          brand.appendChild(cont);
+        }
+        cardEl.appendChild(brand);
       }
-      cardEl.appendChild(brand);
       if (si === 0) {
         var h1 = document.createElement('h1');
         h1.textContent = meta.title || 'AI Response';
@@ -348,8 +369,10 @@
       metaBar.className = 'meta';
       var left = document.createElement('span');
       left.textContent = (meta.datetime || meta.date || '') + ' · ' + watermark;
+      if (footerSignature) left.textContent = footerSignature + ' · ' + left.textContent;
       var right = document.createElement('span');
-      right.textContent = slices.length > 1 ? (si + 1) + ' / ' + slices.length : '';
+      right.className = 'page-number';
+      right.textContent = showPageNumber && slices.length > 1 ? (si + 1) + ' / ' + slices.length : '';
       metaBar.appendChild(left); metaBar.appendChild(right);
       cardEl.appendChild(metaBar);
       stageEl.appendChild(cardEl);
@@ -432,7 +455,8 @@
   }
 
   window.ChatSavorCardImage = {
-    THEMES: THEMES, computeSlices: computeSlices, serializeStrictXhtml: serializeStrictXhtml,
+    THEMES: THEMES, LAYOUT_PRESETS: LAYOUT_PRESETS, resolvePreset: resolvePreset,
+    computeSlices: computeSlices, serializeStrictXhtml: serializeStrictXhtml,
     prepareHtmlForCard: prepareHtmlForCard, buildCardSlicesDom: buildCardSlicesDom, renderToBlobs: renderToBlobs,
   };
 })();
