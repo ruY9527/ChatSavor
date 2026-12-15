@@ -53,8 +53,9 @@ window.ChatSavorExportRunner = (function() {
     if (window.ChatSavorPdf && typeof window.ChatSavorPdf.downloadMarkdownPdf === 'function') {
       var metaApi = window.ChatSavorMeta || null;
       var meta = prepared && prepared.meta || (metaApi ? metaApi.getPageMeta(null, markdown) : null);
+      var rawName = prepared && prepared.filename ? prepared.filename : 'ai-response.pdf';
       return window.ChatSavorPdf.downloadMarkdownPdf(markdown, {
-        filename: (prepared ? prepared.filename : 'ai-response') + '.pdf',
+        filename: /\.pdf$/i.test(rawName) ? rawName : rawName + '.pdf',
         title: meta && meta.title || 'AI Response'
       }).catch(function(error) {
         console.error('[ChatSavor] PDF download failed:', error);
@@ -76,7 +77,7 @@ window.ChatSavorExportRunner = (function() {
           payload: {
             title: title,
             html: html,
-            filename: (prepared ? prepared.filename : 'ai-response') + '.pdf',
+            filename: (function() { var f = prepared && prepared.filename ? prepared.filename : 'ai-response.pdf'; return /\.pdf$/i.test(f) ? f : f + '.pdf'; })(),
             markdown: preparedText,
             platform: (meta && meta.platform) || 'AI',
             datetime: (meta && meta.datetime) || (meta && meta.date) || ''

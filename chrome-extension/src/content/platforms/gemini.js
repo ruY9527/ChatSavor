@@ -17,11 +17,19 @@
     resolveWrapper: function (el) { return el.closest('model-response') || el; },
     extractReply: function (el, ctx) {
       var res = ctx.core.extractMarkdown(el);
-      var canvas = document.querySelector('immersive-panel, [data-testid="canvas-panel"], [class*="canvas-panel"]');
-      if (canvas && !el.contains(canvas) && ctx.isVisible(canvas)) {
-        var side = ctx.core.extractMarkdown(canvas);
-        if (side && side.markdown && res && res.markdown && res.markdown.indexOf(side.markdown.slice(0, 60)) === -1) {
-          res = { markdown: res.markdown + '\n\n---\n\n### Canvas\n\n' + side.markdown };
+      var isUserEl = (el.matches && el.matches('user-query, .query-content')) || (el.closest && el.closest('user-query, .query-content'));
+      if (!isUserEl) {
+        var canvas = document.querySelector('immersive-panel, [data-testid="canvas-panel"], [class*="canvas-panel"]');
+        if (canvas && !el.contains(canvas) && ctx.isVisible(canvas)) {
+          var responses = typeof ctx.getResponses === 'function' ? ctx.getResponses() : [];
+          var lastResp = responses.length ? responses[responses.length - 1] : null;
+          var isTargetReply = !lastResp || lastResp === el || (lastResp.contains && lastResp.contains(el)) || (el.contains && el.contains(lastResp));
+          if (isTargetReply) {
+            var side = ctx.core.extractMarkdown(canvas);
+            if (side && side.markdown && res && res.markdown && res.markdown.indexOf(side.markdown.slice(0, 60)) === -1) {
+              res = { markdown: res.markdown + '\n\n---\n\n### Canvas\n\n' + side.markdown };
+            }
+          }
         }
       }
       return res;

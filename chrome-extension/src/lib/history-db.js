@@ -302,6 +302,9 @@
     }).then(function (result) {
       migrateResult = result;
       return result;
+    }).catch(function (err) {
+      migratePromise = null;
+      throw err;
     });
     return migratePromise;
   }
@@ -416,7 +419,11 @@
             if (item.id === id) index = i;
           });
           if (index === -1) return null;
-          var merged = normalizeRecord(Object.assign({}, list[index], patch || {}, { id: id }));
+          var nextObj = Object.assign({}, list[index], patch || {}, { id: id });
+          if (patch && patch.markdown !== undefined && patch.charCount === undefined) {
+            nextObj.charCount = String(patch.markdown || '').length;
+          }
+          var merged = normalizeRecord(nextObj);
           list[index] = merged;
           return fallbackWrite(list).then(function () { return merged; });
         });
@@ -425,7 +432,11 @@
         var request = store.get(id);
         request.onsuccess = function () {
           if (!request.result) return;
-          var merged = normalizeRecord(Object.assign({}, request.result, patch || {}, { id: id }));
+          var nextObj = Object.assign({}, request.result, patch || {}, { id: id });
+          if (patch && patch.markdown !== undefined && patch.charCount === undefined) {
+            nextObj.charCount = String(patch.markdown || '').length;
+          }
+          var merged = normalizeRecord(nextObj);
           holder.value = merged;
           store.put(merged);
         };
@@ -490,9 +501,10 @@
       if (!db) {
         fallbackMode = true;
         return fallbackList().then(function (existing) {
-          var merged = overwrite ? list : existing.concat(dedupeById(list, existing));
+          var added = overwrite ? list : dedupeById(list, existing);
+          var merged = overwrite ? list : added.concat(existing);
           return fallbackWrite(merged).then(function (out) {
-            return { imported: out.length, mode: overwrite ? 'overwrite' : 'merge' };
+            return { imported: overwrite ? out.length : Math.min(added.length, out.length), mode: overwrite ? 'overwrite' : 'merge' };
           });
         });
       }

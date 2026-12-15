@@ -387,7 +387,10 @@ window.ChatSavorMarkdown = (function() {
   }
 
   function sanitizeHtml(html) {
-    var root = document.createElement('div');
+    var inertDoc = document.implementation && typeof document.implementation.createHTMLDocument === 'function'
+      ? document.implementation.createHTMLDocument('')
+      : document;
+    var root = inertDoc.createElement('div');
     root.innerHTML = html;
     root.querySelectorAll('script, style, iframe, frame, object, embed, base, link, meta, form, .ai-saver-select-host, .ai-saver-select-mark, input:not([type="checkbox"]), textarea, select, button, annotation-xml').forEach(function(node) { node.remove(); });
     root.querySelectorAll('input[type="checkbox"]').forEach(function(node) {

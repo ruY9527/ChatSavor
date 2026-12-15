@@ -5,7 +5,7 @@
   var USER_SELECTOR = '[data-role="user"], [data-message-author-role="user"], [class*="user-message"], [class*="human"]';
   window.ChatSavorPlatform.create({
     id: 'claude',
-    matchHost: function (host) { return host === 'claude.ai' || host.slice(-8) === '.claude.ai'; },
+    matchHost: function (host) { return host === 'claude.ai' || host.slice(-10) === '.claude.ai'; },
     responseSelectors: [
       '.font-claude-message',
       '[data-is-streaming] .font-claude-message',
@@ -29,13 +29,22 @@
         }
       }
       if (!mainResult) mainResult = ctx.core.extractMarkdown(el);
-      // Detect an open side-panel Artifact outside the message element and append it once.
-      var sidePanel = document.querySelector('[data-testid="artifact-panel"], [class*="artifact-panel"], aside[aria-label*="Artifact" i]');
-      if (sidePanel && !el.contains(sidePanel) && ctx.isVisible(sidePanel)) {
-        var sideExtracted = ctx.core.extractMarkdown(sidePanel);
-        if (sideExtracted && sideExtracted.markdown && mainResult && mainResult.markdown &&
-            mainResult.markdown.indexOf(sideExtracted.markdown.slice(0, 60)) === -1) {
-          mainResult = { markdown: mainResult.markdown + '\n\n---\n\n### Artifact\n\n' + sideExtracted.markdown };
+      // Detect an open side-panel Artifact outside the message element and append it only
+      // for the latest assistant reply (never user turns or every historical turn).
+      var isUserEl = (el.matches && el.matches(USER_SELECTOR)) || (el.closest && el.closest(USER_SELECTOR));
+      if (!isUserEl) {
+        var sidePanel = document.querySelector('[data-testid="artifact-panel"], [class*="artifact-panel"], aside[aria-label*="Artifact" i]');
+        if (sidePanel && !el.contains(sidePanel) && ctx.isVisible(sidePanel)) {
+          var responses = typeof ctx.getResponses === 'function' ? ctx.getResponses() : [];
+          var lastResp = responses.length ? responses[responses.length - 1] : null;
+          var isTargetReply = !lastResp || lastResp === el || (lastResp.contains && lastResp.contains(el)) || (el.contains && el.contains(lastResp));
+          if (isTargetReply) {
+            var sideExtracted = ctx.core.extractMarkdown(sidePanel);
+            if (sideExtracted && sideExtracted.markdown && mainResult && mainResult.markdown &&
+                mainResult.markdown.indexOf(sideExtracted.markdown.slice(0, 60)) === -1) {
+              mainResult = { markdown: mainResult.markdown + '\n\n---\n\n### Artifact\n\n' + sideExtracted.markdown };
+            }
+          }
         }
       }
       return mainResult;

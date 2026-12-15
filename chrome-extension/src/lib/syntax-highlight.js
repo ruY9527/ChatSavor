@@ -65,9 +65,15 @@
       } else {
         out += span('tag', m[2]);
         if (m[3]) {
-          out += m[3].replace(/([A-Za-z_:@][\w:.-]*)(\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)/g, function(_, attr, eq, val) {
-            return span('attr', attr) + escapeHtml(eq) + span('string', val);
-          });
+          var attrRe = /([A-Za-z_:@][\w:.-]*)(\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)/g;
+          var attrLast = 0;
+          var am;
+          while ((am = attrRe.exec(m[3]))) {
+            if (am.index > attrLast) out += escapeHtml(m[3].slice(attrLast, am.index));
+            out += span('attr', am[1]) + escapeHtml(am[2]) + span('string', am[3]);
+            attrLast = attrRe.lastIndex;
+          }
+          if (attrLast < m[3].length) out += escapeHtml(m[3].slice(attrLast));
         }
         out += span('tag', m[4]);
       }

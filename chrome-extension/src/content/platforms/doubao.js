@@ -46,8 +46,16 @@
     var turnItem = resolveTurnItem(el);
     if (!turnItem || turnItem === el && !el.querySelectorAll) return false;
     var query = turnItem.querySelectorAll ? turnItem.querySelectorAll.bind(turnItem) : function() { return []; };
-    if (query('[data-foundation-type="send-message-action-bar"]').length &&
-        !query('[data-foundation-type="receive-message-action-bar"]').length) return true;
+    var hasSendBar = query('[data-foundation-type="send-message-action-bar"]').length > 0;
+    var hasReceiveBar = query('[data-foundation-type="receive-message-action-bar"]').length > 0;
+    if (hasSendBar && !hasReceiveBar) return true;
+    if (hasReceiveBar) {
+      // Mixed Q&A turn container: only treat el as a user turn if el itself is the user bubble/row.
+      if (el.matches && el.matches('[class*="send-msg-bubble"]')) return true;
+      if (el.closest && el.closest('[class*="send-msg-bubble"]')) return true;
+      if (el.matches && el.matches('[data-message-id]') && hasExactClass(el, 'justify-end')) return true;
+      return false;
+    }
     if (query('[class*="send-msg-bubble"]').length) return true;
     // Exact justify-end on the message row itself marks a user bubble.
     var msg = el.matches && el.matches('[data-message-id]') ? el : (query('[data-message-id]')[0] || null);
@@ -207,7 +215,12 @@
       add('user', bubble || (row.matches && row.matches('[data-message-id]') ? row : (row.querySelector('[data-message-id]') || row)));
     });
     findResponses(ctx).forEach(function(el) { add('assistant', el); });
-    turns.sort(function(a, b) { return dom ? dom.compare(a.element, b.element) : 0; });
+    turns.sort(function(a, b) {
+      if (dom && typeof dom.compare === 'function') return dom.compare(a.element, b.element);
+      if (a.element === b.element) return 0;
+      var pos = a.element.compareDocumentPosition ? a.element.compareDocumentPosition(b.element) : 0;
+      return (pos & 4) ? -1 : ((pos & 2) ? 1 : 0);
+    });
     return turns;
   }
 

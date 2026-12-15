@@ -28,7 +28,7 @@
   }
   function createToolbarButton(contentEl, onClick) {
     var host = document.createElement('div');
-    host.className = 'ai-saver-yuanbao-toolbar-btn Toolbar_icon__xGP8b';
+    host.className = 'ai-saver-host ai-saver-yuanbao-toolbar-btn Toolbar_icon__xGP8b';
     host.setAttribute('title', '转换回复');
     host.style.cssText = 'display:flex;align-items:center;justify-content:center;height:28px;border-radius:6px;cursor:pointer;color:var(--text-text_secondary,rgba(0,0,0,.6));';
     var shadow = host.attachShadow({ mode: 'open' });
@@ -88,8 +88,9 @@
       for (var i = 0; i < selectors.length; i++) {
         var nodes = base ? base.queryAll(selectors[i]) : Array.from(document.querySelectorAll(selectors[i]));
         var matched = nodes.filter(function (el) {
-          var isUser = ctx.dom ? ctx.dom.closest(el, USER_SELECTOR) : el.closest(USER_SELECTOR);
-          return ctx.isVisible(el) && ctx.getText(el).length >= 2 && !isUser;
+          var isUser = ctx.dom ? ctx.dom.closest(el, USER_SELECTOR) : (el.closest && el.closest(USER_SELECTOR));
+          var isExcluded = ctx.dom ? ctx.dom.closest(el, EXCLUDED) : (el.closest && el.closest(EXCLUDED));
+          return ctx.isVisible(el) && ctx.getText(el).length >= 2 && !isUser && !isExcluded;
         });
         if (matched.length) return ctx.removeNested(ctx.deduplicate(matched));
       }
@@ -99,16 +100,21 @@
     hasButton: function (el) {
       var target = resolveResponseTurn(el);
       if (target && target.querySelector('.ai-saver-yuanbao-toolbar-btn')) return true;
+      if (target && target.nextElementSibling && target.nextElementSibling.classList.contains('ai-saver-host')) return true;
       return !!(el.nextElementSibling && el.nextElementSibling.classList.contains('ai-saver-host'));
     },
-    mountButton: function (el, onClick) {
+    mountButton: function (el, onClick, ctx) {
       var target = resolveResponseTurn(el);
       if (!target || !target.parentElement) return false;
       var toolbar = target.querySelector('.agent-chat__conv--ai__toolbar .agent-chat__toolbar__right') ||
         target.querySelector('.agent-chat__toolbar .agent-chat__toolbar__right') ||
         target.querySelector('.agent-chat__conv--ai__toolbar') || target.querySelector('.agent-chat__toolbar');
       if (toolbar) { toolbar.appendChild(createToolbarButton(el, onClick)); return true; }
-      return core.injectButtonAfter(target, onClick);
+      var c = core || window.ChatSavorCore;
+      if (!c || typeof c.injectButtonAfter !== 'function') return false;
+      return c.injectButtonAfter(target, onClick, {
+        getMarkdown: function () { return c.extractMarkdown(el); }
+      });
     },
   });
 })();

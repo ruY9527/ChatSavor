@@ -50,7 +50,7 @@
       ? vault.writeNoteToDirectory(handle, {
         subDir: payload.subDir, filename: payload.filename, markdown: payload.markdown,
         assets: assets, writeMode: payload.writeMode || 'create',
-        dailySubDir: payload.dailySubDir || '', appendFilename: payload.appendFilename || '',
+        dailySubDir: payload.dailySubDir ? payload.dailySubDir : undefined, appendFilename: payload.appendFilename || '',
       })
       : vault.writeBundleToDirectory(handle, payload.subDir, payload.filename, payload.markdown, assets, payload.filename);
     write
@@ -62,6 +62,20 @@
             '（含 ' + result.assets + ' 张离线图片），后续导出将自动静默保存！';
         try { chrome.storage.session.remove(id); } catch (ignored) {}
       }).catch(function(error) { status.textContent = '写入失败：' + (error && error.message || error); });
+  }
+
+  function loadHandle() {
+    if (payload && payload.vaultId && typeof vault.getVaultHandle === 'function') {
+      return vault.getVaultHandle(payload.vaultId);
+    }
+    return vault.getDirectoryHandle();
+  }
+
+  function persistHandle(handle) {
+    if (payload && payload.vaultId && typeof vault.saveVaultHandle === 'function') {
+      return vault.saveVaultHandle(payload.vaultId, handle);
+    }
+    return vault.saveDirectoryHandle(handle);
   }
 
   function write() {
@@ -81,7 +95,7 @@
     if (typeof window.showDirectoryPicker !== 'function') { status.textContent = '当前浏览器不支持文件夹选择器。'; return; }
     window.showDirectoryPicker({ mode: 'readwrite' }).then(function(picked) {
       cachedHandle = picked;
-      return vault.saveDirectoryHandle(picked);
+      return persistHandle(picked);
     }).then(function() { performWrite(cachedHandle); })
       .catch(function(error) { status.textContent = '授权失败：' + (error && error.message || error); });
   }
@@ -95,25 +109,26 @@
         '（含 ' + (payload.assets || []).length + ' 张图片）' +
         (payload.writeMode && payload.writeMode !== 'create' ? ' · 追加模式' : '');
     // Cache the handle at init so the click handler needs no async IndexedDB round-trip.
-    vault.getDirectoryHandle().then(function(handle) {
+    loadHandle().then(function(handle) {
       cachedHandle = handle || null;
       if (cachedHandle && cachedHandle.name && cachedHandle.queryPermission) {
         return cachedHandle.queryPermission({ mode: 'readwrite' }).then(function(perm) {
-          primary.textContent = perm === 'granted' ? '🔓 授权并写入本地文件夹（' + cachedHandle.name + '）' :
-            '🔓 授权并写入本地文件夹（' + cachedHandle.name + '）';
+          primary.textContent = '🔓 授权并写入本地文件夹（' + cachedHandle.name + '）';
         });
       }
     }).catch(function() {});
     primary.addEventListener('click', write);
     replaceBtn.addEventListener('click', function() {
-      vault.clearDirectoryHandle().then(function() {
-        cachedHandle = null;
-        if (typeof window.showDirectoryPicker === 'function') {
-          window.showDirectoryPicker({ mode: 'readwrite' }).then(function(picked) {
-            cachedHandle = picked;
-            return vault.saveDirectoryHandle(picked);
-          }).then(function() { status.textContent = '已更换文件夹，请再次点击主按钮写入。'; });
-        }
+      if (typeof window.showDirectoryPicker !== 'function') { status.textContent = '当前浏览器不支持文件夹选择器。'; return; }
+      window.showDirectoryPicker({ mode: 'readwrite' }).then(function(picked) {
+        cachedHandle = picked;
+        return persistHandle(picked).then(function() {
+          if (picked && picked.name) primary.textContent = '🔓 授权并写入本地文件夹（' + picked.name + '）';
+          status.textContent = '已更换文件夹，请再次点击主按钮写入。';
+        });
+      }).catch(function(error) {
+        if (error && error.name === 'AbortError') return;
+        status.textContent = '更换文件夹失败：' + (error && error.message || error);
       });
     });
   });

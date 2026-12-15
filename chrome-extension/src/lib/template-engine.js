@@ -133,7 +133,8 @@
   }
 
   function yamlEscape(value) {
-    return String(value == null ? '' : value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return String(value == null ? '' : value)
+      .replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
   }
 
   function isoDate(meta) {
@@ -182,8 +183,8 @@
     if (style === 'custom') {
       var tpl = String(opts.template == null || opts.template === '' ? DEFAULT_CUSTOM_TEMPLATE : opts.template);
       var tplVars = buildVars(m);
-      // Frontmatter keeps the human title; only filenames get the slug form.
-      tplVars.title = String(m.title || 'AI Response');
+      // Frontmatter keeps the human title (YAML-escaped for double-quoted templates).
+      tplVars.title = yamlEscape(m.title || 'AI Response');
       var rendered = renderTemplate(tpl, tplVars);
       if (!rendered) return '';
       return rendered.charAt(rendered.length - 1) === '\n' ? rendered : rendered + '\n';

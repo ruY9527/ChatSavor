@@ -96,7 +96,7 @@
     var end = new Uint8Array(22);
     var ev = new DataView(end.buffer);
     ev.setUint32(0, 0x06054b50, true);
-    ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+    ev.setUint16(8, (entries || []).length, true); ev.setUint16(10, (entries || []).length, true);
     ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
     var all = chunks.concat(central, [end]);
     var total = all.reduce(function(sum, part) { return sum + part.length; }, 0);

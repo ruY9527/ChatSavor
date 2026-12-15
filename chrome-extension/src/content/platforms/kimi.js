@@ -20,18 +20,32 @@
       '#chat-container [class*="assistant"] [class*="message"]',
       '#chat-container [class*="answer"] [class*="content"]',
       '#chat-container [class*="bot"] [class*="content"]',
+      '.chat-page .chat-content-item-assistant',
+      '.chat-page .markdown-body',
     ],
     turnSelectors: [
       '#chat-container .chat-content-item-assistant',
       '#chat-container .chat-content-item:not(.is-self)',
       '#chat-container .claw-segment:not(.is-self):not(.segment-user)',
       '#chat-container [data-role="assistant"]',
+      '.chat-page .chat-content-item-assistant',
+      '.chat-page [data-role="assistant"]',
     ],
     userSelector: '.is-self, .segment-user, .chat-content-item-user, [data-role="user"], [data-testid*="user"]',
     extractThinking: function (el) {
       var scope = el.closest('.chat-content-item-assistant') || el;
       var node = scope.querySelector ? scope.querySelector('[class*="thinking"], [class*="reasoning"], .ds-thinking-content') : null;
       return node ? (node.textContent || '').trim() : '';
+    },
+    extractReply: function (el, ctx) {
+      var clone = ctx.dom && typeof ctx.dom.clone === 'function' ? ctx.dom.clone(el) : el.cloneNode(true);
+      var thinkingNodes = clone.querySelectorAll ? Array.from(clone.querySelectorAll('[class*="thinking"], [class*="reasoning"], .ds-thinking-content')) : [];
+      var topThinking = ctx.removeNested ? ctx.removeNested(thinkingNodes) : thinkingNodes;
+      var thinking = topThinking.map(function (n) { return (n.textContent || '').trim(); }).filter(Boolean).join('\n\n');
+      thinkingNodes.forEach(function (n) { n.remove(); });
+      var res = ctx.core.extractMarkdown(clone);
+      if (res && thinking) res.thinking = thinking;
+      return res;
     },
     minTextLength: 2,
     excludedSelector: '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"]',

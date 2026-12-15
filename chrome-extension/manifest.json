@@ -31,6 +31,7 @@
     "https://x.com/*",
     "https://claude.ai/*",
     "https://perplexity.ai/*",
+    "https://*.perplexity.ai/*",
     "https://poe.com/*",
     "https://aistudio.google.com/*",
     "https://notebooklm.google.com/*"
@@ -84,6 +85,7 @@
         "https://x.com/*",
         "https://claude.ai/*",
         "https://perplexity.ai/*",
+    "https://*.perplexity.ai/*",
         "https://poe.com/*",
         "https://aistudio.google.com/*",
         "https://notebooklm.google.com/*"

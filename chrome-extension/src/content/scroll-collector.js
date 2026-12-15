@@ -15,7 +15,14 @@
     var turns = adapter && typeof adapter.getTurns === 'function' ? adapter.getTurns() : [];
     var el = turns.length && turns[0] && turns[0].element ? turns[0].element : document.querySelector('main, [role="main"]');
     while (el && el !== document.body && el !== document.documentElement) {
-      if (el.scrollHeight > el.clientHeight + 40) return el;
+      var scrollable = true;
+      try {
+        if (typeof window.getComputedStyle === 'function') {
+          var oy = window.getComputedStyle(el).overflowY;
+          if (oy && oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') scrollable = false;
+        }
+      } catch (ignored) {}
+      if (scrollable && el.scrollHeight > el.clientHeight + 40) return el;
       el = el.parentElement;
     }
     return document.scrollingElement || document.documentElement || document.body;

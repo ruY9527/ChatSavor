@@ -13,6 +13,6 @@
     ],
     userSelector: '.from-user-container, [data-message-author="user"], chat-message[role="user"]',
     minTextLength: 2,
-    stopTokens: ['stop', '停止生成'],
+    stopTokens: ['stop generating', 'stop response', '停止生成', '停止回答'],
   });
 })();

@@ -254,19 +254,27 @@
     // Defense in depth: parse into an inert document first, strip executable
     // elements/attributes there, then import only clean nodes.
     var parsed = new DOMParser().parseFromString(html || '<p>没有可打印的内容。</p>', 'text/html');
-    parsed.querySelectorAll('script, iframe, object, embed, form').forEach(function(node) { node.remove(); });
+    parsed.querySelectorAll('script, style, iframe, frame, object, embed, base, link, meta, form').forEach(function(node) { node.remove(); });
     parsed.querySelectorAll('*').forEach(function(node) {
       Array.from(node.attributes).forEach(function(attr) {
-        if (/^on/i.test(attr.name) || (/^(href|src)$/i.test(attr.name) && /^\s*javascript:/i.test(attr.value))) node.removeAttribute(attr.name);
+        var name = attr.name.toLowerCase();
+        var cleanVal = String(attr.value || '').replace(/[\u0000-\u0020]/g, '');
+        if (/^on/i.test(name) || name === 'srcdoc' || name === 'formaction' || name === 'action') {
+          node.removeAttribute(attr.name);
+        } else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(?:javascript:|vbscript:|data:text\/html)/i.test(cleanVal)) {
+          node.removeAttribute(attr.name);
+        }
       });
     });
     content.innerHTML = '';
     Array.from(parsed.body.childNodes).forEach(function(node) { content.appendChild(document.importNode(node, true)); });
     status.textContent = '已就绪，共 ' + content.textContent.trim().length + ' 字符';
     refreshAll();
-    waitForImagesReady(content, 6000, function() {
-      if (!userInteracted) scheduleAutoPrint();
-    });
+    if (!payload || !payload.__error) {
+      waitForImagesReady(content, 6000, function() {
+        if (!userInteracted) scheduleAutoPrint();
+      });
+    }
   }
 
   function start(payload) {
@@ -288,9 +296,9 @@
   }
 
   if (!id || (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.session)) {
-    show('<p>无法读取打印内容，请从扩展弹窗重新点击 PDF 导出。</p>', 'ChatSavor 打印', {});
     applyStateToControls();
     bindControls();
+    show('<p>无法读取打印内容，请从扩展弹窗重新点击 PDF 导出。</p>', 'ChatSavor 打印', { __error: true });
   } else {
     var key = {};
     key[id] = null;

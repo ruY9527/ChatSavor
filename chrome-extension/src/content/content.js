@@ -32,9 +32,10 @@
     if (host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com') return 'tongyi';
     if (host === 'qwen.ai' || host.slice(-8) === '.qwen.ai') return 'qwen';
     if (host === 'grok.com' || host.slice(-9) === '.grok.com' || host === 'x.com' || host.slice(-6) === '.x.com') return 'grok';
-    if (host === 'claude.ai' || host.slice(-8) === '.claude.ai') return 'claude';
-    if (host === 'perplexity.ai' || host.slice(-13) === '.perplexity.ai') return 'perplexity';
-    if (host === 'aistudio.google.com' || host.slice(-19) === '.aistudio.google.com') return 'aistudio';
+    if (host === 'claude.ai' || host.slice(-10) === '.claude.ai') return 'claude';
+    if (host === 'perplexity.ai' || host.slice(-14) === '.perplexity.ai') return 'perplexity';
+    if (host === 'aistudio.google.com' || host.slice(-20) === '.aistudio.google.com') return 'aistudio';
+    if (host === 'notebooklm.google.com') return 'notebooklm';
     return null;
   }
 

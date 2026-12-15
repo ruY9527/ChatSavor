@@ -77,7 +77,19 @@
     return window.ChatSavorTemplate || null;
   }
 
+  function readPref(key) {
+    try {
+      if (window.ChatSavorPrefs && typeof window.ChatSavorPrefs.get === 'function') {
+        var all = window.ChatSavorPrefs.get();
+        if (all && all[key] !== undefined && all[key] !== null && all[key] !== '') return all[key];
+      }
+    } catch (ignored) {}
+    return null;
+  }
+
   function savedFilenameTemplate() {
+    var pref = readPref('filenameTemplate');
+    if (pref) return String(pref);
     try {
       var stored = window.localStorage && window.localStorage.getItem('chatsavor_filenameTemplate');
       if (stored) return stored;
@@ -86,6 +98,8 @@
   }
 
   function savedFrontmatterStyle() {
+    var pref = readPref('frontmatterStyle');
+    if (pref) return String(pref);
     try {
       var stored = window.localStorage && window.localStorage.getItem('chatsavor_frontmatterStyle');
       if (stored) return stored;
@@ -93,7 +107,19 @@
     return '';
   }
 
+  function savedCustomFrontmatterTemplate() {
+    var pref = readPref('customFrontmatterTemplate');
+    if (pref) return String(pref);
+    try {
+      var stored = window.localStorage && window.localStorage.getItem('chatsavor_customFrontmatterTemplate');
+      if (stored) return stored;
+    } catch (ignored) {}
+    return '';
+  }
+
   function savedCustomTags() {
+    var pref = readPref('customTags');
+    if (pref) return Array.isArray(pref) ? pref : String(pref).split(',');
     try {
       var stored = window.localStorage && window.localStorage.getItem('chatsavor_customTags');
       if (stored) return String(stored).split(',');
@@ -129,7 +155,10 @@
     var engine = templateApi();
     if (engine && typeof engine.renderFrontmatter === 'function') {
       var style = savedFrontmatterStyle() || 'obsidian';
-      var header = engine.renderFrontmatter(style, meta, { customTags: savedCustomTags() });
+      var header = engine.renderFrontmatter(style, meta, {
+        customTags: savedCustomTags(),
+        template: savedCustomFrontmatterTemplate(),
+      });
       return header + String(markdown || '');
     }
     var id = meta && meta.platformId || 'generic';

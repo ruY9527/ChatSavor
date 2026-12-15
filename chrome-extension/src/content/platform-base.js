@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var DEFAULT_EXCLUDED_SELECTOR = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"]';
+  var DEFAULT_EXCLUDED_SELECTOR = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-rulepicker-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"]';
   var DEFAULT_STOP_TOKENS = ['stop generating', 'stop response', '停止生成', '停止输出', '停止回答', '停止回复', '取消生成'];
   var DEFAULT_STOP_SELECTORS = ['[data-testid="stop-button"]', '[data-testid="stop-generating-button"]'];
 
@@ -47,6 +47,12 @@
       return prev;
     }
     if (prev && typeof prev.dispose === 'function') prev.dispose();
+    // When a dedicated adapter mounts after generic (e.g. self-hosted Open WebUI),
+    // dispose generic so two scanners never compete on the same page.
+    if (storageKey !== 'generic' && window.ChatSavorAdapters.generic && typeof window.ChatSavorAdapters.generic.dispose === 'function') {
+      window.ChatSavorAdapters.generic.dispose();
+      delete window.ChatSavorAdapters.generic;
+    }
 
     var excludedSelector = typeof config.excludedSelector === 'string' ? config.excludedSelector : DEFAULT_EXCLUDED_SELECTOR;
     var stopTokens = Array.isArray(config.stopTokens) ? config.stopTokens : DEFAULT_STOP_TOKENS;
@@ -159,7 +165,7 @@
     function passesFilters(el, fromTurn) {
       if (!el || !isVisible(el)) return false;
       if (matches(el, excludedSelector) || closest(dom, el, excludedSelector)) return false;
-      if (userSelector && !fromTurn && (closest(dom, el, userSelector) || el.querySelector(userSelector))) return false;
+      if (userSelector && !fromTurn && (closest(dom, el, userSelector) || queryAll(dom, userSelector, el).length)) return false;
       if (getText(el).length < minTextLength) return false;
       var likely = config.isLikelyResponse || defaultIsLikelyResponse;
       return likely(el, ctx) !== false;
@@ -177,7 +183,8 @@
     function defaultFindResponses() {
       if (cachedSelector) {
         var cached = queryAll(dom, cachedSelector);
-        if (cached.length) return normalize(cached, false);
+        var cachedNormalized = cached.length ? normalize(cached, false) : [];
+        if (cachedNormalized.length) return cachedNormalized;
         cachedSelector = null;
       }
       for (var s = 0; s < responseSelectors.length; s++) {
@@ -313,6 +320,7 @@
       if (!hrefChanged && !enteredActive && nowActive === activeRoute) return;
       lastHref = href;
       activeRoute = nowActive;
+      cachedSelector = null;
       if (!activeRoute) {
         responseState = new WeakMap();
         return;

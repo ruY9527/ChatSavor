@@ -63,7 +63,7 @@
         var an = attr.name;
         if (an.indexOf('on') === 0 || an === 'xmlns') return;
         try { child.setAttributeNS(attr.namespaceURI || null, an, illegalXmlChars(attr.value)); }
-        catch (ignored) { child.setAttribute(an, illegalXmlChars(attr.value)); }
+        catch (ignored) { try { child.setAttribute(an, illegalXmlChars(attr.value)); } catch (ignored2) {} }
       });
       Array.from(src.childNodes || []).forEach(function(n) { convert(n, child); });
       dest.appendChild(child);
@@ -74,7 +74,7 @@
         var an = attr.name;
         if (an.indexOf('on') === 0 || an === 'xmlns') return;
         try { root.setAttributeNS(attr.namespaceURI || null, an, illegalXmlChars(attr.value)); }
-        catch (ignored) { root.setAttribute(an, illegalXmlChars(attr.value)); }
+        catch (ignored) { try { root.setAttribute(an, illegalXmlChars(attr.value)); } catch (ignored2) {} }
       });
       Array.from(element.childNodes || []).forEach(function(n) { convert(n, root); });
     } else {
@@ -466,7 +466,9 @@
   function renderToBlobs(markdown, pageMeta, options) {
     options = options || {};
     var md = window.ChatSavorMarkdown;
-    var html = md && typeof md.render === 'function' ? md.render(String(markdown || '')) : '<pre>' + String(markdown || '') + '</pre>';
+    var html = md && typeof md.render === 'function'
+      ? md.render(String(markdown || ''))
+      : '<pre>' + String(markdown || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>';
     var assets = window.ChatSavorAssets;
     var ready = (assets && typeof assets.inlineAllImagesForHtml === 'function') ? assets.inlineAllImagesForHtml(html) : Promise.resolve(html);
     return ready.then(function(inlinedHtml) {

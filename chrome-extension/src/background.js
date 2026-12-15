@@ -194,10 +194,14 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         if (chrome.storage && chrome.storage.session && chrome.storage.session.set) {
           var payload = {};
           payload[token] = {
-            mode: 'batch', subDir: message.subDir || '',
+            mode: 'batch', vaultId: message.vaultId || undefined, subDir: message.subDir || '',
             files: message.files || [],
           };
           chrome.storage.session.set(payload, function() {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              sendResponse({ ok: false, error: chrome.runtime.lastError.message || 'storage quota exceeded' });
+              return;
+            }
             chrome.tabs.create({ url: chrome.runtime.getURL('src/export/writer.html?id=' + encodeURIComponent(token)) });
             sendResponse({ ok: true, mode: 'prompt', token: token });
           });
@@ -227,12 +231,17 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         if (chrome.storage && chrome.storage.session && chrome.storage.session.set) {
           var payload = {};
           payload[token] = {
+            vaultId: message.vaultId || undefined,
             subDir: message.subDir || '', filename: message.filename || 'note.md',
             markdown: message.markdown || '', assets: message.assets || [],
-            writeMode: writeMode, dailySubDir: message.dailySubDir || '',
+            writeMode: writeMode, dailySubDir: message.dailySubDir ? message.dailySubDir : undefined,
             appendFilename: message.appendFilename || '',
           };
           chrome.storage.session.set(payload, function() {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              sendResponse({ ok: false, error: chrome.runtime.lastError.message || 'storage quota exceeded' });
+              return;
+            }
             chrome.tabs.create({ url: chrome.runtime.getURL('src/export/writer.html?id=' + encodeURIComponent(token)) });
             sendResponse({ ok: true, mode: 'prompt', token: token });
           });
@@ -250,7 +259,7 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         ? vault.writeNoteToDirectory(handle, {
           subDir: message.subDir || '', filename: message.filename || 'note.md',
           markdown: message.markdown || '', assets: assets,
-          writeMode: writeMode, dailySubDir: message.dailySubDir || '',
+          writeMode: writeMode, dailySubDir: message.dailySubDir ? message.dailySubDir : undefined,
           appendFilename: message.appendFilename || '',
         })
         : vault.writeBundleToDirectory(handle, message.subDir || '', message.filename || 'note.md',
@@ -287,7 +296,13 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         if (chrome.storage && chrome.storage.session && chrome.storage.session.set) {
           var payload = {};
           payload[token] = message.payload || {};
-          chrome.storage.session.set(payload, openPrintPage);
+          chrome.storage.session.set(payload, function() {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              sendResponse({ ok: false, error: chrome.runtime.lastError.message || 'storage quota exceeded' });
+              return;
+            }
+            openPrintPage();
+          });
           return true; // channel stays open until the payload is persisted
         }
       } catch (ignored) {}

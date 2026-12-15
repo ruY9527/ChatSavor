@@ -10,8 +10,11 @@
     var store = api();
     if (!store) { callback(fallback); return; }
     store.get(key, function(result) {
-      try { callback(result && result[key] !== undefined ? JSON.parse(result[key]) : fallback); }
-      catch (ignored) { callback(fallback); }
+      try {
+        if (!result || result[key] === undefined) { callback(fallback); return; }
+        var val = result[key];
+        callback(typeof val === 'string' ? JSON.parse(val) : val);
+      } catch (ignored) { callback(fallback); }
     });
   }
   function save(key, value, callback) {
@@ -228,9 +231,11 @@
           prefs = presets.applyToPrefs(profile, prefs);
           fillTemplateFields(prefs);
           if (prefs.frontmatter !== undefined) $('frontmatter').checked = !!prefs.frontmatter;
+          if (prefs.includeQuestion !== undefined && $('includeQuestion')) $('includeQuestion').checked = !!prefs.includeQuestion;
           if (prefs.cotMode) $('cotMode').value = prefs.cotMode;
           if (prefs.questionStyle) $('questionStyle').value = prefs.questionStyle;
           if (prefs.theme) $('theme').value = prefs.theme;
+          if (typeof updateTemplatePreview === 'function') updateTemplatePreview();
           mirrorLocalStorage(prefs);
           save('prefs', prefs, function() { message('已应用预设：' + profile.name); });
         });

@@ -249,7 +249,10 @@
         if (!text) return; // never write the domain into the exported conversation
         citations.forEach(function(c) {
           var marker = '](' + c.url + ')';
-          if (text.indexOf(marker) !== -1) text = text.replace(marker, '](' + c.url + ') [^' + c.index + ']');
+          if (text.indexOf(marker) !== -1) {
+            var replacement = '](' + c.url + ') [^' + c.index + ']';
+            text = text.replace(marker, function() { return replacement; });
+          }
         });
         parts.push('## ' + (turn.role === 'user' ? '👤 User' : '🤖 Assistant') + '\n\n' + text);
       });

@@ -113,7 +113,12 @@
       if (rule === 'ip') return maskIp(value);
       if (rule === 'idCard') return maskIdCard(value);
       if (rule === 'secret') return maskSecret(value);
-      if (rule === 'custom') return maskKeep(value, 1, 1);
+      if (rule === 'custom') {
+        var s = String(value == null ? '' : value);
+        if (s.length <= 1) return s ? '*' : '';
+        if (s.length === 2) return s[0] + '*';
+        return maskKeep(s, 1, 1);
+      }
       return value;
     }
     if (rule === 'secret') return '[REDACTED_KEY]';
@@ -235,6 +240,11 @@
       });
     }
     if (rules.customWords) {
+      var protectedTokens = [];
+      output = output.replace(/\[REDACTED_[A-Z_]+\]/g, function (m) {
+        var idx = protectedTokens.push(m) - 1;
+        return '\u0000CS_REDACT_' + idx + '\u0000';
+      });
       normalizeWords(options.customWords).forEach(function (word) {
         if (!word) return;
         var pattern = new RegExp(escapeRegExp(word), 'g');
@@ -243,6 +253,11 @@
           return replacementFor('custom', match, mode);
         });
       });
+      if (protectedTokens.length) {
+        output = output.replace(/\u0000CS_REDACT_(\d+)\u0000/g, function (_, idx) {
+          return protectedTokens[Number(idx)] || '';
+        });
+      }
     }
     return { text: output, summary: summary };
   }

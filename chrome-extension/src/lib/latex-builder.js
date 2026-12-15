@@ -19,12 +19,16 @@
       if (t.type === 'em') return '\\textit{' + inlineTokens(t.tokens) + '}';
       if (t.type === 'del') return '\\sout{' + inlineTokens(t.tokens) + '}';
       if (t.type === 'codespan') return '\\texttt{' + escapeText(t.text || t.raw || '') + '}';
-      if (t.type === 'link') return '\\href{' + (t.href || '') + '}{' + inlineTokens(t.tokens || [{ type: 'text', text: t.text }]) + '}';
-      if (t.type === 'image') return '\\url{' + (t.href || '') + '}';
+      if (t.type === 'link') return '\\href{' + escapeUrl(t.href || '') + '}{' + inlineTokens(t.tokens || [{ type: 'text', text: t.text }]) + '}';
+      if (t.type === 'image') return '\\url{' + escapeUrl(t.href || '') + '}';
       if (t.type === 'inlineMath' || t.type === 'math') return '$' + (t.latex || t.text || '') + '$';
       if (t.type === 'br') return '\\\\';
       return escapeText(t.text || '');
     }).join('');
+  }
+
+  function escapeUrl(url) {
+    return String(url || '').replace(/([%#{}])/g, '\\$1');
   }
 
   function langMap(lang) {
@@ -42,7 +46,7 @@
         return '\\' + cmd + '{' + inlineTokens(tok.tokens || []) + '}\n\n';
       }
       case 'paragraph': return inlineTokens(tok.tokens || []) + '\n\n';
-      case 'text': return escapeText(tok.text || '') + '\n\n';
+      case 'text': return (tok.tokens ? inlineTokens(tok.tokens) : escapeText(tok.text || '')) + '\n\n';
       case 'space': return '';
       case 'hr': return '\\hrulefill\n\n';
       case 'blockquote': {
@@ -54,10 +58,11 @@
       case 'code': {
         var code = String(tok.text || '');
         if (/[^\x00-\x7F]/.test(code) || code.indexOf('\\end{lstlisting}') !== -1) {
-          return '\\begin{verbatim}\n' + code + '\n\\end{verbatim}\n\n';
+          var safeCode = code.replace(/\\end\{verbatim\}/g, '\\end{verbatim }');
+          return '\\begin{verbatim}\n' + safeCode + '\n\\end{verbatim}\n\n';
         }
         var lang = langMap(tok.lang);
-        return '\\begin{lstlisting}' + (lang ? '[' + lang + ']' : '') + '\n' + code + '\n\\end{lstlisting}\n\n';
+        return '\\begin{lstlisting}' + (lang ? '[language=' + lang + ']' : '') + '\n' + code + '\n\\end{lstlisting}\n\n';
       }
       case 'blockMath': {
         var latex = String(tok.latex || tok.text || '');
@@ -118,6 +123,7 @@
       '\\usepackage{booktabs,longtable,array}\n',
       '\\usepackage{graphicx}\n',
       '\\usepackage{listings,xcolor}\n',
+      '\\usepackage[normalem]{ulem}\n',
       '\\usepackage{hyperref}\n',
       '\\usepackage{geometry}\n',
       '\\geometry{a4paper,margin=2.5cm}\n',

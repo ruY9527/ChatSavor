@@ -29,7 +29,7 @@
   function tokenize(text) {
     var raw = String(text || '').toLowerCase();
     var tokens = [];
-    var seen = {};
+    var seen = Object.create(null);
     function add(t) {
       if (!t || seen[t]) return;
       seen[t] = true;
@@ -44,9 +44,8 @@
     });
     var cjkRuns = raw.match(/[\u4e00-\u9fff]+/g) || [];
     cjkRuns.forEach(function(run) {
-      if (run.length === 1) {
-        add(run);
-        return;
+      for (var u = 0; u < run.length; u++) {
+        add(run.charAt(u));
       }
       for (var i = 0; i < run.length - 1; i++) {
         add(run.slice(i, i + 2));

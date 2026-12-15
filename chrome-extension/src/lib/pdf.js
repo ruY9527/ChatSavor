@@ -273,6 +273,20 @@ window.ChatSavorPdf = (function() {
     return String(value || '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   }
 
+  function encodePdfString(value) {
+    var str = String(value || '');
+    if (/^[\x20-\x7E]*$/.test(str)) return '(' + escapePdfText(str) + ')';
+    // UTF-16BE with BOM hex string so non-ASCII titles (e.g. CJK) render cleanly
+    // and never inject unescaped parentheses/backslashes into PDF syntax.
+    var hex = 'FEFF';
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      hex += ((code >> 12) & 0xF).toString(16) + ((code >> 8) & 0xF).toString(16) +
+        ((code >> 4) & 0xF).toString(16) + (code & 0xF).toString(16);
+    }
+    return '<' + hex.toUpperCase() + '>';
+  }
+
   function buildPdfFromCanvases(canvases, title) {
     var objects = [];
     var pageRefs = [];
@@ -285,7 +299,7 @@ window.ChatSavorPdf = (function() {
     var catalogRef = addObject('<< /Type /Catalog /Pages 2 0 R >>');
     var pagesRef = addObject('<< /Type /Pages /Kids [] /Count 0 >>');
 
-    var infoRef = addObject('<< /Title (' + escapePdfText(title || 'AI Response') + ') /Producer (ChatSavor) >>');
+    var infoRef = addObject('<< /Title ' + encodePdfString(title || 'AI Response') + ' /Producer (ChatSavor) >>');
 
     for (var i = 0; i < canvases.length; i++) {
       var jpegDataUrl = canvases[i].toDataURL('image/jpeg', 0.92);

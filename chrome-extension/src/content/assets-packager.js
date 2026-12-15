@@ -42,8 +42,10 @@
       try {
         if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { resolve(null); return; }
         chrome.runtime.sendMessage({ type: 'CHATSAVOR_FETCH_IMAGE', url: url }, function(response) {
-          if (response && response.ok && response.base64) resolve({ bytes: decodeBase64(response.base64), mimeType: response.contentType || 'image/png' });
-          else resolve(null);
+          try {
+            if (response && response.ok && response.base64) resolve({ bytes: decodeBase64(response.base64), mimeType: response.contentType || 'image/png' });
+            else resolve(null);
+          } catch (ignored) { resolve(null); }
         });
       } catch (ignored) { resolve(null); }
     });
@@ -56,18 +58,20 @@
     var stats = { total: urls.length, fetched: 0, failed: 0 };
     var rewritten = String(markdown || '');
     var chain = Promise.resolve();
-    urls.forEach(function(url, idx) {
+    urls.forEach(function(url) {
       chain = chain.then(function() {
         var bytes = null;
         var mimeType = '';
         if (/^data:image\//i.test(url)) {
-          var comma = url.indexOf(',');
-          if (comma < 0) return null;
-          var meta = url.slice(0, comma);
-          mimeType = meta.replace(/^data:/i, '').split(';')[0];
-          if (mimeType !== 'image/svg+xml' && !/^image\//i.test(mimeType)) return null;
-          bytes = /;base64/i.test(meta) ? decodeBase64(url.slice(comma + 1)) : window.ChatSavorZip.utf8(decodeURIComponent(url.slice(comma + 1)));
-          return { bytes: bytes, mimeType: mimeType };
+          try {
+            var comma = url.indexOf(',');
+            if (comma < 0) return null;
+            var meta = url.slice(0, comma);
+            mimeType = meta.replace(/^data:/i, '').split(';')[0];
+            if (mimeType !== 'image/svg+xml' && !/^image\//i.test(mimeType)) return null;
+            bytes = /;base64/i.test(meta) ? decodeBase64(url.slice(comma + 1)) : window.ChatSavorZip.utf8(decodeURIComponent(url.slice(comma + 1)));
+            return { bytes: bytes, mimeType: mimeType };
+          } catch (ignored) { return null; }
         }
         if (/^https?:\/\//i.test(url)) return fetchRemote(url);
         return null;
@@ -77,11 +81,17 @@
         var name = 'fig_' + number + '.' + extFor(result.mimeType, url);
         var path = 'assets/' + name;
         assets.push({ name: name, path: path, bytes: result.bytes, mimeType: result.mimeType, originalUrl: url });
-        rewritten = rewritten.split(url).join('./' + path);
         stats.fetched++;
       });
     });
-    return chain.then(function() { return { markdown: rewritten, assets: assets, stats: stats }; });
+    return chain.then(function() {
+      // Rewrite longest URLs first so a shorter prefix URL never corrupts a longer URL.
+      var ordered = assets.slice().sort(function(a, b) { return b.originalUrl.length - a.originalUrl.length; });
+      ordered.forEach(function(asset) {
+        rewritten = rewritten.split(asset.originalUrl).join('./' + asset.path);
+      });
+      return { markdown: rewritten, assets: assets, stats: stats };
+    });
   }
 
   function buildMarkdownZip(markdown, pageMeta, includeFrontmatter) {

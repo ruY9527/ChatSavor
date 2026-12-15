@@ -16,7 +16,7 @@
   var CHAPTER_LIMIT = 60;
 
   function escapeXml(value) {
-    return String(value == null ? '' : value)
+    return stripIllegalXml(value)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -156,26 +156,36 @@
 
   function serializeNode(node, isRoot) {
     var out = '';
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var MATH_NS = 'http://www.w3.org/1998/Math/MathML';
     Array.from(node.childNodes || []).forEach(function(child) {
       if (child.nodeType === 3) { out += escapeXml(stripIllegalXml(child.nodeValue)); return; }
       if (child.nodeType !== 1) return;
-      var tag = (child.localName || child.nodeName || '').toLowerCase();
+      var isSvg = child.namespaceURI === SVG_NS;
+      var tag = isSvg ? (child.localName || child.nodeName || '') : (child.localName || child.nodeName || '').toLowerCase();
       if (!tag) return;
-      if (tag === 'br' || tag === 'img' || tag === 'hr' || tag === 'input') {
-        out += '<' + tag + serializeAttributes(child) + '/>';
+      if (!isSvg && (tag === 'br' || tag === 'img' || tag === 'hr' || tag === 'input')) {
+        out += '<' + tag + serializeAttributes(child, false) + '/>';
         return;
       }
-      var ns = child.namespaceURI === 'http://www.w3.org/1998/Math/MathML' ? ' xmlns="http://www.w3.org/1998/Math/MathML"' : '';
-      out += '<' + tag + ns + serializeAttributes(child) + '>' + serializeNode(child, false) + '</' + tag + '>';
+      var parentNs = node && node.namespaceURI;
+      var ns = '';
+      if (child.namespaceURI === MATH_NS && parentNs !== MATH_NS) ns = ' xmlns="' + MATH_NS + '"';
+      else if (isSvg && parentNs !== SVG_NS) ns = ' xmlns="' + SVG_NS + '"';
+      out += '<' + tag + ns + serializeAttributes(child, isSvg) + '>' + serializeNode(child, false) + '</' + tag + '>';
     });
     return out;
   }
 
-  function serializeAttributes(el) {
+  function serializeAttributes(el, preserveCase) {
     var out = '';
     Array.from(el.attributes || []).forEach(function(attr) {
-      var name = String(attr.name || '').toLowerCase();
-      if (!name || name === 'xmlns' || name.indexOf('on') === 0) return;
+      var rawName = String(attr.name || '');
+      var lower = rawName.toLowerCase();
+      if (!lower || lower === 'xmlns' || lower.indexOf('xmlns:') === 0 || lower.indexOf('on') === 0) return;
+      var name = preserveCase ? rawName : lower;
+      if (name === 'xlink:href') name = 'href';
+      else if (name.indexOf(':') !== -1 && name !== 'xml:lang' && name !== 'xml:space') return;
       out += ' ' + name + '="' + escapeXml(stripIllegalXml(attr.value)) + '"';
     });
     return out;

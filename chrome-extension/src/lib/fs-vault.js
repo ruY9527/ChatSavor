@@ -25,8 +25,9 @@
       return new Promise(function(resolve, reject) {
         var tx = db.transaction(STORE, 'readonly');
         var req = tx.objectStore(STORE).get(KEY);
-        req.onsuccess = function() { resolve(req.result || null); };
-        req.onerror = function() { reject(req.error || new Error('read failed')); };
+        req.onsuccess = function() { try { db.close(); } catch (ignored) {} resolve(req.result || null); };
+        req.onerror = function() { try { db.close(); } catch (ignored) {} reject(req.error || new Error('read failed')); };
+        tx.onabort = function() { try { db.close(); } catch (ignored) {} reject(tx.error || new Error('read aborted')); };
       });
     });
   }
@@ -36,8 +37,9 @@
       return new Promise(function(resolve, reject) {
         var tx = db.transaction(STORE, 'readwrite');
         tx.objectStore(STORE).put(handle, KEY);
-        tx.oncomplete = function() { resolve(true); };
-        tx.onerror = function() { reject(tx.error || new Error('write failed')); };
+        tx.oncomplete = function() { try { db.close(); } catch (ignored) {} resolve(true); };
+        tx.onerror = function() { try { db.close(); } catch (ignored) {} reject(tx.error || new Error('write failed')); };
+        tx.onabort = function() { try { db.close(); } catch (ignored) {} reject(tx.error || new Error('write aborted')); };
       });
     });
   }
@@ -47,8 +49,9 @@
       return new Promise(function(resolve, reject) {
         var tx = db.transaction(STORE, 'readwrite');
         tx.objectStore(STORE).delete(KEY);
-        tx.oncomplete = function() { resolve(true); };
-        tx.onerror = function() { reject(tx.error || new Error('delete failed')); };
+        tx.oncomplete = function() { try { db.close(); } catch (ignored) {} resolve(true); };
+        tx.onerror = function() { try { db.close(); } catch (ignored) {} reject(tx.error || new Error('delete failed')); };
+        tx.onabort = function() { try { db.close(); } catch (ignored) {} reject(tx.error || new Error('delete aborted')); };
       });
     });
   }
@@ -90,13 +93,15 @@
   function writeBundleToDirectory(rootHandle, subDir, mdFilename, mdContent, assets, noteSlug) {
     if (!rootHandle || typeof rootHandle.getDirectoryHandle !== 'function') return Promise.reject(new Error('no root handle'));
     var target = rootHandle;
-    var segments = safeSegments(subDir);
+    var nameParts = safeSegments(mdFilename);
+    var leafName = nameParts.length ? nameParts.pop() : 'note.md';
+    var segments = safeSegments(subDir).concat(nameParts);
     var chain = Promise.resolve(target);
     segments.forEach(function(seg) {
       chain = chain.then(function(dir) { return dir.getDirectoryHandle(seg, { create: true }); });
     });
     return chain.then(function(dir) {
-      var slug = slugName(noteSlug || mdFilename);
+      var slug = slugName(noteSlug || leafName);
       var rewritten = String(mdContent || '');
       var jobs = [];
       var assetsReady = Promise.resolve();
@@ -110,8 +115,8 @@
         });
       }
       // Write the markdown only after asset paths have been rewritten.
-      jobs.push(assetsReady.then(function() { return writeBytes(dir, mdFilename, rewritten); }));
-      return Promise.all(jobs).then(function() { return { filename: mdFilename, assets: (assets || []).length }; });
+      jobs.push(assetsReady.then(function() { return writeBytes(dir, leafName, rewritten); }));
+      return Promise.all(jobs).then(function() { return { filename: leafName, assets: (assets || []).length }; });
     });
   }
 
@@ -426,15 +431,18 @@
     }
     if (!safeSegments(appendName).length) appendName = 'AI-Inbox.md';
 
-    var noteSlug = slugName(appendName);
-    return resolveDirectory(rootHandle, appendDir).then(function(dir) {
-      // Assets still land next to the anchor note, prefixed with its slug.
+    var appendParts = safeSegments(appendName);
+    var appendLeaf = appendParts.length ? appendParts.pop() : 'AI-Inbox.md';
+    var effectiveAppendDir = safeSegments(appendDir).concat(appendParts).join('/');
+    var noteSlug = slugName(appendLeaf);
+    return resolveDirectory(rootHandle, effectiveAppendDir).then(function(dir) {
+      // Assets land next to the anchor note even when appendName includes subdirs.
       return writeAssetFiles(dir, assets, noteSlug).then(function(count) {
         var chunk = assetsInto(opts.markdown, assets, noteSlug);
-        return appendToDirectoryFile(rootHandle, appendDir, appendName, chunk, opts.separator).then(function(result) {
+        return appendToDirectoryFile(rootHandle, effectiveAppendDir, appendLeaf, chunk, opts.separator).then(function(result) {
           return {
             mode: mode, created: result.created === true, appended: result.created !== true,
-            filename: result.filename, assets: count, dir: appendDir, length: result.length,
+            filename: result.filename, assets: count, dir: effectiveAppendDir, length: result.length,
           };
         });
       });

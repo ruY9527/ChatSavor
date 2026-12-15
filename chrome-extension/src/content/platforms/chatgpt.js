@@ -171,7 +171,7 @@
 
     // Helper: preserve in-grid <svg> visuals as inline SVG data URIs.
     function svgToImg(node) {
-      if (node.tagName === 'SVG') {
+      if (String(node.tagName || '').toLowerCase() === 'svg') {
         var serialized = new XMLSerializer().serializeToString(node);
         var img = document.createElement('img');
         img.setAttribute('src', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized));
@@ -200,7 +200,7 @@
       }
       if (root.nodeType === 3) {
         var t = (root.nodeValue || '').replace(/\s+/g, ' ').trim();
-        if (t) out.push(t);
+        if (t) out.push(escapeHtml2(t));
         return out;
       }
       var hasBlockChild = root.querySelector && root.querySelector('div, p, section, ul, li, img');
@@ -208,7 +208,7 @@
         Array.from(root.childNodes || []).forEach(function(child) { extractCellLines(child, out); });
       } else {
         var text = (root.textContent || '').replace(/\s+/g, ' ').trim();
-        if (text) out.push(text);
+        if (text) out.push(escapeHtml2(text));
       }
       return out;
     }
@@ -243,7 +243,7 @@
       var allValuesEmpty = parsed.every(function(p) { return !p.value; });
       if (allValuesEmpty && items.length === cols) {
         var p = document.createElement('p');
-        p.textContent = parsed.map(function(x) { return x.label; }).filter(Boolean).join(' ｜ ');
+        p.innerHTML = parsed.map(function(x) { return x.label; }).filter(Boolean).join(' ｜ ');
         grid.replaceWith(p);
         return;
       }
@@ -264,7 +264,13 @@
         for (var cc = 0; cc < cols; cc++) {
           var td = document.createElement('td');
           var entry = parsed[i + cc];
-          td.innerHTML = entry ? entry.value : '';
+          if (!entry) {
+            td.innerHTML = '';
+          } else if (i >= cols && entry.label) {
+            td.innerHTML = entry.value ? (entry.label + '<br>' + entry.value) : entry.label;
+          } else {
+            td.innerHTML = entry.value;
+          }
           row.appendChild(td);
         }
         tbody.appendChild(row);
@@ -317,12 +323,15 @@
       button.replaceWith(replacement);
     });
     normalizeDilComponents(clone);
+    var thinkingSel = '[class*="thinking"], [class*="reasoning"], [data-testid*="thinking"]';
+    var rawThinkingNodes = Array.from(clone.querySelectorAll(thinkingSel));
+    var topThinkingNodes = rawThinkingNodes.filter(function(node) {
+      return !rawThinkingNodes.some(function(other) { return other !== node && other.contains(node); });
+    });
+    var thinking = topThinkingNodes.map(function(n) { return (n.textContent || '').trim(); }).filter(Boolean).join('\n\n');
+    rawThinkingNodes.forEach(function(n) { n.remove(); });
     var result = core.extractMarkdown(clone);
-    if (result) {
-      var thinkingNodes = (dom ? dom.queryAll('[class*="thinking"], [class*="reasoning"], [data-testid*="thinking"]', el) : Array.from(el.querySelectorAll('[class*="thinking"], [class*="reasoning"], [data-testid*="thinking"]')));
-      var thinking = thinkingNodes.map(function(n) { return (n.textContent || '').trim(); }).filter(Boolean).join('\n\n');
-      if (thinking) result.thinking = thinking;
-    }
+    if (result && thinking) result.thinking = thinking;
     return result;
   }
 

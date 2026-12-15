@@ -44,10 +44,15 @@
     return '[' + attr + '="' + String(value).replace(/"/g, '\\"') + '"]';
   }
 
+  function cssEscapeIdent(name) {
+    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(name);
+    return String(name).replace(/([^\w-])/g, '\\$1');
+  }
+
   function tagSelector(el, classes) {
     var tag = (el && el.tagName ? el.tagName : 'div').toLowerCase();
     if (!classes.length) return tag;
-    return tag + '.' + classes.join('.');
+    return tag + '.' + classes.map(cssEscapeIdent).join('.');
   }
 
   function pathSelector(el) {
@@ -59,11 +64,15 @@
       var part = tagSelector(node, classes);
       if (node.parentNode) {
         var same = 0;
+        var sameIndex = 0;
         var siblings = node.parentNode.children || [];
         for (var i = 0; i < siblings.length; i++) {
-          if (siblings[i].tagName === node.tagName) same++;
+          if (siblings[i].tagName === node.tagName) {
+            same++;
+            if (siblings[i] === node) sameIndex = same;
+          }
         }
-        if (same > 1) part += ':nth-of-type(' + (Array.prototype.indexOf.call(siblings, node) + 1) + ')';
+        if (same > 1 && sameIndex > 0) part += ':nth-of-type(' + sameIndex + ')';
       }
       parts.unshift(part);
       if (node === document.body) break;

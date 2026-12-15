@@ -52,7 +52,7 @@
   function run(text, plain) {
     if (!text) return '';
     var rpr = plain ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : '';
-    return '<m:r>' + rpr + '<m:t>' + escXml(text) + '</m:t></m:r>';
+    return '<m:r>' + rpr + '<m:t xml:space="preserve">' + escXml(text) + '</m:t></m:r>';
   }
 
   function children(node) {
@@ -133,11 +133,11 @@
       }
       if (tag === 'mover' && parts[1]) {
         var over = textOf(parts[1]);
-        if (Object.prototype.hasOwnProperty.call(ACC_MAP, over)) {
-          return '<m:acc><m:accPr><m:chr m:val="' + escXml(ACC_MAP[over]) + '"/></m:accPr><m:e>' + conv(base) + '</m:e></m:acc>';
-        }
         if (BAR_CHARS.test(over)) {
           return '<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>' + conv(base) + '</m:e></m:bar>';
+        }
+        if (Object.prototype.hasOwnProperty.call(ACC_MAP, over)) {
+          return '<m:acc><m:accPr><m:chr m:val="' + escXml(ACC_MAP[over]) + '"/></m:accPr><m:e>' + conv(base) + '</m:e></m:acc>';
         }
         return '<m:limUpp><m:e>' + conv(base) + '</m:e><m:lim>' + conv(parts[1]) + '</m:lim></m:limUpp>';
       }

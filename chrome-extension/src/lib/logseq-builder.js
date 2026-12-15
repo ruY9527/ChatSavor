@@ -58,6 +58,9 @@
       // Horizontal rule: skip standalone dividers in outliner
       if (/^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { i++; continue; }
 
+      // Empty heading line (e.g. "# "): skip safely instead of crashing paragraph loop
+      if (/^ {0,3}#{1,6}\s*$/.test(line)) { i++; continue; }
+
       // Heading: adjusts hierarchy stack
       var hm = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
       if (hm) {
@@ -73,7 +76,7 @@
       }
 
       // Fenced code block: keep entire block inside one Logseq bullet
-      var fm = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      var fm = /^ {0,3}(`{3,})([^`]*)$/.exec(line) || /^ {0,3}(~{3,})(.*)$/.exec(line);
       if (fm) {
         var fence = fm[1];
         var dCode = contentDepth();
@@ -143,6 +146,7 @@
         paraLines.push(lines[i]);
         i++;
       }
+      if (!paraLines.length) { i++; continue; }
       var padP = indentStr(dPara) + '  ';
       out.push(indentStr(dPara) + '- ' + paraLines[0].trim());
       for (var kp = 1; kp < paraLines.length; kp++) out.push(padP + paraLines[kp]);

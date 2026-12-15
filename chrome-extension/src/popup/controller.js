@@ -73,14 +73,17 @@
   var quickBadges = document.getElementById('quick-badges');
   if (quickBadges && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
     try {
-      chrome.storage.local.get(['prefs', 'vaultProfiles'], function(res) {
+      chrome.storage.local.get(['prefs', 'vaultProfilesMeta', 'vaultProfiles'], function(res) {
         if (!res) return;
         var p = {};
         var profiles = [];
-        try { p = JSON.parse(res.prefs || '{}') || {}; } catch (ignored) {}
-        try { profiles = JSON.parse(res.vaultProfiles || '[]') || []; } catch (ignored) {}
-        if (window.ChatSavorI18n && p.lang) {
-          window.ChatSavorI18n.setLang(p.lang);
+        try { p = typeof res.prefs === 'string' ? (JSON.parse(res.prefs || '{}') || {}) : (res.prefs || {}); } catch (ignored) {}
+        try {
+          var rawProfiles = res.vaultProfilesMeta !== undefined ? res.vaultProfilesMeta : res.vaultProfiles;
+          profiles = Array.isArray(rawProfiles) ? rawProfiles : (JSON.parse(rawProfiles || '[]') || []);
+        } catch (ignored) {}
+        if (window.ChatSavorI18n) {
+          window.ChatSavorI18n.setLang(p.lang || 'auto');
           window.ChatSavorI18n.applyToDocument(document);
         }
         var chips = [];

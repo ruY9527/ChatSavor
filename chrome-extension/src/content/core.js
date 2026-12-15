@@ -334,6 +334,7 @@ window.ChatSavorCore = (function() {
         if (includeQuestionEnabled() && options.getQuestion && window.ChatSavorMarkdown.applyQuestionMode) {
           text = window.ChatSavorMarkdown.applyQuestionMode(text, options.getQuestion(), true, savedQuestionStyle());
         }
+        text = applyRedaction(text).text;
         var historyText = text;
         var pageMeta = window.ChatSavorMeta ? window.ChatSavorMeta.getPageMeta(null, text) : { title: 'AI Response', platformId: 'generic' };
         var actionMode = savedQuickAction();
@@ -771,9 +772,12 @@ window.ChatSavorCore = (function() {
     vaultSelect.style.display = 'none';
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
-        chrome.storage.local.get('vaultProfiles', function(res) {
+        chrome.storage.local.get(['vaultProfilesMeta', 'vaultProfiles'], function(res) {
           var list = [];
-          try { list = JSON.parse(res && res.vaultProfiles || '[]') || []; } catch (ignored) {}
+          try {
+            var rawProfiles = res && (res.vaultProfilesMeta !== undefined ? res.vaultProfilesMeta : res.vaultProfiles);
+            list = Array.isArray(rawProfiles) ? rawProfiles : (JSON.parse(rawProfiles || '[]') || []);
+          } catch (ignored) {}
           if (!list.length) return;
           list.forEach(function(p) {
             if (!p || !p.id) return;
@@ -990,7 +994,7 @@ window.ChatSavorCore = (function() {
         var head = document.createElement('div');
         head.className = 'structured-head';
         var name = document.createElement('strong');
-        name.textContent = '表格 ' + (table.index + 1) + ' · ' + table.rowCount + ' 行 × ' + table.colCount + ' 列';
+        name.textContent = '表格 ' + table.index + ' · ' + table.rowCount + ' 行 × ' + table.colCount + ' 列';
         var spacer = document.createElement('span');
         spacer.className = 'spacer';
         var copyTsv = makeBtn('复制 TSV (Excel)', 'btn btn-secondary', function() {
@@ -999,7 +1003,7 @@ window.ChatSavorCore = (function() {
         var downloadCsv = makeBtn('下载 .csv', 'btn btn-secondary', function() {
           var meta = metaApi().getPageMeta(options.platformId, md);
           var baseName = metaApi().buildFilename(meta, 'csv').replace(/\.csv$/i, '');
-          saveBlob(new Blob([structuredApi.tableToCsv(table)], { type: 'text/csv;charset=utf-8' }), baseName + '_table' + (table.index + 1) + '.csv');
+          saveBlob(new Blob([structuredApi.tableToCsv(table)], { type: 'text/csv;charset=utf-8' }), baseName + '_table' + table.index + '.csv');
         });
         head.appendChild(name); head.appendChild(spacer); head.appendChild(copyTsv); head.appendChild(downloadCsv);
         var scroll = document.createElement('div');
@@ -1217,7 +1221,6 @@ window.ChatSavorCore = (function() {
         return;
       }
       var tex = latexApi.build(prepared.text, prepared.meta || {});
-      saveHistory(markdown, prepared.meta || {});
       downloadBlob(tex, prepared.filename, 'application/x-tex');
     });
     var btnHtml = makeBtn('.html', 'btn btn-format', function() {
@@ -1281,25 +1284,28 @@ window.ChatSavorCore = (function() {
         if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
           copyStatus.textContent = '当前环境不支持本地库直写。'; return;
         }
-        chrome.runtime.sendMessage({
-          type: 'CHATSAVOR_SAVE_TO_VAULT',
-          vaultId: activeVaultId || undefined,
-          subDir: vaultDir, filename: (meta ? meta.buildFilename(pageMeta, 'md') : 'ai-response.md'),
-          markdown: result.markdown, assets: assets,
-          writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(),
-          appendFilename: savedAppendFilename(),
-        }, function(response) {
-          if (response && response.ok && response.mode === 'silent') {
-            saveHistory(markdown, pageMeta);
-            var where = response.filename || 'note.md';
-            copyStatus.textContent = response.appended
-              ? '✅ 已追加到 ' + where + '（含 ' + assets.length + ' 张图片）'
-              : '✅ 已静默保存到本地库（含 ' + assets.length + ' 张图片）';
-          } else if (response && response.ok && response.mode === 'prompt') {
-            copyStatus.textContent = '已打开授权页面，请点击确认保存到本地库。';
-          } else {
-            copyStatus.textContent = '保存失败：' + (response && response.error || '未知错误');
-          }
+        return new Promise(function(resolve) {
+          chrome.runtime.sendMessage({
+            type: 'CHATSAVOR_SAVE_TO_VAULT',
+            vaultId: activeVaultId || undefined,
+            subDir: vaultDir, filename: (meta ? meta.buildFilename(pageMeta, 'md') : 'ai-response.md'),
+            markdown: result.markdown, assets: assets,
+            writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(),
+            appendFilename: savedAppendFilename(),
+          }, function(response) {
+            if (response && response.ok && response.mode === 'silent') {
+              saveHistory(markdown, pageMeta);
+              var where = response.filename || 'note.md';
+              copyStatus.textContent = response.appended
+                ? '✅ 已追加到 ' + where + '（含 ' + assets.length + ' 张图片）'
+                : '✅ 已静默保存到本地库（含 ' + assets.length + ' 张图片）';
+            } else if (response && response.ok && response.mode === 'prompt') {
+              copyStatus.textContent = '已打开授权页面，请点击确认保存到本地库。';
+            } else {
+              copyStatus.textContent = '保存失败：' + (response && response.error || '未知错误');
+            }
+            resolve();
+          });
         });
       }).catch(function(error) { copyStatus.textContent = '保存失败：' + (error && error.message || error); })
         .then(function() { btnVault.disabled = false; });
@@ -1312,8 +1318,11 @@ window.ChatSavorCore = (function() {
       opt.value = pair[0]; opt.textContent = pair[1];
       cardTheme.appendChild(opt);
     });
-    try { cardTheme.value = localStorage.getItem('chatsavor_card_theme') || 'light'; } catch (ignored) {}
-    cardTheme.addEventListener('change', function() { try { localStorage.setItem('chatsavor_card_theme', cardTheme.value); } catch (ignored) {} });
+    try { cardTheme.value = cachedPrefs.cardTheme || localStorage.getItem('chatsavor_card_theme') || 'light'; } catch (ignored) {}
+    cardTheme.addEventListener('change', function() {
+      persistPref('cardTheme', cardTheme.value);
+      try { localStorage.setItem('chatsavor_card_theme', cardTheme.value); } catch (ignored) {}
+    });
 
     // Social ratio presets (Phase 4 D). Defaults reproduce the historical card exactly.
     var cardLayout = document.createElement('select');
@@ -1325,7 +1334,10 @@ window.ChatSavorCore = (function() {
       cardLayout.appendChild(opt);
     });
     try { cardLayout.value = savedCardLayout(); } catch (ignored) {}
-    cardLayout.addEventListener('change', function() { try { localStorage.setItem('chatsavor_cardLayout', cardLayout.value); } catch (ignored) {} });
+    cardLayout.addEventListener('change', function() {
+      persistPref('cardLayout', cardLayout.value);
+      try { localStorage.setItem('chatsavor_cardLayout', cardLayout.value); } catch (ignored) {}
+    });
     function cardRenderOptions() {
       return {
         theme: cardTheme.value,
@@ -1346,7 +1358,7 @@ window.ChatSavorCore = (function() {
         .then(function(result) {
           if (!result.blobs.length || result.blobs[0].size === 0) { copyStatus.textContent = '长图生成失败：渲染结果为空，请重试。'; return; }
           if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && window.ClipboardItem) {
-            navigator.clipboard.write([new ClipboardItem({ 'image/png': result.blobs[0] })]).then(function() {
+            return navigator.clipboard.write([new ClipboardItem({ 'image/png': result.blobs[0] })]).then(function() {
               saveHistory(markdown, pageMeta);
               copyStatus.textContent = result.sliced ? '已复制第 1/' + result.count + ' 张高清卡片；完整卡片请点“下载长图”。' : '已复制高清长图到剪贴板。';
             }).catch(function() { copyStatus.textContent = '剪贴板不支持图片，请改用“下载长图”。'; });
@@ -1369,9 +1381,10 @@ window.ChatSavorCore = (function() {
         var entries = result.blobs.map(function(blob, i) { return { name: 'card_' + String(i + 1).padStart(2, '0') + '.png', data: blob }; });
         var zipApi = window.ChatSavorZip;
         if (zipApi) {
-          Promise.all(entries.map(function(e) { return new Promise(function(resolve) {
+          return Promise.all(entries.map(function(e) { return new Promise(function(resolve, reject) {
             var r = new FileReader();
             r.onload = function() { resolve({ name: e.name, data: new Uint8Array(r.result) }); };
+            r.onerror = function() { reject(r.error || new Error('read card blob failed')); };
             r.readAsArrayBuffer(e.data);
           }); })).then(function(bytesEntries) {
             saveBlob(zipApi.pack(bytesEntries, 'application/zip'), base + '_cards.zip');
@@ -1650,8 +1663,9 @@ window.ChatSavorCore = (function() {
     if (runner()) return runner().legacyPdf(markdown, prepared);
     if (window.ChatSavorPdf && typeof window.ChatSavorPdf.downloadMarkdownPdf === 'function') {
       var meta = prepared && prepared.meta || (metaApi() ? metaApi().getPageMeta(null, markdown) : null);
+      var rawPdfName = prepared && prepared.filename ? prepared.filename : 'ai-response.pdf';
       return window.ChatSavorPdf.downloadMarkdownPdf(markdown, {
-        filename: (prepared ? prepared.filename : 'ai-response') + '.pdf',
+        filename: /\.pdf$/i.test(rawPdfName) ? rawPdfName : rawPdfName + '.pdf',
         title: meta && meta.title || 'AI Response'
       }).catch(function(error) {
         console.error('[ChatSavor] PDF download failed:', error);
@@ -1691,6 +1705,7 @@ window.ChatSavorCore = (function() {
     downloadDocx: downloadDocx,
     escapeHtml: escapeHtml,
     buildObsidianUri: buildObsidianUri,
+    applyRedaction: applyRedaction,
     getPrefs: function() { return JSON.parse(JSON.stringify(cachedPrefs)); },
     syncPrefsFromStorage: syncPrefsFromStorage,
   };

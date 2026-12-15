@@ -91,7 +91,9 @@
   }
 
   function esc(text) {
-    return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(text == null ? '' : text)
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   // Minimal inline formatter: **bold**, *italic*, `code`, ~~strike~~, [text](url)
@@ -105,7 +107,7 @@
     var out = '';
     // Inline math: $...$ (not escaped \$) and \(...\). OMML <m:oMath> is a direct
     // child of <w:p>, so callers insert it at paragraph level, not inside <w:r>.
-    var mathRe = /(^|[^\\])\$([^\n$]+)\$|\\\(([^)]+)\\\)/g;
+    var mathRe = /(^|[^\\])\$([^\n$]+)\$|\\\(((?:[^\\]|\\[^)])+)\\\)/g;
     var match;
     var cursor = 0;
     function plainSegment(s) {
@@ -126,11 +128,14 @@
       var last = 0;
       function runText(value, styles) {
         var item = parseInlineToken(value, styles);
+        var unescaped = item.styles.indexOf('code') !== -1
+          ? item.text
+          : item.text.replace(/\\([\\`*{}\[\]()#+\-.!_~>])/g, '$1');
         var rpr = item.styles.indexOf('b') !== -1 ? '<w:b/>' : '';
         rpr += item.styles.indexOf('i') !== -1 ? '<w:i/>' : '';
         rpr += item.styles.indexOf('strike') !== -1 ? '<w:strike/>' : '';
         rpr += item.styles.indexOf('code') !== -1 ? '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>' : '';
-        return '<w:r>' + (rpr ? '<w:rPr>' + rpr + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + esc(item.text) + '</w:t></w:r>';
+        return '<w:r>' + (rpr ? '<w:rPr>' + rpr + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + esc(unescaped) + '</w:t></w:r>';
       }
       var m;
       while ((m = pattern.exec(s))) {
@@ -148,7 +153,7 @@
       out += plainSegment(text.slice(cursor, start));
       var omml = latex && latex.trim() ? ommlInline(latex.trim()) : null;
       if (omml) out += omml;
-      else out += plainSegment(match[0]);
+      else out += plainSegment(match[0].slice(prefix.length));
       cursor = match.index + match[0].length;
     }
     out += plainSegment(text.slice(cursor));
@@ -242,21 +247,24 @@
         // a bounded lookahead (max 12 lines) — never swallow the rest of the document
         // when a plain escaped `\[` (e.g. from a segmented-control label) shows up.
         var mOpen = /^\s*\\\[\s*(.*)$/.exec(line);
-        var parts = mOpen[1] ? [mOpen[1]] : [];
-        var j = i + 1;
-        var closed = /\\\]\s*$/.test(line);
-        if (!closed) {
+        var singleLineClose = /\\\]\s*$/.test(line);
+        if (singleLineClose) {
+          var singleInner = (mOpen[1] || '').replace(/\\\]\s*$/, '').trim();
+          i++;
+          if (singleInner) blockMath = singleInner;
+        } else {
+          var parts = mOpen[1] ? [mOpen[1]] : [];
+          var j = i + 1;
+          var closed = false;
           while (j < lines.length && j <= i + 12 && !/\\\]\s*$/.test(lines[j])) { parts.push(lines[j]); j++; }
           if (j < lines.length && /\\\]\s*$/.test(lines[j])) closed = true;
-        }
-        if (closed) {
-          if (j < lines.length) {
+          if (closed) {
             var lastLine2 = lines[j].replace(/\\\]\s*$/, '');
             if (lastLine2.trim()) parts.push(lastLine2);
             j++;
+            i = j;
+            if (parts.join('\n').trim()) blockMath = parts.join('\n').trim();
           }
-          i = j;
-          if (parts.join('\n').trim()) blockMath = parts.join('\n').trim();
         }
         // If not closed, fall through as ordinary text (no i++ here).
       }
@@ -306,8 +314,6 @@
       }
       if (!line.trim()) { i++; continue; }
       var cleanLine = line;
-      // Strip Markdown escape backslashes for literal punctuation (not math delimiters).
-      cleanLine = cleanLine.replace(/\\([\\`*{}\[\]()#+\-.!_~>])/g, '$1');
       body += paragraph(/^>\s?/.test(cleanLine) ? cleanLine.replace(/^>\s?/, '') : cleanLine, /^>\s?/.test(cleanLine) ? 'Quote' : null);
       i++;
     }
@@ -460,7 +466,8 @@
       var parsed = dataUriToImage(src);
       if (!parsed) return Promise.resolve(null);
       bytes = parsed.bytes;
-      ext = parsed.mimeType === 'image/jpeg' ? 'jpeg' : 'png';
+      var mt = String(parsed.mimeType || '').split(';')[0].trim().toLowerCase();
+      ext = (mt === 'image/jpeg' || mt === 'image/jpg') ? 'jpeg' : (mt === 'image/gif' ? 'gif' : 'png');
       // PNG/JPEG dimensions unknown without decode; assume a sensible aspect via marker, else default.
       return Promise.resolve({ rId: rId, bytes: bytes, ext: ext, w: w || 600, h: h || 400 });
     }
@@ -469,12 +476,12 @@
     }
     if (/^https?:\/\//i.test(src)) {
       return fetchRemoteImage(src).then(function(r) {
-        if (r.mimeType === 'image/svg+xml' || /svg/.test(src)) {
-          var svgT = svgTextFromUri ? null : null;
-          // remote SVG text not available without fetch text; rasterize via img src.
+        var rmt = String(r.mimeType || '').split(';')[0].trim().toLowerCase();
+        if (rmt === 'image/svg+xml' || /\.svg(?:$|[?#])/i.test(src)) {
           return rasterizeSvgFromUrl(src, rId);
         }
-        return { rId: rId, bytes: r.bytes, ext: r.mimeType === 'image/jpeg' ? 'jpeg' : 'png', w: 600, h: 400 };
+        var rExt = (rmt === 'image/jpeg' || rmt === 'image/jpg') ? 'jpeg' : (rmt === 'image/gif' ? 'gif' : 'png');
+        return { rId: rId, bytes: r.bytes, ext: rExt, w: 600, h: 400 };
       }).catch(function() { return null; });
     }
     return Promise.resolve(null);
@@ -506,21 +513,24 @@
   function rasterizeSvgFromUrl(url, rId) {
     return new Promise(function(resolve) {
       var img = new Image();
+      img.crossOrigin = 'anonymous';
       img.onload = function() {
-        var canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth || 600;
-        canvas.height = img.naturalHeight || 400;
-        var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob(function(blob) {
-          if (!blob) { resolve(null); return; }
-          var reader = new FileReader();
-          reader.onload = function() { resolve({ rId: rId, bytes: new Uint8Array(reader.result), ext: 'png', w: canvas.width, h: canvas.height }); };
-          reader.onerror = function() { resolve(null); };
-          reader.readAsArrayBuffer(blob);
-        }, 'image/png');
+        try {
+          var canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || 600;
+          canvas.height = img.naturalHeight || 400;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob(function(blob) {
+            if (!blob) { resolve(null); return; }
+            var reader = new FileReader();
+            reader.onload = function() { resolve({ rId: rId, bytes: new Uint8Array(reader.result), ext: 'png', w: canvas.width, h: canvas.height }); };
+            reader.onerror = function() { resolve(null); };
+            reader.readAsArrayBuffer(blob);
+          }, 'image/png');
+        } catch (ignored) { resolve(null); }
       };
       img.onerror = function() { resolve(null); };
       img.src = url;
@@ -530,7 +540,7 @@
   // Detect whether this markdown needs the async image pipeline.
   function needsAsyncMedia(markdown) {
     var md = String(markdown || '');
-    return /data:image\/svg\+xml/i.test(md) || /data:image\/webp/i.test(md) || /!\[[^\]]*\]\(https?:\/\//i.test(md) || /<img[^>]+src=["']https?:\/\//i.test(md);
+    return /data:image\/(?:svg\+xml|webp|png|jpe?g|gif)/i.test(md) || /!\[[^\]]*\]\(https?:\/\//i.test(md) || /<img[^>]+src=["']https?:\/\//i.test(md);
   }
 
   // Async builder that embeds images as word/media/*.png with DrawingML.
@@ -547,37 +557,40 @@
     var baseRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
     var mediaEntries = [];
     var relEntries = ['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'];
+    var mediaBySrc = {};
     var replacements = {};
+    var uniqueRefs = [];
+    var seenSrc = {};
+    imageRefs.forEach(function(ref) {
+      if (!seenSrc[ref.src]) { seenSrc[ref.src] = true; uniqueRefs.push(ref); }
+    });
     var chain = Promise.resolve();
-    imageRefs.forEach(function(ref, idx) {
+    uniqueRefs.forEach(function(ref, idx) {
       chain = chain.then(function() {
         return prepareImage(ref.src, ref.alt, idx + 1, baseRels).then(function(ready) {
-          if (!ready) { replacements[ref.src] = null; return; }
+          if (!ready) { mediaBySrc[ref.src] = null; return; }
           var mediaName = 'word/media/image' + (idx + 1) + '.' + ready.ext;
           mediaEntries.push({ name: mediaName, data: ready.bytes });
           var relId = 'rId' + (relEntries.length + 1);
           relEntries.push('<Relationship Id="' + relId + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + (idx + 1) + '.' + ready.ext + '"/>');
           var emuW = Math.round((ready.w || 600) * 9525);
           var emuH = Math.round((ready.h || 400) * 9525);
-          replacements[ref.src] = { drawing: drawingXml(relId, idx + 1, emuW, emuH), alt: ref.alt, token: imageTokenPrefix + 'TOKEN' + idx + 'END' };
+          mediaBySrc[ref.src] = { relId: relId, emuW: emuW, emuH: emuH };
         });
       });
     });
     return chain.then(function() {
-      // Keep quote prefixes intact while replacing image syntax with opaque tokens
-      // that the full document builder can emit as DrawingML (never Base64 text).
-      var md2 = md;
-      imageRefs.forEach(function(ref) {
-        var rep = replacements[ref.src];
-        // Escape src for regex.
-        var escSrc = ref.src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        var imgRe = new RegExp('!\\[[^\\]]*\\]\\(<?' + escSrc + '>?\\)', 'g');
-        md2 = md2.replace(imgRe, function() {
-          return rep ? rep.token : '';
-        });
+      var docPrId = 0;
+      var md2 = md.replace(/!\[([^\]]*)\]\(<?([^)\s>]+)>?\)/g, function(_, alt, src) {
+        var info = mediaBySrc[src];
+        if (!info) return '';
+        docPrId += 1;
+        var token = imageTokenPrefix + 'TOKEN' + docPrId + 'END';
+        replacements[token] = { drawing: drawingXml(info.relId, docPrId, info.emuW, info.emuH), alt: alt, token: token };
+        return token;
       });
       var docXml = markdownToDocumentXmlWithImages(md2, replacements);
-      var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
+      var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
       var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
       var docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + relEntries.join('') + '</Relationships>';
       var files = [
@@ -606,5 +619,5 @@
     return xml;
   }
 
-  window.ChatSavorDocx = { build: build, buildAsync: buildAsync, needsAsyncMedia: needsAsyncMedia, crc32: crc32, zip: zip, markdownToDocumentXml: markdownToDocumentXml, stylesXml: stylesXml };
+  globalThis.ChatSavorDocx = { build: build, buildAsync: buildAsync, needsAsyncMedia: needsAsyncMedia, crc32: crc32, zip: zip, markdownToDocumentXml: markdownToDocumentXml, stylesXml: stylesXml };
 })();

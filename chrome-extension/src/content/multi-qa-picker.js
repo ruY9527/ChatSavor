@@ -210,6 +210,19 @@
       if (window.ChatSavorIncremental && typeof window.ChatSavorIncremental.saveCursor === 'function') {
         window.ChatSavorIncremental.saveCursor(location.href, state.items);
       }
+      if (mode === 'zip' || mode === 'vault') {
+        var redactFn = window.ChatSavorCore && typeof window.ChatSavorCore.applyRedaction === 'function'
+          ? window.ChatSavorCore.applyRedaction : null;
+        if (redactFn) {
+          extracted = extracted.map(function (item) {
+            return Object.assign({}, item, {
+              question: item.question ? redactFn(item.question).text : item.question,
+              answer: item.answer ? redactFn(item.answer).text : item.answer,
+              thinking: item.thinking ? redactFn(item.thinking).text : item.thinking,
+            });
+          });
+        }
+      }
       if (mode === 'zip') {
         model.buildSplitZip(extracted, preserved.prefs);
         open(state.adapter, preserved);
@@ -240,11 +253,13 @@
           ? { relativePath: file.relativePath, data: file.data }
           : { relativePath: file.relativePath, base64: toBase64(file.data) };
       });
-      var dir = String((window.ChatSavorCore.getPrefs().vaultDir || '')).replace(/^\/+|\/+$/g, '');
+      var corePrefs = window.ChatSavorCore && typeof window.ChatSavorCore.getPrefs === 'function' ? window.ChatSavorCore.getPrefs() : {};
+      var dir = String((corePrefs.vaultDir || '')).replace(/^\/+|\/+$/g, '');
+      var vaultId = String(corePrefs.activeVaultProfile || '') || undefined;
       return new Promise(function (resolve, reject) {
         try {
           chrome.runtime.sendMessage({
-            type: 'CHATSAVOR_WRITE_VAULT_BATCH', subDir: dir, filename: result.filename, files: files
+            type: 'CHATSAVOR_WRITE_VAULT_BATCH', vaultId: vaultId, subDir: dir, filename: result.filename, files: files
           }, function (response) {
             if (chrome.runtime && chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); return; }
             if (!response || !response.ok) { reject(new Error(response && response.error || '写入失败')); return; }
