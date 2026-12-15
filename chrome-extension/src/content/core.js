@@ -20,6 +20,7 @@ window.ChatSavorCore = (function() {
     cardLayout: 'standard', cardTheme: 'light', showPageNumber: true, footerSignature: '',
     redaction: false, redactMode: 'placeholder', redactWords: '',
     quickAction: 'copy-md', activeVaultProfile: '', lang: 'auto', wideModal: false,
+    minimapEnabled: true, minimapMinTurns: 3, minimapDefaultExpanded: false,
   };
   var cachedPrefs = prefsStore ? prefsStore.raw : Object.assign({}, PREFS_DEFAULTS);
 

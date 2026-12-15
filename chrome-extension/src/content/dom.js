@@ -1,7 +1,7 @@
 // Traverse rendered document boundaries without reading cross-origin frame contents.
 window.ChatSavorDOM = (function() {
   'use strict';
-  var OWN_UI = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-select-host, .ai-saver-select-mark, .ai-saver-rulepicker-host';
+  var OWN_UI = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-select-host, .ai-saver-select-mark, .ai-saver-rulepicker-host, .ai-saver-minimap-host';
   var cachedRoots = null;
 
   function canHostShadow(element) {

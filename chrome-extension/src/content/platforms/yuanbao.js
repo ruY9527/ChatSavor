@@ -4,7 +4,7 @@
   if (!window.ChatSavorPlatform) return;
   var core = window.ChatSavorCore;
   var USER_SELECTOR = '.agent-chat__list__item--human, [data-conv-speaker="human"], .agent-chat__conv--human, [class*="conv--human"], [data-speaker="human"], [data-speaker="user"]';
-  var EXCLUDED = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, form, footer, nav, aside, textarea, input, select, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"], [class*="skeleton"], [class*="toast"], [data-sonner-toast]';
+  var EXCLUDED = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-minimap-host, form, footer, nav, aside, textarea, input, select, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"], [class*="skeleton"], [class*="toast"], [data-sonner-toast]';
 
   function getChatRoot() {
     return document.querySelector('.agent-dialogue__content--common__content') ||

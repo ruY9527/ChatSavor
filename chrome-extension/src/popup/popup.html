@@ -51,6 +51,8 @@
     .action-grid button { background: var(--cs-bg); border: 1px solid var(--cs-border); color: var(--cs-text); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: all 140ms ease; }
     .action-grid button:hover { border-color: var(--cs-accent); background: var(--cs-accent-soft); color: var(--cs-accent); }
     .action-grid #multi-qa-select { grid-column: 1 / -1; background: var(--cs-accent-soft); border-color: var(--cs-accent); color: var(--cs-accent); font-weight: 600; }
+    #toggle-minimap { width: 100%; background: var(--cs-bg); border: 1px solid var(--cs-border); color: var(--cs-text); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: all 140ms ease; }
+    #toggle-minimap:hover { border-color: var(--cs-accent); background: var(--cs-accent-soft); color: var(--cs-accent); }
     .popup-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--cs-border); padding-top: 12px; gap: 8px; }
     .popup-footer-actions { display: inline-flex; align-items: center; gap: 4px; flex: none; }
     .hint { font-size: 11px; color: var(--cs-muted); }
@@ -94,6 +96,7 @@
         <button id="scan-page" data-i18n="popupReconnect">重连并显示按钮</button>
         <button id="multi-qa-select" data-i18n="popupMultiQa">多问答选择导出</button>
       </div>
+      <button id="toggle-minimap" class="minimap-toggle" data-i18n="popupToggleMinimap">展开/收起对话大纲</button>
     </div>
     <div class="popup-footer">
       <span class="hint">每条 AI 回复末尾会自动出现胶囊按钮</span>

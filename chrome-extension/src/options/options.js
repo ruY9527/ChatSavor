@@ -49,6 +49,12 @@
       if ($('customCardTheme')) {
         $('customCardTheme').value = prefs.customCardTheme ? JSON.stringify(prefs.customCardTheme, null, 2) : '';
       }
+      if ($('minimapEnabled')) $('minimapEnabled').checked = prefs.minimapEnabled !== false && prefs.minimapEnabled !== 'false' && prefs.minimapEnabled !== '0';
+      if ($('minimapMinTurns')) {
+        var mt = parseInt(prefs.minimapMinTurns, 10);
+        $('minimapMinTurns').value = String(isFinite(mt) && mt >= 1 ? Math.min(99, mt) : 3);
+      }
+      if ($('minimapDefaultExpanded')) $('minimapDefaultExpanded').checked = prefs.minimapDefaultExpanded === true || prefs.minimapDefaultExpanded === 'true' || prefs.minimapDefaultExpanded === '1';
       if (globalThis.ChatSavorI18n) {
         globalThis.ChatSavorI18n.setLang(prefs.lang || 'auto');
         globalThis.ChatSavorI18n.applyToDocument(document);
@@ -110,6 +116,9 @@
       localStorage.setItem('chatsavor_redactWords', p.redactWords || '');
       localStorage.setItem('chatsavor_quickAction', p.quickAction || 'copy-md');
       localStorage.setItem('chatsavor_lang', p.lang || 'auto');
+      localStorage.setItem('chatsavor_minimapEnabled', p.minimapEnabled === false ? 'false' : 'true');
+      localStorage.setItem('chatsavor_minimapMinTurns', String(p.minimapMinTurns == null ? 3 : p.minimapMinTurns));
+      localStorage.setItem('chatsavor_minimapDefaultExpanded', p.minimapDefaultExpanded ? 'true' : 'false');
     } catch (ignored) {}
   }
 
@@ -301,6 +310,13 @@
       lang: $('lang') ? $('lang').value : (prefs.lang || 'auto'),
       activeVaultProfile: prefs.activeVaultProfile || '',
       customCardTheme: parsedCardTheme,
+      minimapEnabled: $('minimapEnabled') ? $('minimapEnabled').checked : (prefs.minimapEnabled !== false),
+      minimapMinTurns: (function() {
+        var raw = $('minimapMinTurns') ? parseInt($('minimapMinTurns').value, 10) : 3;
+        if (!isFinite(raw)) raw = 3;
+        return Math.max(1, Math.min(99, raw));
+      })(),
+      minimapDefaultExpanded: $('minimapDefaultExpanded') ? $('minimapDefaultExpanded').checked : false,
     });
     Object.keys(templ).forEach(function(key) { prefs[key] = templ[key]; });
     // chrome.storage.local is the single cross-context source of truth.
@@ -315,6 +331,12 @@
   $('save').addEventListener('click', saveAllPrefs);
   if ($('saveTemplates')) $('saveTemplates').addEventListener('click', saveAllPrefs);
   if ($('savePrivacy')) $('savePrivacy').addEventListener('click', saveAllPrefs);
+  // Chat Minimap settings apply immediately without waiting for the Save button.
+  ['minimapEnabled', 'minimapMinTurns', 'minimapDefaultExpanded'].forEach(function(id) {
+    var control = $(id);
+    if (!control) return;
+    control.addEventListener('change', function() { saveAllPrefs(); });
+  });
   if ($('exportCardTheme')) $('exportCardTheme').addEventListener('click', function() {
     try {
       var themeObj = parseCustomCardThemeInput() || {};

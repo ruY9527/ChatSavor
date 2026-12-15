@@ -318,7 +318,7 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
   // ── Phase 6: global shortcuts + selection context menu ──
   // Both surfaces dispatch the very same content-script commands the popup uses, so
   // there is exactly one conversion path and one error path.
-  var COMMAND_MAP = { 'convert-latest': 'LATEST', 'open-multi-qa': 'OPEN_MULTI_QA' };
+  var COMMAND_MAP = { 'convert-latest': 'LATEST', 'open-multi-qa': 'OPEN_MULTI_QA', 'toggle-minimap': 'TOGGLE_MINIMAP' };
   var SELECTION_MENU_ID = 'chatsavor-convert-selection';
 
   function activeTab() {

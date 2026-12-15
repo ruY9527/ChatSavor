@@ -22,7 +22,7 @@
       var w = window;
       var base = ctx.dom || w.ChatSavorDOM;
       var userSel = '[data-role="user"], [data-message-author-role="user"], [class*="user-message"]';
-      var exclSel = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-rulepicker-host, form, footer, nav, aside, textarea, input, select, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"]';
+      var exclSel = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-rulepicker-host, .ai-saver-minimap-host, form, footer, nav, aside, textarea, input, select, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"]';
       function allowed(el) {
         if (!el || !ctx.isVisible(el)) return false;
         if (el.closest && (el.closest(THINKING_SEL) || el.closest(userSel) || el.closest(exclSel))) return false;

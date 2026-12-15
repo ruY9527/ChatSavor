@@ -8,7 +8,8 @@ globalThis.ChatSavorConnection = function(api) {
     if (!response || !response.ok || !status) return false;
     // All supported pages — including generic — register an adapter now.
     return status.version === manifest.version && status.coreReady && status.markdownReady && !!status.adapter &&
-      status.multiQaReady !== false && (command !== 'OPEN_MULTI_QA' || status.multiQaReady === true);
+      status.multiQaReady !== false && (command !== 'OPEN_MULTI_QA' || status.multiQaReady === true) &&
+      (command !== 'TOGGLE_MINIMAP' || status.minimapReady === true);
   }
 
   async function execute(tabId, payload) {

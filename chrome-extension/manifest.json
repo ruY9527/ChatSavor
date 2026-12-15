@@ -56,6 +56,10 @@
     "open-multi-qa": {
       "suggested_key": { "default": "Alt+Shift+M" },
       "description": "打开多问答选择与导出工作台"
+    },
+    "toggle-minimap": {
+      "suggested_key": { "default": "Alt+Shift+O" },
+      "description": "展开/收起页内对话导航大纲"
     }
   },
   "content_scripts": [
@@ -123,6 +127,8 @@
         "src/content/core.js",
         "src/content/multi-qa-model.js",
         "src/content/multi-qa-picker.js",
+        "src/lib/minimap-store.js",
+        "src/content/chat-minimap.js",
         "src/content/platform-base.js",
         "src/content/content.js",
         "src/content/rule-picker.js",

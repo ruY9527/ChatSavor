@@ -48,6 +48,6 @@
       return res;
     },
     minTextLength: 2,
-    excludedSelector: '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"]',
+    excludedSelector: '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-minimap-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"]',
   });
 })();

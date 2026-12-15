@@ -186,6 +186,20 @@
         <div class="setting-text"><div class="title">启用本地历史记录</div><div class="desc">在本地 IndexedDB 归档导出记录，可随时关闭</div></div>
         <label class="switch"><input type="checkbox" id="historyEnabled"><span class="switch-slider" aria-hidden="true"></span></label>
       </div>
+
+      <div class="card-group-title">页内对话导航大纲（Chat Minimap）</div>
+      <div class="setting-row">
+        <div class="setting-text"><div class="title">启用页内对话大纲</div><div class="desc">长对话右侧自动浮现极简刻度导航条，支持搜索、筛选、星标与一键导出</div></div>
+        <label class="switch"><input type="checkbox" id="minimapEnabled" aria-label="启用页内对话大纲"><span class="switch-slider" aria-hidden="true"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-text"><div class="title">自动显示的最小轮次</div><div class="desc">对话问答达到该轮次后自动显示刻度条；设为 1 表示始终显示，短对话可随时用快捷键 Alt+Shift+O 强制呼出</div></div>
+        <input type="number" id="minimapMinTurns" min="1" max="99" step="1" value="3" aria-label="自动显示的最小轮次" style="width:84px;font-size:13px;padding:7px 9px;border:1px solid var(--cs-border);border-radius:7px;background:var(--cs-bg);color:var(--cs-text)">
+      </div>
+      <div class="setting-row">
+        <div class="setting-text"><div class="title">默认展开大纲面板</div><div class="desc">达到显示阈值时直接展开右侧大纲卡片；关闭时默认保持极简刻度条</div></div>
+        <label class="switch"><input type="checkbox" id="minimapDefaultExpanded" aria-label="默认展开大纲面板"><span class="switch-slider" aria-hidden="true"></span></label>
+      </div>
       <div class="setting-row">
         <div class="setting-text"><div class="title">PDF 页脚样式 & 自定义文字</div></div>
         <div class="row">

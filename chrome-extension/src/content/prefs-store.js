@@ -31,6 +31,9 @@ window.ChatSavorPrefs = (function() {
     lang: 'auto',
     wideModal: false,
     customCardTheme: null,
+    minimapEnabled: true,
+    minimapMinTurns: 3,
+    minimapDefaultExpanded: false,
   };
 
   var cached = {};

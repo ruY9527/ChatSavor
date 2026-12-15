@@ -81,6 +81,34 @@
     try { return !!(el && el.querySelector && el.querySelector('img, svg')); } catch (ignored) { return false; }
   }
 
+  function hasTableMarkup(el) {
+    try { return !!(el && el.querySelector && el.querySelector('table')); } catch (ignored) { return false; }
+  }
+
+  // Lightweight in-reply outline source for the Chat Minimap sub-outline.
+  // Only visible h2/h3 headings are returned (at most 20) and the DOM is never mutated.
+  function extractHeadings(assistantEl) {
+    if (!assistantEl || typeof assistantEl.querySelectorAll !== 'function') return [];
+    var nodes;
+    try { nodes = assistantEl.querySelectorAll('h2, h3'); } catch (ignored) { return []; }
+    var result = [];
+    for (var i = 0; i < nodes.length && result.length < 20; i++) {
+      var node = nodes[i];
+      if (!node) continue;
+      if (node.closest && node.closest('.ai-saver-minimap-host, .ai-saver-host, .ai-saver-modal-host, .ai-saver-select-host, .ai-saver-multiqa-host, [hidden], [aria-hidden="true"]')) continue;
+      var view = node.ownerDocument && node.ownerDocument.defaultView;
+      if (view && typeof view.getComputedStyle === 'function') {
+        var style = view.getComputedStyle(node);
+        if (style && (style.display === 'none' || style.visibility === 'hidden')) continue;
+      }
+      var text = String(node.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      var level = node.tagName && /^H([23])$/i.test(node.tagName) ? Number(node.tagName.charAt(1)) : 2;
+      result.push({ level: level, text: text, element: node });
+    }
+    return result;
+  }
+
   function collectQAItems(adapter) {
     if (!adapter) return [];
     var turns = typeof adapter.getTurns === 'function' ? adapter.getTurns() : [];
@@ -116,7 +144,8 @@
         hasThinking: !!scope.querySelector('[class*="thinking"], [class*="reasoning"], [data-testid*="thinking"]'),
         hasCode: hasCodeMarkup(turn.element),
         hasMath: hasMathMarkup(turn.element, answerText),
-        hasImage: hasImageMarkup(turn.element)
+        hasImage: hasImageMarkup(turn.element),
+        hasTable: hasTableMarkup(turn.element)
       });
     });
     return items;
@@ -356,7 +385,8 @@
   }
 
   window.ChatSavorMultiQAModel = {
-    collectQAItems: collectQAItems, extractQAItem: extractQAItem,
+    collectQAItems: collectQAItems, buildQAItems: collectQAItems, extractQAItem: extractQAItem,
+    extractHeadings: extractHeadings,
     composeMultiQAMarkdown: composeMultiQAMarkdown, buildSplitZip: buildSplitZip,
     buildSplitZipAsync: buildSplitZipAsync, buildSplitFilesAsync: buildSplitFilesAsync,
     loadPrefs: loadPrefs, savePrefs: savePrefs

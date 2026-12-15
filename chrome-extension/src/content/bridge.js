@@ -3,7 +3,7 @@
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
   var SCRIPT_VERSION = '2.2.0';
-  if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true) {
+  if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
     return;
@@ -42,6 +42,8 @@
       coreReady: !!window.ChatSavorCore,
       markdownReady: !!window.ChatSavorMarkdown,
       multiQaReady: !!(window.ChatSavorMultiQAModel && window.ChatSavorMultiQAPicker),
+      minimapReady: !!window.ChatSavorMinimap,
+      minimapOpen: !!(window.ChatSavorMinimap && typeof window.ChatSavorMinimap.isOpen === 'function' && window.ChatSavorMinimap.isOpen()),
       adapter: adapter ? adapter.platform : null,
       responseCount: responses.length,
       buttonCount: window.ChatSavorDOM ? window.ChatSavorDOM.queryAll('.ai-saver-host').length : document.querySelectorAll('.ai-saver-host').length,
@@ -216,6 +218,17 @@
       var opened = window.ChatSavorMultiQAPicker.open(adapter);
       return { ok: true, multiQaOpen: true, count: opened.count, status: status() };
     }
+    if (command === 'TOGGLE_MINIMAP') {
+      if (!window.ChatSavorMinimap) throw new Error('对话大纲模块尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
+      var minimapResult = window.ChatSavorMinimap.toggle();
+      return {
+        ok: true,
+        minimapOpen: !!(window.ChatSavorMinimap.isOpen && window.ChatSavorMinimap.isOpen()),
+        minimapVisible: !!(window.ChatSavorMinimap.isVisible && window.ChatSavorMinimap.isVisible()),
+        minimapResult: minimapResult,
+        status: status()
+      };
+    }
     if (command === 'START_RULE_PICKER') {
       if (!window.ChatSavorRulePicker) throw new Error('规则拾取器尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
       if (window.ChatSavorRulePicker.isOpen()) window.ChatSavorRulePicker.close();
@@ -299,7 +312,13 @@
   window.ChatSavorBridge = {
     version: SCRIPT_VERSION,
     supportsMultiQA: true,
-    register: function(value) { adapter = value; },
+    supportsMinimap: true,
+    register: function(value) {
+      adapter = value;
+      if (window.ChatSavorMinimap && typeof window.ChatSavorMinimap.attach === 'function') {
+        try { window.ChatSavorMinimap.attach(value); } catch (ignored) { recordError(ignored); }
+      }
+    },
     status: status,
     handle: handle,
     recordError: recordError,
@@ -309,6 +328,10 @@
       if (cleanupObserver) cleanupObserver.disconnect();
       clearSelectMode();
       if (window.ChatSavorMultiQAPicker) window.ChatSavorMultiQAPicker.close();
+      if (window.ChatSavorMinimap && typeof window.ChatSavorMinimap.dispose === 'function') {
+        try { window.ChatSavorMinimap.dispose(); } catch (ignored) {}
+      }
+      adapter = null;
       window.removeEventListener('error', onScriptError);
       try { chrome.runtime.onMessage.removeListener(onMessage); } catch (ignored) {}
     }

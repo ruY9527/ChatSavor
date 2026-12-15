@@ -116,6 +116,12 @@
   document.getElementById('multi-qa-select').addEventListener('click', function() {
     run(async function() { await command('OPEN_MULTI_QA'); window.close(); });
   });
+  var toggleMinimap = document.getElementById('toggle-minimap');
+  if (toggleMinimap) {
+    toggleMinimap.addEventListener('click', function() {
+      run(async function() { await command('TOGGLE_MINIMAP'); window.close(); });
+    });
+  }
   var rulePickerBtn = document.getElementById('start-rule-picker');
   if (rulePickerBtn) {
     rulePickerBtn.addEventListener('click', function() {
