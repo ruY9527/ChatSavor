@@ -99,7 +99,8 @@ globalThis.ChatSavorConnection = function(api) {
     }));
     function score(item) {
       var status = item.response.status;
-      return (options.command === 'SELECTION' && status.selectionAvailable ? 1000000 : 0) +
+      var preferSel = options.command === 'SELECTION' || options.command === 'CAPTURE_SELECTION_FOR_BASKET';
+      return (preferSel && status.selectionAvailable ? 1000000 : 0) +
         (status.responseCount || 0) * 1000 + (status.buttonCount || 0) * 10 + (status.adapter && status.adapter !== 'generic' ? 1 : 0);
     }
     ready.sort(function(a, b) { return score(b) - score(a) || a.frameId - b.frameId; });

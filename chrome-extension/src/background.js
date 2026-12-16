@@ -1,5 +1,5 @@
 // Restore already-open supported tabs after install/reload; never reload the web page.
-if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-vault.js');
+if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-vault.js', 'lib/basket-store.js');
 (function() {
   'use strict';
   var manifest = chrome.runtime.getManifest();
@@ -85,10 +85,12 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
   chrome.runtime.onInstalled.addListener(function() {
     // Rebuild the selection menu on every install/update so ids never duplicate.
     ensureSelectionMenu();
+    syncSidePanelBehavior();
     return restoreOpenTabs(true);
   });
   chrome.runtime.onStartup.addListener(function() {
     ensureSelectionMenu();
+    syncSidePanelBehavior();
     return restoreOpenTabs(false);
   });
   chrome.tabs.onUpdated.addListener(function(tabId, change, tab) {
@@ -313,13 +315,118 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       getReport(message.tabId, sendResponse);
       return true; // keep the message channel open for async storage.session reads
     }
+    if (message && message.type === 'CHATSAVOR_BASKET_ADD') {
+      var store = globalThis.ChatSavorBasketStore;
+      if (!store || typeof store.addItem !== 'function') {
+        sendResponse({ ok: false, error: 'basket store unavailable' });
+        return true;
+      }
+      var item = Object.assign({}, message.item || {});
+      if (sender && sender.tab) {
+        if (!item.tabId && typeof sender.tab.id === 'number') item.tabId = sender.tab.id;
+        if (!item.sourceUrl && sender.tab.url) item.sourceUrl = sender.tab.url;
+        if (!item.title && sender.tab.title) item.title = sender.tab.title;
+      }
+      store.addItem(item, message.basketId).then(function(res) {
+        sendResponse(res);
+      }).catch(function(err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+      });
+      return true;
+    }
+    if (message && message.type === 'CHATSAVOR_BASKET_CAPTURE_ACTIVE') {
+      captureTabToBasket(message.tabId, message.captureMode || 'latest', message.basketId).then(function(res) {
+        sendResponse(res);
+      }).catch(function(err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+      });
+      return true;
+    }
+    if (message && message.type === 'CHATSAVOR_OPEN_SIDEPANEL') {
+      openSidePanelForWindow(message.windowId, message.tabId).then(function(res) {
+        sendResponse(res);
+      }).catch(function(err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+      });
+      return true;
+    }
+    if (message && message.type === 'CHATSAVOR_SET_SIDEPANEL_BEHAVIOR') {
+      applySidePanelBehavior(message.openOnActionClick === true).then(function(ok) {
+        sendResponse({ ok: ok });
+      });
+      return true;
+    }
   });
 
-  // ── Phase 6: global shortcuts + selection context menu ──
+  // ── Phase 6: global shortcuts + selection context menu + Side Panel ──
   // Both surfaces dispatch the very same content-script commands the popup uses, so
   // there is exactly one conversion path and one error path.
   var COMMAND_MAP = { 'convert-latest': 'LATEST', 'open-multi-qa': 'OPEN_MULTI_QA', 'toggle-minimap': 'TOGGLE_MINIMAP' };
   var SELECTION_MENU_ID = 'chatsavor-convert-selection';
+  var BASKET_MENU_ID = 'chatsavor-add-to-basket';
+
+  function applySidePanelBehavior(openOnActionClick) {
+    try {
+      if (chrome.sidePanel && typeof chrome.sidePanel.setPanelBehavior === 'function') {
+        return Promise.resolve(chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: openOnActionClick === true }))
+          .then(function() { return true; })
+          .catch(function() { return false; });
+      }
+    } catch (ignored) {}
+    return Promise.resolve(false);
+  }
+
+  function syncSidePanelBehavior() {
+    try {
+      if (!chrome.storage || !chrome.storage.local || !chrome.storage.local.get) return;
+      chrome.storage.local.get('prefs', function(res) {
+        var parsed = {};
+        try { parsed = typeof res.prefs === 'string' ? (JSON.parse(res.prefs || '{}') || {}) : (res.prefs || {}); } catch (ignored) {}
+        applySidePanelBehavior(parsed.sidePanelActionClick === true);
+      });
+    } catch (ignored) {}
+  }
+
+  async function openSidePanelForWindow(windowId, tabId) {
+    if (!chrome.sidePanel || typeof chrome.sidePanel.open !== 'function') {
+      return { ok: false, error: '当前浏览器版本不支持 Chrome Side Panel API。' };
+    }
+    var targetWin = windowId;
+    if (!targetWin) {
+      var tab = await activeTab();
+      targetWin = tab && tab.windowId;
+      if (!tabId && tab) tabId = tab.id;
+    }
+    if (!targetWin && !tabId) return { ok: false, error: '未找到可打开侧边栏的窗口。' };
+    await chrome.sidePanel.open(targetWin ? { windowId: targetWin } : { tabId: tabId });
+    return { ok: true };
+  }
+
+  async function captureTabToBasket(explicitTabId, captureMode, basketId) {
+    var store = globalThis.ChatSavorBasketStore;
+    if (!store || typeof store.addItem !== 'function') return { ok: false, error: '知识篮模块未加载。' };
+    var tab = null;
+    if (explicitTabId && chrome.tabs && typeof chrome.tabs.get === 'function') {
+      try { tab = await chrome.tabs.get(explicitTabId); } catch (ignored) {}
+    }
+    if (!tab) tab = await activeTab();
+    if (!tab || !tab.id || !/^https?:\/\//.test(tab.url || '')) {
+      return { ok: false, error: '请先切换到支持的 AI 对话网页再抓取。' };
+    }
+    var cmd = captureMode === 'selection'
+      ? 'CAPTURE_SELECTION_FOR_BASKET'
+      : (captureMode === 'digest' ? 'CAPTURE_DIGEST_FOR_BASKET' : 'CAPTURE_LATEST_FOR_BASKET');
+    var response = await connection.connect(tab.id, { command: cmd, force: captureMode === 'selection' });
+    if (!response || !response.ok || !response.captured || !response.captured.markdown) {
+      return { ok: false, error: (response && response.error) || '未提取到可收入知识篮的内容。' };
+    }
+    var item = Object.assign({}, response.captured, {
+      tabId: tab.id,
+      sourceUrl: response.captured.sourceUrl || tab.url || '',
+      title: response.captured.title || tab.title || '未命名回答',
+    });
+    return store.addItem(item, basketId);
+  }
 
   function activeTab() {
     return chrome.tabs.query({ active: true, currentWindow: true }).then(function(tabs) {
@@ -363,11 +470,22 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         title: '使用 ChatSavor 转换选中内容',
         contexts: ['selection'],
       }, function() { void chrome.runtime.lastError; });
+      chrome.contextMenus.create({
+        id: BASKET_MENU_ID,
+        title: '将选中内容收入 ChatSavor 知识篮',
+        contexts: ['selection'],
+      }, function() { void chrome.runtime.lastError; });
     } catch (ignored) {}
   }
 
   if (chrome.commands && chrome.commands.onCommand && chrome.commands.onCommand.addListener) {
     chrome.commands.onCommand.addListener(function(command) {
+      if (command === 'open-sidepanel') {
+        openSidePanelForWindow().catch(function(error) {
+          console.warn('[ChatSavor] open-sidepanel failed:', String(error && error.message || error));
+        });
+        return;
+      }
       var mapped = COMMAND_MAP[command];
       if (!mapped) return;
       activeTab().then(function(tab) {
@@ -379,13 +497,46 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
 
   if (chrome.contextMenus && chrome.contextMenus.onClicked && chrome.contextMenus.onClicked.addListener) {
     chrome.contextMenus.onClicked.addListener(function(info, tab) {
-      if (!info || info.menuItemId !== SELECTION_MENU_ID) return;
+      if (!info) return;
       var tabId = tab && tab.id;
+      if (info.menuItemId === BASKET_MENU_ID) {
+        captureTabToBasket(tabId, 'selection').then(function(res) {
+          if (res && res.ok) return;
+          var fallbackText = info.selectionText && String(info.selectionText).trim();
+          var store = globalThis.ChatSavorBasketStore;
+          if (fallbackText && store && typeof store.addItem === 'function') {
+            var host = 'Web';
+            try { host = new URL(tab && tab.url || '').hostname || 'Web'; } catch (ignored) {}
+            return store.addItem({
+              platform: host,
+              title: (tab && tab.title) || '选中片段',
+              sourceUrl: (tab && tab.url) || '',
+              tabId: tabId || null,
+              markdown: fallbackText,
+              captureType: 'selection',
+            });
+          }
+        }).catch(function(error) {
+          console.warn('[ChatSavor] basket context menu failed:', String(error && error.message || error));
+        });
+        return;
+      }
+      if (info.menuItemId !== SELECTION_MENU_ID) return;
       // The click itself grants activeTab, so force-inject the content scripts on pages
       // outside the static match list before dispatching the selection conversion.
       dispatchCommand(tabId, 'SELECTION', { force: true }).catch(function(error) {
         console.warn('[ChatSavor] context menu failed:', String(error && error.message || error));
       });
+    });
+  }
+
+  if (chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
+    chrome.storage.onChanged.addListener(function(changes, area) {
+      if (area !== 'local' || !changes || !changes.prefs) return;
+      var next = changes.prefs.newValue;
+      var parsed = {};
+      try { parsed = typeof next === 'string' ? (JSON.parse(next || '{}') || {}) : (next || {}); } catch (ignored) {}
+      applySidePanelBehavior(parsed.sidePanelActionClick === true);
     });
   }
 })();

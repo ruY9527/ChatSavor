@@ -116,6 +116,43 @@
   document.getElementById('multi-qa-select').addEventListener('click', function() {
     run(async function() { await command('OPEN_MULTI_QA'); window.close(); });
   });
+  var openSidepanel = document.getElementById('open-sidepanel');
+  if (openSidepanel) {
+    openSidepanel.addEventListener('click', function() {
+      run(async function() {
+        if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && tab && tab.windowId) {
+          await chrome.sidePanel.open({ windowId: tab.windowId });
+          window.close();
+          return;
+        }
+        if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+          var res = await chrome.runtime.sendMessage({
+            type: 'CHATSAVOR_OPEN_SIDEPANEL',
+            windowId: tab && tab.windowId,
+            tabId: tab && tab.id,
+          });
+          if (res && res.ok) { window.close(); return; }
+        }
+        chrome.tabs.create({ url: chrome.runtime.getURL('src/sidepanel/sidepanel.html?expanded=1') });
+        window.close();
+      });
+    });
+  }
+  var basketCountBadge = document.getElementById('basket-count-badge');
+  if (basketCountBadge && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+    try {
+      chrome.storage.local.get('chatsavor_baskets_v1', function(res) {
+        var st = res && res.chatsavor_baskets_v1;
+        if (!st || !Array.isArray(st.baskets)) return;
+        var active = st.baskets.find(function(b) { return b.id === st.activeBasketId; }) || st.baskets[0];
+        var cnt = active && Array.isArray(active.items) ? active.items.length : 0;
+        if (cnt > 0) {
+          basketCountBadge.textContent = String(cnt);
+          basketCountBadge.hidden = false;
+        }
+      });
+    } catch (ignored) {}
+  }
   var toggleMinimap = document.getElementById('toggle-minimap');
   if (toggleMinimap) {
     toggleMinimap.addEventListener('click', function() {

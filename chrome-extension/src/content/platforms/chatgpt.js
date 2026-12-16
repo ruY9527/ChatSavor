@@ -29,7 +29,7 @@
   var ASSISTANT_SELECTOR = MESSAGE_SELECTOR + ', ' + UNIT_SELECTOR + ', ' + BODY_SELECTOR + ', h4[data-conversation-role="assistant"], h5[data-conversation-role="assistant"]';
   var TURN_SELECTOR = '[data-testid^="conversation-turn-"], article[data-turn]';
   var USER_SELECTOR = '[data-message-author-role="user"], [data-turn="user"], [data-message-role="user"], [data-content-search-unit-key$=":user"], [data-chatgpt-search-unit-key$=":user"], [data-user-message-bubble]';
-  var EXCLUDED_SELECTOR = '[data-testid="composer"], #prompt-textarea, [contenteditable="true"], [role="textbox"], footer, .ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host';
+  var EXCLUDED_SELECTOR = '[data-testid="composer"], #prompt-textarea, [contenteditable="true"], [role="textbox"], footer, .ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-minimap-host, .ai-saver-highlight-popover-host';
   var STOP_TOKENS = [
     'stop generating',
     'stop response',

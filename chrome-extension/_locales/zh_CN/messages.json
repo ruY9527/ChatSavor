@@ -21,5 +21,11 @@
   "navPrivacy": { "message": "隐私脱敏与站点规则" },
   "navKb": { "message": "离线知识库" },
   "navBackup": { "message": "备份与恢复" },
-  "savePrefs": { "message": "保存偏好设置" }
+  "savePrefs": { "message": "保存偏好设置" },
+  "optionsHighlighterTitle": { "message": "启用划词高亮与批注" },
+  "optionsHighlighterDesc": { "message": "在 AI 回复中选中文字即可高亮、写批注、生成金句卡片或复制片段，并联动大纲导出精华摘要" },
+  "popupExportDigest": { "message": "导出精华" },
+  "cmdOpenSidepanel": { "message": "打开 ChatSavor 伴随式知识篮侧边栏" },
+  "popupOpenSidepanel": { "message": "打开知识篮 / 多模型对比" },
+  "sidepanelTitle": { "message": "知识篮" }
 }

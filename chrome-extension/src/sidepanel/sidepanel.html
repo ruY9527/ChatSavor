@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChatSavor 伴随式知识篮</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="sp-app" id="sp-app">
+    <header class="sp-header">
+      <div class="sp-header-top">
+        <div class="sp-brand">
+          <span class="sp-brand-icon" aria-hidden="true">🧺</span>
+          <h1 data-i18n="sidepanelTitle">知识篮</h1>
+          <span id="sp-item-count" class="sp-count-pill">0</span>
+        </div>
+        <div class="sp-header-actions">
+          <button id="sp-popout-btn" class="sp-icon-btn" title="在大标签页中展开对比" aria-label="大屏对比">↗</button>
+          <button id="sp-options-btn" class="sp-icon-btn" title="打开设置与知识库" aria-label="设置">⚙</button>
+        </div>
+      </div>
+
+      <div class="sp-basket-bar">
+        <select id="sp-basket-select" class="sp-select" aria-label="切换知识篮"></select>
+        <button id="sp-basket-new" class="sp-mini-btn" title="新建知识篮" data-i18n="sidepanelNewBasket">＋新建</button>
+        <button id="sp-basket-rename" class="sp-mini-btn" title="重命名当前知识篮">✎</button>
+        <button id="sp-basket-clear" class="sp-mini-btn" title="清空当前篮子条目">清空</button>
+        <button id="sp-basket-delete" class="sp-mini-btn sp-danger-btn" title="删除当前知识篮">✕</button>
+      </div>
+
+      <div class="sp-toolbar-row">
+        <div class="sp-mode-tabs" role="tablist" aria-label="工作模式">
+          <button id="sp-mode-compare" class="sp-mode-tab active" role="tab" aria-selected="true" data-mode="compare" data-i18n="sidepanelModeCompare">⚖ 多模型对比</button>
+          <button id="sp-mode-collection" class="sp-mode-tab" role="tab" aria-selected="false" data-mode="collection" data-i18n="sidepanelModeCollection">📚 专题合集</button>
+        </div>
+      </div>
+
+      <div class="sp-capture-bar">
+        <button id="sp-capture-latest" class="sp-primary-btn" data-i18n="sidepanelCaptureLatest">＋ 抓取当前页最新回复</button>
+        <button id="sp-capture-selection" class="sp-secondary-btn" title="抓取当前页面已选中的文字" data-i18n="sidepanelCaptureSelection">抓选区</button>
+        <button id="sp-capture-digest" class="sp-secondary-btn" title="抓取当前对话的划词高亮精华" data-i18n="sidepanelCaptureDigest">抓精华</button>
+      </div>
+    </header>
+
+    <div id="sp-toast" class="sp-toast" role="status" aria-live="polite" hidden></div>
+
+    <main class="sp-main" id="sp-main">
+      <!-- Empty state -->
+      <section id="sp-empty-state" class="sp-empty" hidden>
+        <div class="sp-empty-icon">🧺</div>
+        <h2 data-i18n="sidepanelEmptyTitle">知识篮还是空的</h2>
+        <p data-i18n="sidepanelEmptyDesc">在 ChatGPT、Claude、DeepSeek、Gemini 等页面点击回复旁的「🧺 入篮」、划词入篮，或直接点上方「抓取当前页最新回复」，跨标签页收集并横向对比多个模型回答。</p>
+      </section>
+
+      <!-- Compare mode metadata & summary -->
+      <section id="sp-compare-panel" class="sp-section" hidden>
+        <div class="sp-card sp-prompt-card">
+          <label class="sp-label" for="sp-topic-prompt" data-i18n="sidepanelBenchmarkPrompt">评测基准问题（共同提问）</label>
+          <textarea id="sp-topic-prompt" class="sp-textarea" rows="2" placeholder="自动取首个入篮条目的提问，也可在此手动编辑..."></textarea>
+        </div>
+
+        <div id="sp-matrix-card" class="sp-card sp-matrix-card" hidden>
+          <div class="sp-section-head">
+            <span class="sp-section-title" data-i18n="sidepanelMetricsMatrix">📊 客观指标与评分总览</span>
+          </div>
+          <div class="sp-table-wrap">
+            <table class="sp-matrix-table">
+              <thead>
+                <tr>
+                  <th>模型</th>
+                  <th>评分</th>
+                  <th>标签</th>
+                  <th>字数</th>
+                  <th>代码</th>
+                  <th>公式</th>
+                  <th>表格</th>
+                  <th>引用</th>
+                </tr>
+              </thead>
+              <tbody id="sp-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="sp-consensus-card" class="sp-card sp-consensus-card" hidden>
+          <div class="sp-section-head">
+            <span class="sp-section-title" data-i18n="sidepanelConsensusTitle">🔍 共识与差异要点（本地分析）</span>
+            <label class="sp-inline-check">
+              <input type="checkbox" id="sp-diff-highlight-toggle">
+              <span data-i18n="sidepanelDiffHighlight">高亮共识/差异词</span>
+            </label>
+          </div>
+          <div id="sp-consensus-chips" class="sp-chip-row"></div>
+          <div class="sp-split-controls">
+            <label class="sp-inline-check">
+              <input type="checkbox" id="sp-split-view-toggle">
+              <span data-i18n="sidepanelSplitView">双模型并排精读</span>
+            </label>
+            <div id="sp-split-pickers" class="sp-split-pickers" hidden>
+              <select id="sp-split-left-select" class="sp-select sp-select-sm" aria-label="左侧对比模型"></select>
+              <span class="sp-vs-badge">VS</span>
+              <select id="sp-split-right-select" class="sp-select sp-select-sm" aria-label="右侧对比模型"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="sp-split-view" class="sp-split-view" hidden>
+          <div class="sp-split-col">
+            <div id="sp-split-left-head" class="sp-split-col-head"></div>
+            <div id="sp-split-left-body" class="sp-md-preview"></div>
+          </div>
+          <div class="sp-split-col">
+            <div id="sp-split-right-head" class="sp-split-col-head"></div>
+            <div id="sp-split-right-body" class="sp-md-preview"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collection filter bar -->
+      <section id="sp-collection-bar" class="sp-filter-bar" hidden>
+        <div id="sp-platform-filters" class="sp-chip-row"></div>
+      </section>
+
+      <!-- Items list -->
+      <section id="sp-items-list" class="sp-items-list" aria-label="已收集条目"></section>
+
+      <!-- Overall conclusion -->
+      <section id="sp-conclusion-panel" class="sp-card sp-conclusion-card" hidden>
+        <label class="sp-label" for="sp-overall-conclusion" id="sp-conclusion-label">综合评审结论</label>
+        <textarea id="sp-overall-conclusion" class="sp-textarea" rows="3" placeholder="写下你的最终结论、选型建议或专题导语（将自动写入导出报告）..."></textarea>
+      </section>
+    </main>
+
+    <footer class="sp-footer" id="sp-footer">
+      <div class="sp-export-opts">
+        <label class="sp-inline-check">
+          <input type="checkbox" id="sp-opt-redact">
+          <span data-i18n="sidepanelOptRedact">隐私脱敏</span>
+        </label>
+        <label class="sp-inline-check">
+          <input type="checkbox" id="sp-opt-thinking">
+          <span data-i18n="sidepanelOptThinking">含思考过程</span>
+        </label>
+        <label class="sp-inline-check" id="sp-opt-fullbody-wrap">
+          <input type="checkbox" id="sp-opt-fullbody" checked>
+          <span data-i18n="sidepanelOptFullBody">含完整原文</span>
+        </label>
+      </div>
+      <div class="sp-export-btns">
+        <button id="sp-export-copy" class="sp-exp-btn sp-exp-primary" data-i18n="sidepanelExportCopy">📋 复制报告</button>
+        <button id="sp-export-md" class="sp-exp-btn">.md</button>
+        <button id="sp-export-docx" class="sp-exp-btn">.docx</button>
+        <button id="sp-export-pdf" class="sp-exp-btn">PDF</button>
+        <button id="sp-export-slides" class="sp-exp-btn">幻灯片</button>
+        <button id="sp-export-card" class="sp-exp-btn">长图</button>
+        <button id="sp-export-vault" class="sp-exp-btn" data-i18n="sidepanelExportVault">存本地库</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Shared offline libraries -->
+  <script src="../lib/i18n.js"></script>
+  <script src="../lib/marked.js"></script>
+  <script src="../lib/katex.js"></script>
+  <script src="../lib/syntax-highlight.js"></script>
+  <script src="../lib/turndown.js"></script>
+  <script src="../content/markdown.js"></script>
+  <script src="../lib/zip.js"></script>
+  <script src="../lib/omml.js"></script>
+  <script src="../lib/docx-builder.js"></script>
+  <script src="../lib/slides-builder.js"></script>
+  <script src="../lib/card-image.js"></script>
+  <script src="../lib/redactor.js"></script>
+  <script src="../lib/history-db.js"></script>
+  <script src="../content/export-runner.js"></script>
+  <script src="../lib/basket-store.js"></script>
+  <script src="../lib/compare-report-builder.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

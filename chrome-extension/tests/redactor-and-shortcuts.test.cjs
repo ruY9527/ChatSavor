@@ -371,8 +371,9 @@ test('P6-C2 install rebuilds the selection menu and clicks dispatch SELECTION', 
   worker.listeners.installed[0]({ reason: 'install' });
   await flush(6);
   assert.equal(worker.calls.removed, 1, 'removeAll runs before create so ids never duplicate');
-  assert.equal(worker.calls.menus.length, 1);
-  const menu = worker.calls.menus[0];
+  const selectionMenus = worker.calls.menus.filter(m => m.id === 'chatsavor-convert-selection');
+  assert.equal(selectionMenus.length, 1);
+  const menu = selectionMenus[0];
   assert.equal(menu.id, 'chatsavor-convert-selection');
   assert.equal(menu.title, '使用 ChatSavor 转换选中内容');
   assert.equal(Array.from(menu.contexts).join(','), 'selection');

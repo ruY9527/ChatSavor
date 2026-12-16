@@ -1,7 +1,7 @@
 // Traverse rendered document boundaries without reading cross-origin frame contents.
 window.ChatSavorDOM = (function() {
   'use strict';
-  var OWN_UI = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-select-host, .ai-saver-select-mark, .ai-saver-rulepicker-host, .ai-saver-minimap-host';
+  var OWN_UI = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-select-host, .ai-saver-select-mark, .ai-saver-rulepicker-host, .ai-saver-minimap-host, .ai-saver-highlight-popover-host, .cs-hl-note-dot';
   var cachedRoots = null;
 
   function canHostShadow(element) {
@@ -123,6 +123,12 @@ window.ChatSavorDOM = (function() {
 
   function clone(node) {
     if (node.nodeType === 1 && node.matches(OWN_UI)) return node.ownerDocument.createDocumentFragment();
+    // Highlight wrappers are presentation-only: unwrap them so Markdown extraction keeps pure text.
+    if (node.nodeType === 1 && node.matches && node.matches('.cs-hl-mark')) {
+      var unwrapped = node.ownerDocument.createDocumentFragment();
+      contentChildren(node).forEach(function(child) { unwrapped.appendChild(clone(child)); });
+      return unwrapped;
+    }
     if (node.nodeType === 3 || node.nodeType === 8) return node.cloneNode();
     var copy = node.nodeType === 11 ? document.createDocumentFragment() : node.cloneNode(false);
     contentChildren(node).forEach(function(child) { copy.appendChild(clone(child)); });

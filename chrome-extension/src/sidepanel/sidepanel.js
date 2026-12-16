@@ -1,0 +1,903 @@
+/**
+ * ChatSavor Side Panel Companion Basket & Multi-Model Compare Controller
+ * Zero-build IIFE, exposed as window.ChatSavorSidePanel for testability.
+ */
+(function () {
+  'use strict';
+
+  var store = window.ChatSavorBasketStore;
+  var reporter = window.ChatSavorCompareReport;
+
+  var uiState = {
+    storeState: null,
+    platformFilter: '',
+    diffHighlight: false,
+    splitView: false,
+    splitLeftId: '',
+    splitRightId: '',
+    expandedIds: Object.create(null),
+    prefs: {
+      theme: 'auto',
+      lang: 'auto',
+      redaction: false,
+      redactMode: 'placeholder',
+      redactWords: '',
+      historyEnabled: true,
+      activeVaultProfile: '',
+      vaultDir: '',
+      cardTheme: 'light',
+      cardLayout: 'standard',
+    },
+    busy: false,
+  };
+
+  var toastTimer = null;
+  var metaDebounceTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function showToast(message, kind) {
+    var el = $('sp-toast');
+    if (!el) return;
+    el.textContent = String(message || '');
+    el.dataset.kind = kind || 'info';
+    el.hidden = !message;
+    if (toastTimer) clearTimeout(toastTimer);
+    if (message) {
+      toastTimer = setTimeout(function () { el.hidden = true; }, 3200);
+    }
+  }
+
+  function currentLang() {
+    if (window.ChatSavorI18n && typeof window.ChatSavorI18n.getLang === 'function') {
+      return window.ChatSavorI18n.getLang() === 'en' ? 'en' : 'zh';
+    }
+    return uiState.prefs.lang === 'en' ? 'en' : 'zh';
+  }
+
+  function activeBasket() {
+    var st = uiState.storeState;
+    if (!st || !Array.isArray(st.baskets) || !st.baskets.length) return null;
+    for (var i = 0; i < st.baskets.length; i++) {
+      if (st.baskets[i].id === st.activeBasketId) return st.baskets[i];
+    }
+    return st.baskets[0];
+  }
+
+  function applyTheme(theme) {
+    var root = document.documentElement;
+    if (theme === 'dark' || theme === 'light') root.setAttribute('data-theme', theme);
+    else root.removeAttribute('data-theme');
+  }
+
+  function loadPrefs() {
+    return new Promise(function (resolve) {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+          chrome.storage.local.get('prefs', function (res) {
+            var parsed = {};
+            try { parsed = typeof res.prefs === 'string' ? (JSON.parse(res.prefs || '{}') || {}) : (res.prefs || {}); } catch (ignored) {}
+            Object.keys(uiState.prefs).forEach(function (k) {
+              if (parsed[k] !== undefined) uiState.prefs[k] = parsed[k];
+            });
+            applyTheme(uiState.prefs.theme);
+            if (window.ChatSavorI18n) {
+              window.ChatSavorI18n.setLang(uiState.prefs.lang || 'auto');
+              window.ChatSavorI18n.applyToDocument(document);
+            }
+            var redactBox = $('sp-opt-redact');
+            if (redactBox) redactBox.checked = uiState.prefs.redaction === true || uiState.prefs.redaction === 'true';
+            resolve(uiState.prefs);
+          });
+          return;
+        }
+      } catch (ignored) {}
+      resolve(uiState.prefs);
+    });
+  }
+
+  function renderMarkdownHtml(markdown, consensusTerms, uniqueTerms) {
+    var html = '';
+    if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.render === 'function') {
+      html = window.ChatSavorMarkdown.render(String(markdown || ''));
+    } else {
+      var div = document.createElement('div');
+      div.textContent = String(markdown || '');
+      html = '<div class="sp-plain" style="white-space:pre-wrap">' + div.innerHTML + '</div>';
+    }
+    if (uiState.diffHighlight && reporter && typeof reporter.highlightTermsInHtml === 'function') {
+      html = reporter.highlightTermsInHtml(html, consensusTerms || [], uniqueTerms || []);
+    }
+    return html;
+  }
+
+  function renderBasketSelector(st, basket) {
+    var sel = $('sp-basket-select');
+    if (!sel) return;
+    sel.innerHTML = '';
+    (st.baskets || []).forEach(function (b) {
+      var opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.name + ' (' + (b.items ? b.items.length : 0) + ')';
+      if (basket && b.id === basket.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    var countEl = $('sp-item-count');
+    if (countEl) countEl.textContent = String(basket && basket.items ? basket.items.length : 0);
+  }
+
+  function renderModeTabs(basket) {
+    var mode = (basket && basket.mode) || 'compare';
+    var compareBtn = $('sp-mode-compare');
+    var collBtn = $('sp-mode-collection');
+    if (compareBtn) {
+      compareBtn.classList.toggle('active', mode === 'compare');
+      compareBtn.setAttribute('aria-selected', mode === 'compare' ? 'true' : 'false');
+    }
+    if (collBtn) {
+      collBtn.classList.toggle('active', mode === 'collection');
+      collBtn.setAttribute('aria-selected', mode === 'collection' ? 'true' : 'false');
+    }
+    var fullBodyWrap = $('sp-opt-fullbody-wrap');
+    if (fullBodyWrap) fullBodyWrap.hidden = mode !== 'compare';
+    var conclusionLabel = $('sp-conclusion-label');
+    if (conclusionLabel) {
+      conclusionLabel.textContent = mode === 'compare'
+        ? (currentLang() === 'en' ? 'Overall Conclusion' : '综合评审结论')
+        : (currentLang() === 'en' ? 'Collection Summary' : '专题导语');
+    }
+  }
+
+  function renderMatrix(basket) {
+    var card = $('sp-matrix-card');
+    var tbody = $('sp-matrix-body');
+    if (!card || !tbody) return;
+    var items = (basket && basket.items) || [];
+    if (!items.length) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    tbody.innerHTML = '';
+    var lang = currentLang();
+    items.forEach(function (item) {
+      var m = item.metrics || (store ? store.computeMetrics(item.markdown, item.citations) : {});
+      var tr = document.createElement('tr');
+      var cells = [
+        { text: reporter ? reporter.displayModelName(item) : (item.platform || 'AI'), cls: '' },
+        { text: reporter ? reporter.formatStars(item.rating) : '—', cls: '' },
+        { text: (reporter && reporter.verdictLabel(item.verdictTag, lang)) || '—', cls: '' },
+        { text: String(m.chars || 0), cls: 'num' },
+        { text: String(m.codeBlocks || 0), cls: 'num' },
+        { text: String(m.formulas || 0), cls: 'num' },
+        { text: String(m.tables || 0), cls: 'num' },
+        { text: String(m.citations || 0), cls: 'num' },
+      ];
+      cells.forEach(function (c) {
+        var td = document.createElement('td');
+        if (c.cls) td.className = c.cls;
+        td.textContent = c.text;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderConsensusAndSplit(basket, analysis) {
+    var card = $('sp-consensus-card');
+    var chipsEl = $('sp-consensus-chips');
+    var splitViewEl = $('sp-split-view');
+    var splitPickers = $('sp-split-pickers');
+    if (!card || !chipsEl) return;
+    var items = (basket && basket.items) || [];
+    if (items.length < 2) {
+      card.hidden = true;
+      if (splitViewEl) splitViewEl.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    chipsEl.innerHTML = '';
+    var consensus = (analysis && analysis.consensus) || [];
+    if (consensus.length) {
+      consensus.forEach(function (term) {
+        var span = document.createElement('span');
+        span.className = 'sp-chip sp-chip-consensus';
+        span.textContent = term;
+        chipsEl.appendChild(span);
+      });
+    } else {
+      var emptyChip = document.createElement('span');
+      emptyChip.className = 'sp-chip';
+      emptyChip.textContent = currentLang() === 'en' ? 'No shared high-frequency terms yet' : '暂无显著高频共识词';
+      chipsEl.appendChild(emptyChip);
+    }
+
+    var leftSel = $('sp-split-left-select');
+    var rightSel = $('sp-split-right-select');
+    if (!items.some(function (i) { return i.id === uiState.splitLeftId; })) uiState.splitLeftId = items[0].id;
+    if (!items.some(function (i) { return i.id === uiState.splitRightId; }) || uiState.splitRightId === uiState.splitLeftId) {
+      uiState.splitRightId = (items[1] || items[0]).id;
+    }
+    if (leftSel && rightSel) {
+      [leftSel, rightSel].forEach(function (sel, sIdx) {
+        sel.innerHTML = '';
+        items.forEach(function (it, idx) {
+          var opt = document.createElement('option');
+          opt.value = it.id;
+          opt.textContent = (idx + 1) + '. ' + (reporter ? reporter.displayModelName(it) : it.platform);
+          if ((sIdx === 0 && it.id === uiState.splitLeftId) || (sIdx === 1 && it.id === uiState.splitRightId)) {
+            opt.selected = true;
+          }
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    if (splitPickers) splitPickers.hidden = !uiState.splitView;
+    if (splitViewEl) {
+      splitViewEl.hidden = !uiState.splitView;
+      if (uiState.splitView) {
+        var leftItem = items.find(function (i) { return i.id === uiState.splitLeftId; }) || items[0];
+        var rightItem = items.find(function (i) { return i.id === uiState.splitRightId; }) || items[1] || items[0];
+        var lh = $('sp-split-left-head');
+        var lb = $('sp-split-left-body');
+        var rh = $('sp-split-right-head');
+        var rb = $('sp-split-right-body');
+        if (lh) lh.textContent = reporter ? reporter.displayModelName(leftItem) : leftItem.platform;
+        if (rh) rh.textContent = reporter ? reporter.displayModelName(rightItem) : rightItem.platform;
+        if (lb) lb.innerHTML = renderMarkdownHtml(leftItem.markdown, consensus, analysis && analysis.uniqueByItem[leftItem.id]);
+        if (rb) rb.innerHTML = renderMarkdownHtml(rightItem.markdown, consensus, analysis && analysis.uniqueByItem[rightItem.id]);
+      }
+    }
+  }
+
+  function renderPlatformFilters(basket) {
+    var bar = $('sp-collection-bar');
+    var row = $('sp-platform-filters');
+    if (!bar || !row) return;
+    var items = (basket && basket.items) || [];
+    if (!items.length || (basket && basket.mode !== 'collection')) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    var platforms = [];
+    items.forEach(function (it) {
+      if (it.platform && platforms.indexOf(it.platform) === -1) platforms.push(it.platform);
+    });
+    if (uiState.platformFilter && platforms.indexOf(uiState.platformFilter) === -1) {
+      uiState.platformFilter = '';
+    }
+    row.innerHTML = '';
+    var allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'sp-chip sp-chip-filter' + (!uiState.platformFilter ? ' active' : '');
+    allBtn.textContent = (currentLang() === 'en' ? 'All (' : '全部 (') + items.length + ')';
+    allBtn.addEventListener('click', function () { uiState.platformFilter = ''; render(); });
+    row.appendChild(allBtn);
+
+    platforms.forEach(function (p) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sp-chip sp-chip-filter' + (uiState.platformFilter === p ? ' active' : '');
+      btn.textContent = p;
+      btn.addEventListener('click', function () { uiState.platformFilter = p; render(); });
+      row.appendChild(btn);
+    });
+  }
+
+  function createItemCard(basket, item, index, total, analysis) {
+    var lang = currentLang();
+    var mode = basket.mode || 'compare';
+    var card = document.createElement('article');
+    card.className = 'sp-item-card';
+    card.dataset.itemId = item.id;
+
+    // Header
+    var head = document.createElement('div');
+    head.className = 'sp-item-head';
+    var idBox = document.createElement('div');
+    idBox.className = 'sp-item-identity';
+
+    var badge = document.createElement('span');
+    badge.className = 'sp-platform-badge';
+    badge.textContent = item.platform || 'AI';
+    idBox.appendChild(badge);
+
+    var titleEl = document.createElement('span');
+    titleEl.className = 'sp-item-title';
+    titleEl.textContent = item.sectionTitle || item.title || '未命名回答';
+    titleEl.title = item.sectionTitle || item.title || '';
+    idBox.appendChild(titleEl);
+    head.appendChild(idBox);
+
+    var ops = document.createElement('div');
+    ops.className = 'sp-item-ops';
+
+    if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) {
+      var link = document.createElement('a');
+      link.className = 'sp-item-op';
+      link.href = item.sourceUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = '↗';
+      link.title = lang === 'en' ? 'Open source tab' : '打开原对话';
+      ops.appendChild(link);
+    }
+
+    var upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'sp-item-op';
+    upBtn.textContent = '↑';
+    upBtn.disabled = index === 0;
+    upBtn.title = '上移';
+    upBtn.addEventListener('click', function () {
+      store.moveItem(basket.id, item.id, 'up').then(function (r) { if (r.state) { uiState.storeState = r.state; render(); } });
+    });
+    ops.appendChild(upBtn);
+
+    var downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'sp-item-op';
+    downBtn.textContent = '↓';
+    downBtn.disabled = index === total - 1;
+    downBtn.title = '下移';
+    downBtn.addEventListener('click', function () {
+      store.moveItem(basket.id, item.id, 'down').then(function (r) { if (r.state) { uiState.storeState = r.state; render(); } });
+    });
+    ops.appendChild(downBtn);
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'sp-item-op sp-danger-btn';
+    delBtn.textContent = '✕';
+    delBtn.title = '移出知识篮';
+    delBtn.addEventListener('click', function () {
+      store.removeItem(basket.id, item.id).then(function (r) { if (r.state) { uiState.storeState = r.state; render(); } });
+    });
+    ops.appendChild(delBtn);
+
+    head.appendChild(ops);
+    card.appendChild(head);
+
+    // Compare mode: rating & verdict tag
+    if (mode === 'compare') {
+      var evalRow = document.createElement('div');
+      evalRow.className = 'sp-item-eval';
+
+      var stars = document.createElement('div');
+      stars.className = 'sp-stars';
+      stars.setAttribute('role', 'group');
+      stars.setAttribute('aria-label', '评分');
+      for (var s = 1; s <= 5; s++) {
+        (function (starVal) {
+          var sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'sp-star-btn' + (starVal <= (item.rating || 0) ? ' filled' : '');
+          sb.textContent = '★';
+          sb.dataset.star = String(starVal);
+          sb.title = starVal + ' 星';
+          sb.addEventListener('click', function () {
+            var nextRating = item.rating === starVal ? 0 : starVal;
+            store.updateItem(basket.id, item.id, { rating: nextRating }).then(function (r) {
+              if (r.state) { uiState.storeState = r.state; render(); }
+            });
+          });
+          stars.appendChild(sb);
+        })(s);
+      }
+      evalRow.appendChild(stars);
+
+      var verdictSel = document.createElement('select');
+      verdictSel.className = 'sp-verdict-select';
+      verdictSel.setAttribute('aria-label', '结论标签');
+      var noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = lang === 'en' ? 'Tag...' : '选择标签…';
+      verdictSel.appendChild(noneOpt);
+      (store.VERDICT_TAGS || []).forEach(function (tag) {
+        var opt = document.createElement('option');
+        opt.value = tag;
+        opt.textContent = reporter ? reporter.verdictLabel(tag, lang) : tag;
+        if (item.verdictTag === tag) opt.selected = true;
+        verdictSel.appendChild(opt);
+      });
+      verdictSel.addEventListener('change', function () {
+        store.updateItem(basket.id, item.id, { verdictTag: verdictSel.value }).then(function (r) {
+          if (r.state) { uiState.storeState = r.state; render(); }
+        });
+      });
+      evalRow.appendChild(verdictSel);
+      card.appendChild(evalRow);
+    } else {
+      // Collection mode: editable section title
+      var secInput = document.createElement('input');
+      secInput.type = 'text';
+      secInput.className = 'sp-input';
+      secInput.placeholder = lang === 'en' ? 'Custom section heading (optional)...' : '自定义小节标题（可选）...';
+      secInput.value = item.sectionTitle || '';
+      secInput.addEventListener('change', function () {
+        store.updateItem(basket.id, item.id, { sectionTitle: secInput.value }).then(function (r) {
+          if (r.state) uiState.storeState = r.state;
+        });
+      });
+      card.appendChild(secInput);
+    }
+
+    // Metrics strip
+    var m = item.metrics || (store ? store.computeMetrics(item.markdown, item.citations) : {});
+    var strip = document.createElement('div');
+    strip.className = 'sp-metrics-strip';
+    strip.textContent = (m.chars || 0) + ' 字 · 代码 ' + (m.codeBlocks || 0) + ' · 公式 ' + (m.formulas || 0) + ' · 表格 ' + (m.tables || 0) + ' · 引用 ' + (m.citations || 0);
+    card.appendChild(strip);
+
+    // Markdown preview
+    var isExpanded = !!uiState.expandedIds[item.id];
+    var preview = document.createElement('div');
+    preview.className = 'sp-md-preview' + (isExpanded ? '' : ' collapsed');
+    var consensusTerms = analysis ? analysis.consensus : [];
+    var uniqueTerms = analysis && analysis.uniqueByItem ? analysis.uniqueByItem[item.id] : [];
+    preview.innerHTML = renderMarkdownHtml(item.markdown, consensusTerms, uniqueTerms);
+    card.appendChild(preview);
+
+    var expandBtn = document.createElement('button');
+    expandBtn.type = 'button';
+    expandBtn.className = 'sp-expand-btn';
+    expandBtn.textContent = isExpanded ? (lang === 'en' ? 'Collapse ▲' : '收起正文 ▲') : (lang === 'en' ? 'Expand ▼' : '展开全文 ▼');
+    expandBtn.addEventListener('click', function () {
+      uiState.expandedIds[item.id] = !uiState.expandedIds[item.id];
+      render();
+    });
+    card.appendChild(expandBtn);
+
+    // Reviewer note
+    var noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.className = 'sp-input sp-item-note';
+    noteInput.placeholder = lang === 'en' ? 'Add review note...' : '写一句评审备注或亮点点评...';
+    noteInput.value = item.note || '';
+    noteInput.addEventListener('change', function () {
+      store.updateItem(basket.id, item.id, { note: noteInput.value }).then(function (r) {
+        if (r.state) uiState.storeState = r.state;
+      });
+    });
+    card.appendChild(noteInput);
+
+    return card;
+  }
+
+  function render() {
+    var st = uiState.storeState;
+    var basket = activeBasket();
+    if (!st || !basket) return;
+
+    renderBasketSelector(st, basket);
+    renderModeTabs(basket);
+
+    var items = basket.items || [];
+    var emptyEl = $('sp-empty-state');
+    var comparePanel = $('sp-compare-panel');
+    var conclusionPanel = $('sp-conclusion-panel');
+    var listEl = $('sp-items-list');
+    var footer = $('sp-footer');
+
+    if (!items.length) {
+      if (emptyEl) emptyEl.hidden = false;
+      if (comparePanel) comparePanel.hidden = true;
+      if (conclusionPanel) conclusionPanel.hidden = true;
+      if (listEl) listEl.innerHTML = '';
+      var colBar = $('sp-collection-bar');
+      if (colBar) colBar.hidden = true;
+      if (footer) {
+        Array.from(footer.querySelectorAll('.sp-exp-btn')).forEach(function (b) { b.disabled = true; });
+      }
+      return;
+    }
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (footer) {
+      Array.from(footer.querySelectorAll('.sp-exp-btn')).forEach(function (b) { b.disabled = false; });
+    }
+
+    var isCompare = (basket.mode || 'compare') === 'compare';
+    if (comparePanel) comparePanel.hidden = !isCompare;
+    if (conclusionPanel) conclusionPanel.hidden = false;
+
+    var promptEl = $('sp-topic-prompt');
+    if (promptEl && document.activeElement !== promptEl) {
+      promptEl.value = basket.topicPrompt || '';
+    }
+    var concEl = $('sp-overall-conclusion');
+    if (concEl && document.activeElement !== concEl) {
+      concEl.value = basket.overallConclusion || '';
+    }
+
+    var analysis = isCompare && reporter && items.length >= 2 ? reporter.analyzeConsensus(items) : null;
+    if (isCompare) {
+      renderMatrix(basket);
+      renderConsensusAndSplit(basket, analysis);
+    } else {
+      renderPlatformFilters(basket);
+    }
+
+    var visibleItems = (!isCompare && uiState.platformFilter)
+      ? items.filter(function (it) { return it.platform === uiState.platformFilter; })
+      : items;
+
+    if (listEl) {
+      listEl.innerHTML = '';
+      visibleItems.forEach(function (it, idx) {
+        listEl.appendChild(createItemCard(basket, it, idx, visibleItems.length, analysis));
+      });
+    }
+  }
+
+  function buildCurrentReport() {
+    var basket = activeBasket();
+    if (!basket || !basket.items || !basket.items.length) return '';
+    var redactChecked = !!($('sp-opt-redact') && $('sp-opt-redact').checked);
+    var thinkingChecked = !!($('sp-opt-thinking') && $('sp-opt-thinking').checked);
+    var fullBodyChecked = !($('sp-opt-fullbody') && !$('sp-opt-fullbody').checked);
+    return reporter.buildReport(basket, {
+      lang: currentLang(),
+      mode: basket.mode || 'compare',
+      includeFullBody: fullBodyChecked,
+      includeThinking: thinkingChecked,
+      includeConsensus: true,
+      redact: redactChecked,
+      redactOptions: {
+        mode: uiState.prefs.redactMode || 'placeholder',
+        customWords: uiState.prefs.redactWords || '',
+      },
+    });
+  }
+
+  function safeFilename(base, ext) {
+    var clean = String(base || 'chatsavor-report')
+      .replace(/[\\/:*?"<>|]+/g, '_')
+      .replace(/\s+/g, '_')
+      .slice(0, 60) || 'chatsavor-report';
+    var d = new Date();
+    var stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return stamp + '_' + clean + '.' + ext;
+  }
+
+  function recordHistory(markdown) {
+    var basket = activeBasket();
+    if (!basket || uiState.prefs.historyEnabled === false) return;
+    if (window.ChatSavorHistoryDB && typeof window.ChatSavorHistoryDB.add === 'function') {
+      try {
+        window.ChatSavorHistoryDB.add({
+          title: (basket.mode === 'compare' ? '多模型对比：' : '专题合集：') + basket.name,
+          platform: 'Multi-Model',
+          mode: basket.mode || 'compare',
+          markdown: markdown,
+          tags: [basket.mode === 'compare' ? '多模型对比' : '知识篮合集'],
+        });
+      } catch (ignored) {}
+    }
+  }
+
+  function runCapture(captureMode) {
+    if (uiState.busy) return;
+    var basket = activeBasket();
+    uiState.busy = true;
+    showToast('正在抓取当前标签页内容…', 'info');
+    if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+      uiState.busy = false;
+      showToast('当前环境不支持跨标签页抓取。', 'error');
+      return;
+    }
+    chrome.runtime.sendMessage({
+      type: 'CHATSAVOR_BASKET_CAPTURE_ACTIVE',
+      captureMode: captureMode,
+      basketId: basket ? basket.id : undefined,
+    }, function (res) {
+      uiState.busy = false;
+      if (chrome.runtime && chrome.runtime.lastError) {
+        showToast(chrome.runtime.lastError.message || '抓取失败', 'error');
+        return;
+      }
+      if (!res || !res.ok) {
+        showToast((res && res.error) || '抓取失败，请确认当前标签页为支持的 AI 聊天页。', 'error');
+        return;
+      }
+      if (res.state) uiState.storeState = res.state;
+      render();
+      if (res.duplicate) {
+        showToast('该内容已在当前知识篮中（已自动去重）。', 'info');
+      } else {
+        showToast('✅ 已收入「' + (res.basket ? res.basket.name : '知识篮') + '」（共 ' + (res.totalInBasket || 1) + ' 条）', 'info');
+      }
+    });
+  }
+
+  function handleExport(format) {
+    var basket = activeBasket();
+    if (!basket || !basket.items || !basket.items.length) return;
+    var markdown = buildCurrentReport();
+    if (!markdown.trim()) return;
+    var title = (basket.mode === 'compare' ? '多模型对比：' : '专题合集：') + basket.name;
+    var runner = window.ChatSavorExportRunner;
+
+    if (format === 'copy') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(markdown).then(function () {
+          recordHistory(markdown);
+          showToast('✅ 已复制对比报告 Markdown 到剪贴板');
+        }).catch(function () {
+          showToast('剪贴板写入失败，请尝试下载 .md', 'error');
+        });
+      }
+      return;
+    }
+    if (format === 'md') {
+      if (runner) runner.downloadBlob(markdown, safeFilename(basket.name, 'md'), 'text/markdown');
+      recordHistory(markdown);
+      showToast('✅ 已导出 Markdown 报告');
+      return;
+    }
+    if (format === 'docx') {
+      if (window.ChatSavorDocx && typeof window.ChatSavorDocx.build === 'function') {
+        var useAsync = typeof window.ChatSavorDocx.needsAsyncMedia === 'function' && window.ChatSavorDocx.needsAsyncMedia(markdown);
+        var p = useAsync && typeof window.ChatSavorDocx.buildAsync === 'function'
+          ? window.ChatSavorDocx.buildAsync(markdown, { title: title })
+          : Promise.resolve(window.ChatSavorDocx.build(markdown, { title: title }));
+        p.then(function (blob) {
+          if (runner) runner.saveBlob(blob, safeFilename(basket.name, 'docx'));
+          recordHistory(markdown);
+          showToast('✅ 已导出原生 Word (.docx) 报告');
+        }).catch(function (err) {
+          showToast('Word 导出失败：' + String(err && err.message || err), 'error');
+        });
+      }
+      return;
+    }
+    if (format === 'pdf') {
+      if (runner && typeof runner.downloadPdf === 'function') {
+        runner.downloadPdf(markdown, {
+          text: markdown,
+          filename: safeFilename(basket.name, 'pdf'),
+          meta: { title: title, platform: 'Multi-Model' },
+        });
+        recordHistory(markdown);
+        showToast('✅ 已打开 PDF 打印工作台');
+      }
+      return;
+    }
+    if (format === 'slides') {
+      if (window.ChatSavorSlides && typeof window.ChatSavorSlides.buildSlidesHtml === 'function') {
+        var slidesHtml = window.ChatSavorSlides.buildSlidesHtml(markdown, { title: title, platform: 'Multi-Model' });
+        if (runner) runner.downloadBlob(slidesHtml, safeFilename(basket.name, 'slides.html'), 'text/html');
+        recordHistory(markdown);
+        showToast('✅ 已导出离线幻灯片');
+      }
+      return;
+    }
+    if (format === 'card') {
+      if (window.ChatSavorCardImage && typeof window.ChatSavorCardImage.renderToBlobs === 'function') {
+        showToast('正在渲染高清对比长图…');
+        window.ChatSavorCardImage.renderToBlobs(markdown, { title: title, platform: 'Multi-Model' }, {
+          theme: uiState.prefs.cardTheme || 'light',
+          layout: uiState.prefs.cardLayout || 'standard',
+        }).then(function (blobs) {
+          (blobs || []).forEach(function (blob, i) {
+            var suffix = blobs.length > 1 ? ('_' + (i + 1)) : '';
+            if (runner) runner.saveBlob(blob, safeFilename(basket.name + suffix, 'png'));
+          });
+          recordHistory(markdown);
+          showToast('✅ 已导出 ' + (blobs ? blobs.length : 0) + ' 张高清长图');
+        }).catch(function (err) {
+          showToast('长图渲染失败：' + String(err && err.message || err), 'error');
+        });
+      }
+      return;
+    }
+    if (format === 'vault') {
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        chrome.runtime.sendMessage({
+          type: 'CHATSAVOR_SAVE_TO_VAULT',
+          vaultId: uiState.prefs.activeVaultProfile || undefined,
+          subDir: uiState.prefs.vaultDir || '',
+          filename: safeFilename(basket.name, 'md'),
+          markdown: markdown,
+          assets: [],
+        }, function (res) {
+          if (res && res.ok) {
+            recordHistory(markdown);
+            showToast(res.mode === 'silent' ? '✅ 已静默写入本地知识库' : '✅ 已打开本地库写入授权页');
+          } else {
+            showToast('写入本地库失败：' + ((res && res.error) || '未知错误'), 'error');
+          }
+        });
+      }
+    }
+  }
+
+  function bindEvents() {
+    var sel = $('sp-basket-select');
+    if (sel) {
+      sel.addEventListener('change', function () {
+        store.setActiveBasket(sel.value).then(function (r) {
+          if (r && r.state) { uiState.storeState = r.state; uiState.platformFilter = ''; render(); }
+        });
+      });
+    }
+
+    var newBtn = $('sp-basket-new');
+    if (newBtn) {
+      newBtn.addEventListener('click', function () {
+        var name = typeof window.prompt === 'function' ? window.prompt('请输入新知识篮名称：', '新对比专题') : '新对比专题';
+        if (name === null) return;
+        store.createBasket(name).then(function (r) {
+          if (!r.ok) { showToast(r.error, 'error'); return; }
+          uiState.storeState = r.state;
+          uiState.platformFilter = '';
+          render();
+          showToast('✅ 已创建知识篮「' + r.basket.name + '」');
+        });
+      });
+    }
+
+    var renameBtn = $('sp-basket-rename');
+    if (renameBtn) {
+      renameBtn.addEventListener('click', function () {
+        var b = activeBasket();
+        if (!b) return;
+        var next = typeof window.prompt === 'function' ? window.prompt('重命名当前知识篮：', b.name) : b.name;
+        if (!next || !next.trim()) return;
+        store.renameBasket(b.id, next.trim()).then(function (r) {
+          if (!r.ok) { showToast(r.error, 'error'); return; }
+          uiState.storeState = r.state;
+          render();
+        });
+      });
+    }
+
+    var clearBtn = $('sp-basket-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        var b = activeBasket();
+        if (!b || !b.items.length) return;
+        store.clearBasket(b.id).then(function (r) {
+          if (r && r.state) { uiState.storeState = r.state; render(); showToast('已清空当前知识篮'); }
+        });
+      });
+    }
+
+    var delBtn = $('sp-basket-delete');
+    if (delBtn) {
+      delBtn.addEventListener('click', function () {
+        var b = activeBasket();
+        if (!b) return;
+        store.deleteBasket(b.id).then(function (r) {
+          if (r && r.state) { uiState.storeState = r.state; render(); showToast('已删除知识篮'); }
+        });
+      });
+    }
+
+    ['sp-mode-compare', 'sp-mode-collection'].forEach(function (id) {
+      var btn = $(id);
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var b = activeBasket();
+        if (!b) return;
+        store.updateBasketMeta(b.id, { mode: btn.dataset.mode }).then(function (r) {
+          if (r && r.state) { uiState.storeState = r.state; render(); }
+        });
+      });
+    });
+
+    var capLatest = $('sp-capture-latest');
+    if (capLatest) capLatest.addEventListener('click', function () { runCapture('latest'); });
+    var capSel = $('sp-capture-selection');
+    if (capSel) capSel.addEventListener('click', function () { runCapture('selection'); });
+    var capDigest = $('sp-capture-digest');
+    if (capDigest) capDigest.addEventListener('click', function () { runCapture('digest'); });
+
+    var popoutBtn = $('sp-popout-btn');
+    if (popoutBtn) {
+      popoutBtn.addEventListener('click', function () {
+        try {
+          if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+            chrome.tabs.create({ url: chrome.runtime.getURL('src/sidepanel/sidepanel.html?expanded=1') });
+          }
+        } catch (ignored) {}
+      });
+    }
+
+    var optionsBtn = $('sp-options-btn');
+    if (optionsBtn) {
+      optionsBtn.addEventListener('click', function () {
+        try {
+          if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.openOptionsPage) {
+            chrome.runtime.openOptionsPage();
+          }
+        } catch (ignored) {}
+      });
+    }
+
+    function scheduleMetaSave(field, el) {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var b = activeBasket();
+        if (!b) return;
+        var val = el.value;
+        if (metaDebounceTimer) clearTimeout(metaDebounceTimer);
+        metaDebounceTimer = setTimeout(function () {
+          var patch = {};
+          patch[field] = val;
+          store.updateBasketMeta(b.id, patch).then(function (r) {
+            if (r && r.state) uiState.storeState = r.state;
+          });
+        }, 250);
+      });
+    }
+    scheduleMetaSave('topicPrompt', $('sp-topic-prompt'));
+    scheduleMetaSave('overallConclusion', $('sp-overall-conclusion'));
+
+    var diffToggle = $('sp-diff-highlight-toggle');
+    if (diffToggle) {
+      diffToggle.addEventListener('change', function () {
+        uiState.diffHighlight = diffToggle.checked;
+        render();
+      });
+    }
+
+    var splitToggle = $('sp-split-view-toggle');
+    if (splitToggle) {
+      splitToggle.addEventListener('change', function () {
+        uiState.splitView = splitToggle.checked;
+        render();
+      });
+    }
+
+    var leftSel = $('sp-split-left-select');
+    if (leftSel) leftSel.addEventListener('change', function () { uiState.splitLeftId = leftSel.value; render(); });
+    var rightSel = $('sp-split-right-select');
+    if (rightSel) rightSel.addEventListener('change', function () { uiState.splitRightId = rightSel.value; render(); });
+
+    var expMap = {
+      'sp-export-copy': 'copy',
+      'sp-export-md': 'md',
+      'sp-export-docx': 'docx',
+      'sp-export-pdf': 'pdf',
+      'sp-export-slides': 'slides',
+      'sp-export-card': 'card',
+      'sp-export-vault': 'vault',
+    };
+    Object.keys(expMap).forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.addEventListener('click', function () { handleExport(expMap[id]); });
+    });
+  }
+
+  function init() {
+    if (!store || !reporter) return Promise.resolve();
+    bindEvents();
+    store.subscribe(function (nextState) {
+      uiState.storeState = nextState;
+      render();
+    });
+    return Promise.all([loadPrefs(), store.loadState()]).then(function (results) {
+      uiState.storeState = results[1];
+      render();
+      return uiState.storeState;
+    });
+  }
+
+  window.ChatSavorSidePanel = {
+    init: init,
+    render: render,
+    buildCurrentReport: buildCurrentReport,
+    handleExport: handleExport,
+    runCapture: runCapture,
+    getState: function () { return uiState; },
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

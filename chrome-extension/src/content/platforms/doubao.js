@@ -7,6 +7,7 @@
 
   var NOISE_SELECTOR = [
     '.ai-saver-host', '.ai-saver-modal-host', '.ai-saver-select-host', '.ai-saver-select-mark',
+    '.ai-saver-minimap-host', '.ai-saver-highlight-popover-host', '.cs-hl-note-dot',
     '[data-foundation-type="send-message-action-bar"]',
     '[data-foundation-type="receive-message-action-bar"]',
     '[data-foundation-type*="action-bar"]',

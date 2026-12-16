@@ -3,7 +3,7 @@
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
   var SCRIPT_VERSION = '2.2.0';
-  if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true) {
+  if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true && window.ChatSavorBridge.supportsBasket === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
     return;
@@ -43,6 +43,7 @@
       markdownReady: !!window.ChatSavorMarkdown,
       multiQaReady: !!(window.ChatSavorMultiQAModel && window.ChatSavorMultiQAPicker),
       minimapReady: !!window.ChatSavorMinimap,
+      highlighterReady: !!window.ChatSavorHighlighter,
       minimapOpen: !!(window.ChatSavorMinimap && typeof window.ChatSavorMinimap.isOpen === 'function' && window.ChatSavorMinimap.isOpen()),
       adapter: adapter ? adapter.platform : null,
       responseCount: responses.length,
@@ -229,6 +230,15 @@
         status: status()
       };
     }
+    if (command === 'EXPORT_DIGEST') {
+      if (!window.ChatSavorHighlighter) throw new Error('划词高亮模块尚未加载，请在扩展弹窗中点击“重新连接页面”。');
+      var markdown = window.ChatSavorHighlighter.buildDigestMarkdown();
+      if (!markdown || !markdown.trim()) throw new Error('当前对话还没有高亮片段。');
+      if (!window.ChatSavorCore || typeof window.ChatSavorCore.showPreviewModal !== 'function') throw new Error('预览模块尚未加载。');
+      window.ChatSavorCore.showPreviewModal(markdown, { mode: 'digest' });
+      var summary = typeof window.ChatSavorHighlighter.getSummary === 'function' ? window.ChatSavorHighlighter.getSummary() : { count: 0 };
+      return { ok: true, digest: true, markdown: markdown, highlightCount: summary.count || 0, status: status() };
+    }
     if (command === 'START_RULE_PICKER') {
       if (!window.ChatSavorRulePicker) throw new Error('规则拾取器尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
       if (window.ChatSavorRulePicker.isOpen()) window.ChatSavorRulePicker.close();
@@ -278,6 +288,68 @@
       toggleSelectMode();
       return { ok: true, selectMode: !!selectHost, status: status() };
     }
+    if (command === 'CAPTURE_LATEST_FOR_BASKET' || command === 'CAPTURE_SELECTION_FOR_BASKET' || command === 'CAPTURE_DIGEST_FOR_BASKET') {
+      if (!window.ChatSavorCore || !window.ChatSavorMarkdown) throw new Error('转换脚本没有完整加载，请在扩展弹窗中点击“重新连接页面”。');
+      var metaApi = window.ChatSavorMeta || null;
+      var pageMeta = metaApi && typeof metaApi.getPageMeta === 'function' ? metaApi.getPageMeta() : {};
+      var platformLabel = (pageMeta && pageMeta.platform) || (adapter && adapter.platform) || location.hostname || 'AI';
+      var platformId = (adapter && adapter.platform) || '';
+      var captured = null;
+      if (command === 'CAPTURE_DIGEST_FOR_BASKET') {
+        if (!window.ChatSavorHighlighter || typeof window.ChatSavorHighlighter.buildDigestMarkdown !== 'function') {
+          throw new Error('划词高亮模块尚未加载。');
+        }
+        var digestMd = window.ChatSavorHighlighter.buildDigestMarkdown();
+        if (!digestMd || !digestMd.trim()) throw new Error('当前对话还没有高亮片段。');
+        captured = {
+          platform: platformLabel,
+          platformId: platformId,
+          title: (pageMeta && pageMeta.title) || document.title || '高亮精华',
+          sourceUrl: location.href,
+          markdown: digestMd.trim(),
+          captureType: 'highlight',
+        };
+      } else if (command === 'CAPTURE_SELECTION_FOR_BASKET') {
+        var selBox = selectedContainer();
+        if (!selBox) throw new Error('请先在网页中选中要收入知识篮的内容。');
+        var selRes = window.ChatSavorCore.extractMarkdown(selBox);
+        if (!selRes || !selRes.markdown || !selRes.markdown.trim()) throw new Error('选中的内容没有可提取的文字。');
+        captured = {
+          platform: platformLabel,
+          platformId: platformId,
+          title: (pageMeta && pageMeta.title) || document.title || '选中片段',
+          sourceUrl: location.href,
+          markdown: selRes.markdown.trim(),
+          captureType: 'selection',
+        };
+      } else {
+        var replyEl = null;
+        if (adapter && typeof adapter.getResponses === 'function') {
+          var list = adapter.getResponses();
+          replyEl = list[list.length - 1] || null;
+        }
+        if (!replyEl) throw new Error('暂时没有识别到可抓取的 AI 回复。');
+        var replyRes = adapter.extractMarkdown ? adapter.extractMarkdown(replyEl) : window.ChatSavorCore.extractMarkdown(replyEl);
+        if (!replyRes || !replyRes.markdown || !replyRes.markdown.trim()) throw new Error('最新回复没有可提取的文字。');
+        var qText = typeof adapter.getQuestionForReply === 'function' ? (adapter.getQuestionForReply(replyEl) || '') : '';
+        var replyCitations = [];
+        if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.collectCitations === 'function') {
+          try { replyCitations = window.ChatSavorMarkdown.collectCitations(replyEl) || []; } catch (ignored) {}
+        }
+        captured = {
+          platform: platformLabel,
+          platformId: platformId,
+          title: (pageMeta && pageMeta.title) || document.title || '未命名回答',
+          sourceUrl: location.href,
+          question: qText,
+          markdown: replyRes.markdown.trim(),
+          thinking: replyRes.thinking || '',
+          citations: replyCitations,
+          captureType: 'reply',
+        };
+      }
+      return { ok: true, captured: captured, status: status() };
+    }
     if (command === 'SCAN' || command === 'CONNECT') {
       if (adapter) adapter.scan(command === 'SCAN');
       removeLegacyLauncher();
@@ -313,10 +385,15 @@
     version: SCRIPT_VERSION,
     supportsMultiQA: true,
     supportsMinimap: true,
+    supportsHighlighter: true,
+    supportsBasket: true,
     register: function(value) {
       adapter = value;
       if (window.ChatSavorMinimap && typeof window.ChatSavorMinimap.attach === 'function') {
         try { window.ChatSavorMinimap.attach(value); } catch (ignored) { recordError(ignored); }
+      }
+      if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.attach === 'function') {
+        try { window.ChatSavorHighlighter.attach(value); } catch (ignored) { recordError(ignored); }
       }
     },
     status: status,
@@ -328,6 +405,9 @@
       if (cleanupObserver) cleanupObserver.disconnect();
       clearSelectMode();
       if (window.ChatSavorMultiQAPicker) window.ChatSavorMultiQAPicker.close();
+      if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.dispose === 'function') {
+        try { window.ChatSavorHighlighter.dispose(); } catch (ignored) {}
+      }
       if (window.ChatSavorMinimap && typeof window.ChatSavorMinimap.dispose === 'function') {
         try { window.ChatSavorMinimap.dispose(); } catch (ignored) {}
       }

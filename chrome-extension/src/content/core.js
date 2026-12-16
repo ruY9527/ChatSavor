@@ -21,6 +21,7 @@ window.ChatSavorCore = (function() {
     redaction: false, redactMode: 'placeholder', redactWords: '',
     quickAction: 'copy-md', activeVaultProfile: '', lang: 'auto', wideModal: false,
     minimapEnabled: true, minimapMinTurns: 3, minimapDefaultExpanded: false,
+    highlighterEnabled: true,
   };
   var cachedPrefs = prefsStore ? prefsStore.raw : Object.assign({}, PREFS_DEFAULTS);
 
@@ -250,7 +251,7 @@ window.ChatSavorCore = (function() {
   }
 
   // ── Create save button (Shadow DOM isolated) ──
-  function createSaveButton(onClick, quickCopyHandler) {
+  function createSaveButton(onClick, quickCopyHandler, basketHandler) {
     var host = document.createElement('div');
     host.className = 'ai-saver-host';
     host.style.cssText = 'display:flex; justify-content:flex-end; padding:6px 0 2px; margin-top:6px;';
@@ -318,6 +319,28 @@ window.ChatSavorCore = (function() {
         quickCopyHandler(copyBtn, copyLabel);
       });
       pill.appendChild(copyBtn);
+    }
+
+    if (basketHandler) {
+      var bSep = document.createElement('span');
+      bSep.className = 'pill-sep';
+      bSep.setAttribute('aria-hidden', 'true');
+      pill.appendChild(bSep);
+
+      var basketBtn = document.createElement('button');
+      basketBtn.type = 'button';
+      basketBtn.className = 'quick-copy-btn basket-add-btn';
+      basketBtn.setAttribute('title', '收入伴随式知识篮（支持多模型横向对比）');
+      var bLabel = document.createElement('span');
+      bLabel.className = 'btn-label';
+      bLabel.textContent = '🧺 入篮';
+      basketBtn.appendChild(bLabel);
+      basketBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        e.preventDefault();
+        basketHandler(basketBtn, bLabel);
+      });
+      pill.appendChild(basketBtn);
     }
 
     shadow.appendChild(style);
@@ -403,11 +426,51 @@ window.ChatSavorCore = (function() {
     };
   }
 
+  function createBasketAddHandler(container, options) {
+    options = options || {};
+    return function(btn, label) {
+      syncPrefsFromStorage(function() {
+        var result = options.getMarkdown ? options.getMarkdown() : extractMarkdown(container);
+        var text = result && result.markdown ? result.markdown.trim() : '';
+        if (!text) return;
+        var question = options.getQuestion ? (options.getQuestion() || '') : '';
+        var pageMeta = window.ChatSavorMeta ? window.ChatSavorMeta.getPageMeta(null, text) : { title: document.title || 'AI Response', platform: location.hostname || 'AI', platformId: 'generic' };
+        var citations = [];
+        if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.collectCitations === 'function') {
+          try { citations = window.ChatSavorMarkdown.collectCitations(container) || []; } catch (ignored) {}
+        }
+        var payload = {
+          platform: pageMeta.platform || location.hostname || 'AI',
+          platformId: pageMeta.platformId || '',
+          title: pageMeta.title || document.title || '未命名回答',
+          sourceUrl: location.href,
+          question: question,
+          markdown: text,
+          thinking: result.thinking || '',
+          citations: citations,
+          captureType: 'reply',
+        };
+        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+          label.textContent = '入篮中…';
+          chrome.runtime.sendMessage({ type: 'CHATSAVOR_BASKET_ADD', item: payload }, function(resp) {
+            if (resp && resp.ok) {
+              label.textContent = resp.duplicate ? '已在篮中' : '✓ 已入篮';
+              btn.classList.add('is-copied');
+            } else {
+              label.textContent = '入篮失败';
+            }
+            setTimeout(function() { label.textContent = '🧺 入篮'; btn.classList.remove('is-copied'); }, 1500);
+          });
+        }
+      });
+    };
+  }
+
   // ── Inject button below a container ──
   function injectButtonAfter(container, onClick, options) {
     if (!container || !container.parentElement) return false;
     if (container.nextElementSibling && container.nextElementSibling.classList.contains('ai-saver-host')) return false;
-    var btn = createSaveButton(onClick, createQuickCopyHandler(container, options));
+    var btn = createSaveButton(onClick, createQuickCopyHandler(container, options), createBasketAddHandler(container, options));
     if (container.nextSibling) {
       container.parentElement.insertBefore(btn, container.nextSibling);
     } else {
@@ -633,7 +696,7 @@ window.ChatSavorCore = (function() {
     brandIcon.setAttribute('aria-hidden', 'true');
     brandIcon.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h10v10H3z"/><path d="M6 6h4v4H6z"/></svg>';
     var title = document.createElement('h2');
-    title.textContent = options.mode === 'multi-qa' ? '多问答预览与导出' : options.mode === 'conversation' ? '整场对话预览与导出' : options.mode === 'selection' ? '多选回复预览与导出' : 'AI 回复预览';
+    title.textContent = options.mode === 'multi-qa' ? '多问答预览与导出' : options.mode === 'conversation' ? '整场对话预览与导出' : options.mode === 'selection' ? '多选回复预览与导出' : options.mode === 'digest' ? '精华摘要预览与导出' : 'AI 回复预览';
     var docStats = document.createElement('span');
     docStats.className = 'doc-stats';
     docStats.textContent = String(markdown.length) + ' 字符' + (options.turnsCount ? ' · ' + options.turnsCount + ' 轮' : '');

@@ -55,6 +55,8 @@
         $('minimapMinTurns').value = String(isFinite(mt) && mt >= 1 ? Math.min(99, mt) : 3);
       }
       if ($('minimapDefaultExpanded')) $('minimapDefaultExpanded').checked = prefs.minimapDefaultExpanded === true || prefs.minimapDefaultExpanded === 'true' || prefs.minimapDefaultExpanded === '1';
+      if ($('highlighterEnabled')) $('highlighterEnabled').checked = prefs.highlighterEnabled !== false && prefs.highlighterEnabled !== 'false' && prefs.highlighterEnabled !== '0';
+      if ($('sidePanelActionClick')) $('sidePanelActionClick').checked = prefs.sidePanelActionClick === true || prefs.sidePanelActionClick === 'true' || prefs.sidePanelActionClick === '1';
       if (globalThis.ChatSavorI18n) {
         globalThis.ChatSavorI18n.setLang(prefs.lang || 'auto');
         globalThis.ChatSavorI18n.applyToDocument(document);
@@ -119,6 +121,7 @@
       localStorage.setItem('chatsavor_minimapEnabled', p.minimapEnabled === false ? 'false' : 'true');
       localStorage.setItem('chatsavor_minimapMinTurns', String(p.minimapMinTurns == null ? 3 : p.minimapMinTurns));
       localStorage.setItem('chatsavor_minimapDefaultExpanded', p.minimapDefaultExpanded ? 'true' : 'false');
+      localStorage.setItem('chatsavor_highlighterEnabled', p.highlighterEnabled === false ? 'false' : 'true');
     } catch (ignored) {}
   }
 
@@ -317,6 +320,8 @@
         return Math.max(1, Math.min(99, raw));
       })(),
       minimapDefaultExpanded: $('minimapDefaultExpanded') ? $('minimapDefaultExpanded').checked : false,
+      highlighterEnabled: $('highlighterEnabled') ? $('highlighterEnabled').checked : (prefs.highlighterEnabled !== false),
+      sidePanelActionClick: $('sidePanelActionClick') ? $('sidePanelActionClick').checked : (prefs.sidePanelActionClick === true),
     });
     Object.keys(templ).forEach(function(key) { prefs[key] = templ[key]; });
     // chrome.storage.local is the single cross-context source of truth.
@@ -332,10 +337,15 @@
   if ($('saveTemplates')) $('saveTemplates').addEventListener('click', saveAllPrefs);
   if ($('savePrivacy')) $('savePrivacy').addEventListener('click', saveAllPrefs);
   // Chat Minimap settings apply immediately without waiting for the Save button.
-  ['minimapEnabled', 'minimapMinTurns', 'minimapDefaultExpanded'].forEach(function(id) {
+  ['minimapEnabled', 'minimapMinTurns', 'minimapDefaultExpanded', 'highlighterEnabled', 'sidePanelActionClick'].forEach(function(id) {
     var control = $(id);
     if (!control) return;
-    control.addEventListener('change', function() { saveAllPrefs(); });
+    control.addEventListener('change', function() {
+      saveAllPrefs();
+      if (id === 'sidePanelActionClick' && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+        try { chrome.runtime.sendMessage({ type: 'CHATSAVOR_SET_SIDEPANEL_BEHAVIOR', openOnActionClick: control.checked }); } catch (ignored) {}
+      }
+    });
   });
   if ($('exportCardTheme')) $('exportCardTheme').addEventListener('click', function() {
     try {

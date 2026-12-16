@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var DEFAULT_EXCLUDED_SELECTOR = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-rulepicker-host, .ai-saver-minimap-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"]';
+  var DEFAULT_EXCLUDED_SELECTOR = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-rulepicker-host, .ai-saver-minimap-host, .ai-saver-highlight-popover-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"]';
   var DEFAULT_STOP_TOKENS = ['stop generating', 'stop response', '停止生成', '停止输出', '停止回答', '停止回复', '取消生成'];
   var DEFAULT_STOP_SELECTORS = ['[data-testid="stop-button"]', '[data-testid="stop-generating-button"]'];
 
@@ -323,6 +323,9 @@
       cachedSelector = null;
       if (window.ChatSavorMinimap && typeof window.ChatSavorMinimap.onRouteChange === 'function') {
         try { window.ChatSavorMinimap.onRouteChange(href, activeRoute); } catch (ignored) {}
+      }
+      if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.onRouteChange === 'function') {
+        try { window.ChatSavorHighlighter.onRouteChange(href, activeRoute); } catch (ignored) {}
       }
       if (!activeRoute) {
         responseState = new WeakMap();

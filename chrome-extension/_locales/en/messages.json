@@ -21,5 +21,11 @@
   "navPrivacy": { "message": "Privacy Redaction & Rules" },
   "navKb": { "message": "Offline Knowledge Base" },
   "navBackup": { "message": "Backup & Restore" },
-  "savePrefs": { "message": "Save Preferences" }
+  "savePrefs": { "message": "Save Preferences" },
+  "optionsHighlighterTitle": { "message": "Enable Selection Highlight & Notes" },
+  "optionsHighlighterDesc": { "message": "Select text in AI replies to highlight, annotate, create quote cards or copy snippets, and export a digest from the outline" },
+  "popupExportDigest": { "message": "Export Digest" },
+  "cmdOpenSidepanel": { "message": "Open ChatSavor Companion Knowledge Basket Side Panel" },
+  "popupOpenSidepanel": { "message": "Open Knowledge Basket & Compare" },
+  "sidepanelTitle": { "message": "Knowledge Basket" }
 }

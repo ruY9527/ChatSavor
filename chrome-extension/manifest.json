@@ -4,7 +4,7 @@
   "default_locale": "zh_CN",
   "version": "2.2.0",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
-  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus", "sidePanel"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "host_permissions": [
     "https://chat.openai.com/*",
@@ -37,6 +37,9 @@
     "https://notebooklm.google.com/*"
   ],
   "options_page": "src/options/options.html",
+  "side_panel": {
+    "default_path": "src/sidepanel/sidepanel.html"
+  },
   "action": {
     "default_popup": "src/popup/popup.html",
     "default_icon": {
@@ -60,6 +63,10 @@
     "toggle-minimap": {
       "suggested_key": { "default": "Alt+Shift+O" },
       "description": "展开/收起页内对话导航大纲"
+    },
+    "open-sidepanel": {
+      "suggested_key": { "default": "Alt+Shift+B" },
+      "description": "打开 ChatSavor 伴随式知识篮侧边栏"
     }
   },
   "content_scripts": [
@@ -128,7 +135,9 @@
         "src/content/multi-qa-model.js",
         "src/content/multi-qa-picker.js",
         "src/lib/minimap-store.js",
+        "src/lib/highlight-store.js",
         "src/content/chat-minimap.js",
+        "src/content/highlighter.js",
         "src/content/platform-base.js",
         "src/content/content.js",
         "src/content/rule-picker.js",

@@ -1,0 +1,560 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const manifest = JSON.parse(read('manifest.json'));
+const flush = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
+
+function threeTurns(answers, questions) {
+  let html = '';
+  for (let i = 0; i < 3; i++) {
+    html += `<div data-role="user">${questions ? questions[i] : `Question ${i + 1}`}</div>`;
+    html += `<div data-role="assistant">${answers ? answers[i] : `<p>Answer ${i + 1}</p>`}</div>`;
+  }
+  return html;
+}
+
+function setup(t, options = {}) {
+  const html = options.html ?? threeTurns(options.answers, options.questions);
+  const dom = new JSDOM('<!doctype html><html><head><title>Highlighter - ChatGPT</title></head><body><main>' + html + '</main></body></html>', {
+    url: options.url || 'https://chatgpt.com/c/highlight-test',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+    virtualConsole: new VirtualConsole(),
+  });
+  const w = dom.window;
+  w.TextEncoder = TextEncoder;
+  t.after(() => w.close());
+  w.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 200, height: 20 }] : []; };
+  w.Element.prototype.scrollIntoView = function () {};
+
+  const store = {};
+  if (options.prefs !== undefined) store.prefs = JSON.stringify(options.prefs);
+  else store.prefs = JSON.stringify({ highlighterEnabled: true });
+  if (options.highlights !== undefined) store['chatsavor_highlights'] = JSON.stringify(options.highlights);
+  const writes = [];
+  const storageListeners = [];
+  w.chrome = {
+    runtime: {
+      lastError: null,
+      onMessage: { addListener() {}, removeListener() {} },
+      sendMessage(message, callback) {
+        const response = { ok: true, mode: 'silent' };
+        if (callback) callback(response);
+        return Promise.resolve(response);
+      },
+    },
+    storage: {
+      local: {
+        get(key, callback) {
+          if (typeof key === 'string') { callback({ [key]: store[key] }); return; }
+          if (Array.isArray(key)) {
+            const out = {};
+            key.forEach(k => { out[k] = store[k]; });
+            callback(out);
+            return;
+          }
+          callback(Object.assign({}, store));
+        },
+        set(values, callback) { writes.push(values); Object.assign(store, values); if (callback) callback(); },
+      },
+      onChanged: {
+        addListener(fn) { storageListeners.push(fn); },
+        removeListener(fn) { const idx = storageListeners.indexOf(fn); if (idx !== -1) storageListeners.splice(idx, 1); },
+      },
+    },
+  };
+  w.IntersectionObserver = class {
+    constructor(cb) { this.cb = cb; this.observed = []; this.disconnected = false; }
+    observe(el) { this.observed.push(el); }
+    disconnect() { this.disconnected = true; }
+  };
+
+  for (const script of manifest.content_scripts[0].js) {
+    if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
+    w.eval(read(script));
+  }
+  const document = w.document;
+  const adapter = {
+    platform: 'chatgpt',
+    scan() {},
+    getTurns() {
+      return [...document.querySelectorAll('[data-role]')].map(element => ({ role: element.dataset.role, element }));
+    },
+    getResponses() { return [...document.querySelectorAll('[data-role="assistant"]')]; },
+    extractQuestion(element) { return element.textContent.trim(); },
+    findQuestionElement(replyEl) {
+      let prev = replyEl.previousElementSibling;
+      while (prev) { if (prev.dataset && prev.dataset.role === 'user') return prev; prev = prev.previousElementSibling; }
+      return null;
+    },
+    extractMarkdown(element) { return { markdown: element.dataset.md ?? element.textContent.trim(), thinking: '' }; },
+  };
+  if (options.register !== false) w.ChatSavorBridge.register(adapter);
+  return {
+    w, dom, document, store, writes, storageListeners, adapter,
+    bridge: w.ChatSavorBridge,
+    minimap: w.ChatSavorMinimap,
+    hl: w.ChatSavorHighlighter,
+    hlStore: w.ChatSavorHighlightStore,
+    core: w.ChatSavorCore,
+    domApi: w.ChatSavorDOM,
+    md: w.ChatSavorMarkdown,
+    prefs: w.ChatSavorPrefs,
+    model: w.ChatSavorMultiQAModel,
+  };
+}
+
+function textNodeOf(element) {
+  const walker = element.ownerDocument.createTreeWalker(element, 4);
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  return nodes;
+}
+
+function selectRange(p, startNode, startOffset, endNode, endOffset) {
+  const range = p.document.createRange();
+  range.setStart(startNode, startOffset);
+  range.setEnd(endNode || startNode, endOffset == null ? startOffset : endOffset);
+  const selection = p.w.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return range;
+}
+
+function selectSubstring(p, element, needle, occurrence = 0) {
+  const text = element.textContent;
+  let index = -1;
+  let from = 0;
+  for (let i = 0; i <= occurrence; i++) {
+    index = text.indexOf(needle, from);
+    if (index === -1) throw new Error('needle not found: ' + needle);
+    from = index + needle.length;
+  }
+  // Map logical offset to the containing text node.
+  const walker = p.document.createTreeWalker(element, 4);
+  let node;
+  let cursor = 0;
+  let startNode = null, startOffset = 0, endNode = null, endOffset = 0;
+  while ((node = walker.nextNode())) {
+    const len = node.nodeValue.length;
+    const nodeStart = cursor;
+    const nodeEnd = cursor + len;
+    if (startNode === null && index >= nodeStart && index < nodeEnd) {
+      startNode = node; startOffset = index - nodeStart;
+    }
+    if (index + needle.length > nodeStart && index + needle.length <= nodeEnd) {
+      endNode = node; endOffset = index + needle.length - nodeStart;
+    }
+    cursor = nodeEnd;
+  }
+  if (!startNode || !endNode) throw new Error('could not map selection');
+  const range = selectRange(p, startNode, startOffset, endNode, endOffset);
+  element.dispatchEvent(new p.w.MouseEvent('mouseup', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  return range;
+}
+
+const popover = (p, role) => p.document.querySelector('.ai-saver-highlight-popover-host' + (role ? `[data-role="${role}"]` : ''));
+const marks = (p, id) => [...p.document.querySelectorAll('.cs-hl-mark')].filter(m => !id || m.getAttribute('data-cs-hl-id') === id);
+const noteDots = p => [...p.document.querySelectorAll('.cs-hl-note-dot')];
+
+async function createHighlight(p, element, needle, color = 'yellow', occurrence = 0) {
+  selectSubstring(p, element, needle, occurrence);
+  const host = popover(p, 'selection');
+  assert.ok(host, 'selection popover must open for ' + needle);
+  host.shadowRoot.querySelector(`.cs-hl-color[data-color="${color}"]`).click();
+  await flush(10);
+  return p.hl.getRecords().slice(-1)[0];
+}
+
+test('HL-1 selection popover only triggers inside AI replies with >=2 chars and respects highlighterEnabled', async t => {
+  const p = setup(t, {
+    html: `<nav>Top navigation links</nav>
+      <div data-role="user">User question text here</div>
+      <div data-role="assistant"><p id="a1">Artificial intelligence is transforming software engineering.</p><p>Own UI: <span class="ai-saver-host">extension own ui label</span></p></div>`,
+  });
+  const a1 = p.document.getElementById('a1');
+  selectSubstring(p, a1, 'intelligence');
+  const host = popover(p, 'selection');
+  assert.ok(host, 'selection inside assistant reply opens popover');
+  const shadow = host.shadowRoot;
+  assert.equal(shadow.querySelectorAll('.cs-hl-color').length, 3);
+  assert.ok(shadow.querySelector('.cs-hl-btn-note'));
+  assert.ok(shadow.querySelector('.cs-hl-btn-card'));
+  assert.ok(shadow.querySelector('.cs-hl-btn-copy'));
+
+  shadow.querySelector('.cs-hl-color[data-color="yellow"]').click();
+  await flush(10);
+  assert.equal(marks(p).length, 1);
+  assert.equal(marks(p)[0].textContent, 'intelligence');
+  assert.equal(marks(p)[0].getAttribute('data-cs-hl-color'), 'yellow');
+  assert.equal(popover(p, 'selection'), null, 'popover closes after choosing color');
+  assert.equal(p.hl.getSummary().count, 1);
+
+  // User input area: no popover
+  const userEl = p.document.querySelector('[data-role="user"]');
+  selectSubstring(p, userEl, 'question');
+  assert.equal(popover(p, 'selection'), null, 'user message selection must not trigger');
+
+  // Navigation area: no popover
+  const nav = p.document.querySelector('nav');
+  selectSubstring(p, nav, 'navigation');
+  assert.equal(popover(p, 'selection'), null, 'nav selection must not trigger');
+
+  // Extension own UI inside reply: no popover
+  const own = p.document.querySelector('.ai-saver-host');
+  selectSubstring(p, own, 'extension');
+  assert.equal(popover(p, 'selection'), null, 'extension UI selection must not trigger');
+
+  // Single char selection: no popover
+  selectSubstring(p, a1, 'A');
+  assert.equal(popover(p, 'selection'), null, 'selection shorter than 2 chars must not trigger');
+
+  // Preference toggle off -> no popover, on -> works again
+  p.prefs.persistPatch({ highlighterEnabled: false });
+  selectSubstring(p, a1, 'software');
+  assert.equal(popover(p, 'selection'), null, 'disabled highlighter must not open popover');
+  p.prefs.persistPatch({ highlighterEnabled: true });
+  selectSubstring(p, a1, 'engineering');
+  assert.ok(popover(p, 'selection'), 're-enabled highlighter opens popover again');
+});
+
+test('HL-2 highlights across inline tags wrap safely, annotate with dot, recolor and delete restores DOM', async t => {
+  const html = `<div data-role="user">Q</div><div data-role="assistant"><p id="p">Alpha <strong>beta gamma</strong> delta epsilon.</p></div>`;
+  const p = setup(t, { html });
+  const reply = p.document.querySelector('[data-role="assistant"]');
+  const paragraph = p.document.getElementById('p');
+  const originalHtml = paragraph.innerHTML;
+
+  // Select from "pha" in "Alpha " through "delta" text node (spans inline <strong>)
+  const nodes = textNodeOf(paragraph);
+  assert.equal(nodes.length, 3);
+  selectRange(p, nodes[0], 2, nodes[2], 6);
+  paragraph.dispatchEvent(new p.w.MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+  const host = popover(p, 'selection');
+  assert.ok(host);
+  host.shadowRoot.querySelector('.cs-hl-color[data-color="green"]').click();
+  await flush(10);
+
+  const wrapped = marks(p);
+  assert.equal(wrapped.length, 3, 'selection spanning inline tags is split per text node');
+  const id = wrapped[0].getAttribute('data-cs-hl-id');
+  assert.ok(id);
+  assert.ok(wrapped.every(m => m.getAttribute('data-cs-hl-id') === id));
+  assert.ok(wrapped.every(m => m.getAttribute('data-cs-hl-color') === 'green'));
+  assert.equal(wrapped.map(m => m.textContent).join(''), 'pha beta gamma delta');
+  assert.equal(paragraph.textContent, 'Alpha beta gamma delta epsilon.');
+  assert.equal(reply.textContent, 'Alpha beta gamma delta epsilon.');
+
+  // Click an existing mark to open editor, switch color and save note with Ctrl+Enter
+  wrapped[0].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const editor = popover(p, 'editor');
+  assert.ok(editor, 'clicking a mark opens the annotation editor');
+  editor.shadowRoot.querySelector('.cs-hl-editor-color[data-color="blue"]').click();
+  await flush(5);
+  assert.ok(marks(p).every(m => m.getAttribute('data-cs-hl-color') === 'blue'));
+  const input = editor.shadowRoot.querySelector('.cs-hl-note-input');
+  input.value = '重点结论';
+  input.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+  await flush(10);
+
+  assert.equal(popover(p, 'editor'), null, 'Ctrl+Enter saves and closes editor');
+  assert.equal(noteDots(p).length, 1);
+  assert.equal(noteDots(p)[0].textContent, '✎');
+  assert.equal(noteDots(p)[0].getAttribute('data-cs-hl-id'), id);
+  const saved = p.hl.getSummary().records[0];
+  assert.equal(saved.note, '重点结论');
+  assert.equal(saved.color, 'blue');
+
+  // Regenerate annotations and delete the highlight via editor
+  marks(p)[0].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const editor2 = popover(p, 'editor');
+  assert.ok(editor2);
+  assert.equal(editor2.shadowRoot.querySelector('.cs-hl-note-input').value, '重点结论');
+  editor2.shadowRoot.querySelector('.cs-hl-delete').click();
+  await flush(10);
+
+  assert.equal(marks(p).length, 0, 'all mark wrappers removed');
+  assert.equal(noteDots(p).length, 0, 'note dot removed');
+  assert.equal(paragraph.innerHTML, originalHtml, 'DOM structure and whitespace restored after unwrap + normalize');
+  assert.equal(p.hl.getSummary().count, 0);
+
+  // Persisted removal reflected in storage after flush
+  const stored = JSON.parse(p.store['chatsavor_highlights'] || '[]');
+  assert.equal(stored.length, 0);
+});
+
+test('HL-3 persists highlights with note and restores correct repeated-word occurrence after reload', async t => {
+  const original = '<div data-role="user">Q</div><div data-role="assistant"><p id="p">The target metric appears first. Later the target metric appears again.</p></div>';
+  const p = setup(t, { html: original });
+  const paragraph = p.document.getElementById('p');
+  const text = paragraph.textContent;
+  const secondIndex = text.lastIndexOf('target');
+  assert.ok(secondIndex > 0);
+
+  const record = await createHighlight(p, paragraph, 'target', 'blue', 1);
+  assert.ok(record);
+  assert.equal(record.quote, 'target');
+  assert.ok(record.prefix.includes('Later the '), 'prefix captures disambiguating context: ' + record.prefix);
+  assert.ok(record.suffix.startsWith(' metric'), 'suffix captures context: ' + record.suffix);
+
+  // Add a note through the mark editor
+  marks(p)[0].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const editor = popover(p, 'editor');
+  const input = editor.shadowRoot.querySelector('.cs-hl-note-input');
+  input.value = '第二次出现才重要';
+  input.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+  await flush(15);
+  assert.equal(noteDots(p).length, 1);
+
+  const storedRaw = p.store['chatsavor_highlights'];
+  assert.ok(storedRaw && storedRaw.includes('第二次出现才重要'), 'note persisted locally');
+
+  // Simulate a fresh page: clear DOM, dispose, re-attach and restore from local store
+  p.hl.dispose();
+  p.document.querySelector('main').innerHTML = original;
+  assert.equal(marks(p).length, 0);
+  p.hl.attach(p.adapter);
+  await flush(30);
+
+  const restoredMarks = marks(p);
+  assert.equal(restoredMarks.length, 1, 'highlight restored after reload');
+  assert.equal(restoredMarks[0].textContent, 'target');
+  assert.equal(restoredMarks[0].getAttribute('data-cs-hl-color'), 'blue');
+  const restoredParagraph = p.document.getElementById('p');
+  const range = p.document.createRange();
+  range.setStart(restoredParagraph, 0);
+  range.setEndBefore(restoredMarks[0]);
+  const before = range.toString();
+  assert.equal(before.length, secondIndex, 'restored mark wraps the second repeated occurrence, not the first');
+  assert.ok(before.endsWith('Later the '));
+  assert.equal(noteDots(p).length, 1, 'note dot restored');
+  assert.equal(p.hl.getSummary().records[0].note, '第二次出现才重要');
+});
+
+test('HL-4 extractMarkdown and DOM.clone stay 100% pure (no note dot / mark leakage)', async t => {
+  const p = setup(t, {
+    html: `<div data-role="user">Q</div><div data-role="assistant"><p>Key <strong>insight</strong> here.</p></div>`,
+  });
+  const reply = p.document.querySelector('[data-role="assistant"]');
+  const paragraph = reply.querySelector('p');
+
+  const record = await createHighlight(p, paragraph, 'insight', 'yellow');
+  p.hl.update(record.id, { note: '批注文字' });
+  await flush(10);
+  assert.ok(marks(p).length > 0);
+  assert.equal(noteDots(p).length, 1);
+
+  const markdown = p.core.extractMarkdown(reply).markdown;
+  assert.equal(markdown.trim(), 'Key **insight** here.', 'highlight wrappers unwrap cleanly without altering inline markdown: ' + markdown);
+  assert.ok(markdown.includes('Key') && markdown.includes('insight') && markdown.includes('here.'));
+  assert.equal(markdown.includes('✎'), false, 'note dot glyph must never leak into markdown');
+  assert.equal(markdown.includes('<mark'), false, 'mark tag must not leak into markdown');
+  assert.equal(markdown.includes('cs-hl'), false);
+
+  const cloned = p.domApi.clone(reply);
+  assert.equal(cloned.querySelector('.cs-hl-note-dot'), null);
+  assert.equal(cloned.querySelector('.cs-hl-mark'), null);
+  assert.equal(cloned.querySelector('mark'), null);
+  assert.equal(cloned.textContent, 'Key insight here.');
+  assert.equal(p.domApi.text(reply).includes('✎'), false);
+});
+
+test('HL-5 buildDigestMarkdown groups by turn with question/quote/note and applies redaction; EXPORT_DIGEST opens preview', async t => {
+  const secret = 'sk-ant-abcdefghijklmnopqrstuvwx';
+  const p = setup(t, {
+    prefs: { highlighterEnabled: true, redaction: true, redactMode: 'placeholder', redactWords: '' },
+    answers: [
+      `<p>First answer with key ${secret} and contact ops@example.com in it.</p>`,
+      '<p>Second normal answer without secrets but with good line.</p>',
+      '<p>Third answer unimportant.</p>',
+    ],
+  });
+  const replies = p.adapter.getResponses();
+
+  const r1 = await createHighlight(p, replies[0], 'key ' + secret, 'yellow');
+  p.hl.update(r1.id, { note: '这是密钥，联系 ops@example.com' });
+  const r2 = await createHighlight(p, replies[1], 'good line', 'green');
+  p.hl.update(r2.id, { note: '值得记住' });
+  await flush(15);
+
+  let redactionCalls = 0;
+  const originalRedact = p.core.applyRedaction;
+  p.core.applyRedaction = function (text) { redactionCalls += 1; return originalRedact.call(this, text); };
+
+  const digest = p.hl.buildDigestMarkdown();
+  assert.ok(redactionCalls > 0, 'digest assembly must call ChatSavorCore.applyRedaction');
+  assert.ok(digest.includes('### Q1: Question 1'));
+  assert.ok(digest.includes('### Q2: Question 2'));
+  const q1Idx = digest.indexOf('### Q1');
+  const r1Idx = digest.indexOf('**批注**：这是密钥');
+  const q2Idx = digest.indexOf('### Q2');
+  const r2Idx = digest.indexOf('**批注**：值得记住');
+  assert.ok(q1Idx !== -1 && r1Idx !== -1 && q2Idx !== -1 && r2Idx !== -1);
+  assert.ok(q1Idx < r1Idx && r1Idx < q2Idx && q2Idx < r2Idx, 'digest preserves turn and highlight order');
+  assert.ok(digest.includes('[REDACTED_KEY]'), 'secret key redacted in quote');
+  assert.ok(digest.includes('[REDACTED_EMAIL]'), 'email redacted in note');
+  assert.equal(digest.includes(secret), false, 'raw key must not appear in digest');
+  assert.equal(digest.includes('ops@example.com'), false, 'raw email must not appear in digest');
+  assert.ok(digest.includes('> '), 'quotes rendered as Markdown blockquotes');
+  assert.equal(digest.includes('Third answer unimportant'), false, 'non-highlighted turns are excluded');
+  assert.ok(digest.includes('good line'));
+
+  const noQuestions = p.hl.buildDigestMarkdown({ includeQuestions: false });
+  assert.equal(noQuestions.includes('### Q1'), false, 'includeQuestions:false omits question headers');
+  assert.ok(noQuestions.includes('good line'));
+
+  const res = p.bridge.handle('EXPORT_DIGEST');
+  assert.equal(res.ok, true);
+  assert.equal(res.digest, true);
+  assert.equal(res.highlightCount, 2);
+  const modalHost = p.document.querySelector('.ai-saver-modal-host');
+  assert.ok(modalHost, 'preview modal opens');
+  const modalShadow = modalHost.shadowRoot;
+  assert.match(modalShadow.querySelector('h2').textContent, /精华摘要/);
+  const previewHtml = modalShadow.querySelector('.preview').innerHTML;
+  const previewText = modalShadow.querySelector('.preview').textContent;
+  assert.ok(previewText.includes('值得记住'));
+  assert.ok(previewText.includes('这是密钥'));
+  assert.equal(previewHtml.includes(secret), false);
+  assert.equal(previewHtml.includes('ops@example.com'), false);
+});
+
+test('HL-6 Chat Minimap shows highlightCount, badges, highlighted filter, tick markers and exports digest', async t => {
+  const p = setup(t, { answers: ['<p>Answer one first sentence.</p>', '<p>Second answer body.</p>', '<p>Third answer final.</p>'] });
+  const replies = p.adapter.getResponses();
+  const r1 = await createHighlight(p, replies[0], 'one first', 'yellow');
+  const r3 = await createHighlight(p, replies[2], 'answer final', 'yellow');
+  await flush(20);
+
+  p.minimap.open();
+  const host = p.document.querySelector('.ai-saver-minimap-host');
+  assert.ok(host);
+  const shadow = host.shadowRoot;
+  const state = p.minimap.getState();
+  assert.equal(state.items.length, 3);
+  assert.deepEqual(Array.from(state.items, i => i.highlightCount), [1, 0, 1]);
+  assert.equal(shadow.querySelectorAll('.mm-hl-badge')[0].textContent, '✎ 1');
+  assert.equal(shadow.querySelectorAll('.mm-hl-badge').length, 2);
+  assert.ok(shadow.querySelectorAll('.mm-tick')[0].classList.contains('has-highlight'));
+  assert.equal(shadow.querySelectorAll('.mm-tick')[1].classList.contains('has-highlight'), false);
+
+  // Filter chip ✎ 含高亮
+  const chip = shadow.querySelector('.mm-chip[data-filter="highlighted"]');
+  assert.ok(chip, 'highlight filter chip exists');
+  assert.match(chip.textContent, /含高亮/);
+  chip.click();
+  assert.equal(p.minimap.getState().filter, 'highlighted');
+  assert.equal(shadow.querySelectorAll('.mm-item').length, 2);
+  const visibleQuestions = [...shadow.querySelectorAll('.mm-question')].map(n => n.textContent);
+  assert.ok(visibleQuestions.some(t => t.includes('Question 1')));
+  assert.ok(visibleQuestions.some(t => t.includes('Question 3')));
+  assert.equal(visibleQuestions.some(t => t.includes('Question 2')), false);
+
+  // Footer export digest
+  const digestBtn = shadow.querySelector('.mm-export-digest');
+  assert.ok(digestBtn);
+  assert.equal(digestBtn.hidden, false, 'export digest button visible when highlights exist');
+  digestBtn.click();
+  const modalHost = p.document.querySelector('.ai-saver-modal-host');
+  assert.ok(modalHost, 'footer button opens digest preview');
+  const previewText = modalHost.shadowRoot.querySelector('.preview').textContent;
+  assert.ok(previewText.includes('one first') && previewText.includes('answer final'));
+
+  // Remove highlights one by one: counts and footer button update automatically
+  p.hl.remove(r1.id);
+  await flush(10);
+  assert.deepEqual(Array.from(p.minimap.getState().items, i => i.highlightCount), [0, 0, 1]);
+  assert.equal(digestBtn.hidden, false);
+  p.hl.remove(r3.id);
+  await flush(10);
+  assert.deepEqual(Array.from(p.minimap.getState().items, i => i.highlightCount), [0, 0, 0]);
+  assert.equal(digestBtn.hidden, true, 'export digest button hides when no highlights remain');
+});
+
+test('HL-7 SPA route switches clear decorations and restore per URL; dispose removes hosts/listeners with no leaks', async t => {
+  const originalHtml = threeTurns(['<p>Answer one alpha.</p>', '<p>Answer two beta.</p>', '<p>Answer three gamma.</p>']);
+  const p = setup(t, { html: originalHtml, url: 'https://chatgpt.com/c/route-a' });
+  await flush(15);
+  const replies = p.adapter.getResponses();
+  const rec = await createHighlight(p, replies[0], 'alpha', 'yellow');
+  p.hl.update(rec.id, { note: 'route A note' });
+  await flush(15);
+  assert.ok(marks(p).length > 0);
+  assert.equal(noteDots(p).length, 1);
+
+  // Open another selection popover before route switch
+  selectSubstring(p, p.document.querySelectorAll('[data-role="assistant"]')[1], 'beta');
+  assert.ok(popover(p, 'selection'));
+  const events = [];
+  const listener = e => events.push(e.detail);
+  p.w.addEventListener('chatsavor:highlights-changed', listener);
+
+  // SPA pushState + minimap sync triggers route change
+  p.w.history.pushState({}, '', '/c/route-b');
+  p.minimap.sync();
+  await flush(25);
+  assert.equal(marks(p).length, 0, 'old route marks cleared');
+  assert.equal(noteDots(p).length, 0, 'old route note dots cleared');
+  assert.equal(p.document.querySelectorAll('.ai-saver-highlight-popover-host').length, 0, 'popovers cleared on route switch');
+  assert.equal(p.hl.getSummary().count, 0, 'new route has no highlights');
+  assert.equal(popover(p, 'selection'), null);
+
+  // Navigate back to route A: persisted highlight restores automatically
+  p.w.history.pushState({}, '', '/c/route-a');
+  p.minimap.sync();
+  await flush(30);
+  assert.equal(marks(p).length, 1, 'highlight for route A restored on return');
+  assert.equal(marks(p)[0].textContent, 'alpha');
+  assert.equal(noteDots(p).length, 1);
+  assert.equal(p.hl.getSummary().count, 1);
+
+  // Open popover again then full dispose (hot reload / bridge dispose)
+  selectSubstring(p, replies[1], 'beta');
+  assert.ok(popover(p, 'selection'));
+  p.bridge.dispose();
+  assert.equal(marks(p).length, 0);
+  assert.equal(noteDots(p).length, 0);
+  assert.equal(p.document.querySelectorAll('.ai-saver-highlight-popover-host').length, 0);
+  assert.equal(p.document.querySelectorAll('style[data-chatsavor-highlight-style]').length, 0);
+  assert.equal(p.hl.getState().attached, false);
+  p.w.removeEventListener('chatsavor:highlights-changed', listener);
+
+  // After dispose, new selections must not mount popovers (no leaked listeners)
+  const reply = p.document.querySelectorAll('[data-role="assistant"]')[1];
+  selectSubstring(p, reply, 'beta');
+  await flush(10);
+  assert.equal(popover(p, 'selection'), null, 'disposed highlighter must not respond to selections');
+  assert.equal(p.document.querySelectorAll('.cs-hl-mark').length, 0);
+  p.bridge.dispose();
+});
+
+test('HL-8 highlight-store supports add/update/list/countByTurn/clearByUrl with stable local fallback', async t => {
+  const p = setup(t, { register: false });
+  const urlA = p.hlStore.normalize({ urlHash: 'u_a', turnHash: 't1', color: 'green', quote: 'alpha', prefix: 'pre', suffix: 'suf', note: 'n1' });
+  const urlB = p.hlStore.normalize({ urlHash: 'u_b', turnHash: 't2', color: 'invalid', quote: 'beta' });
+  assert.equal(urlB.color, 'yellow');
+  const savedA = await p.hlStore.add(urlA);
+  const savedB = await p.hlStore.add(urlB);
+  assert.ok(savedA.id && savedA.createdAt && savedA.updatedAt);
+  const listA = await p.hlStore.listByUrl('u_a');
+  assert.equal(listA.length, 1);
+  assert.equal(listA[0].quote, 'alpha');
+  const counts = await p.hlStore.countByTurn('u_a');
+  assert.equal(counts.t1, 1);
+  const updated = await p.hlStore.update(savedA.id, { note: 'updated note', color: 'blue' });
+  assert.equal(updated.note, 'updated note');
+  assert.equal(updated.color, 'blue');
+  const removed = await p.hlStore.remove(savedB.id);
+  assert.equal(removed, true);
+  assert.equal((await p.hlStore.listByUrl('u_b')).length, 0);
+  await p.hlStore.add(p.hlStore.normalize({ urlHash: 'u_c', turnHash: 't3', quote: 'gamma' }));
+  await p.hlStore.clearByUrl('u_c');
+  assert.equal((await p.hlStore.listByUrl('u_c')).length, 0);
+  assert.equal((await p.hlStore.listByUrl('u_a')).length, 1);
+});

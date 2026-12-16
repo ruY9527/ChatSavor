@@ -16,6 +16,7 @@
     { key: 'math', label: '公式' },
     { key: 'table', label: '表格' },
     { key: 'new', label: '仅新增' },
+    { key: 'highlighted', label: '✎ 含高亮' },
   ];
 
   var CSS = [
@@ -77,6 +78,9 @@
     '.mm-len{font-variant-numeric:tabular-nums}',
     '.mm-tag{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;padding:0 4px;background:var(--mm-surface-2);color:var(--mm-text-2);font-size:9.5px;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
     '.mm-new-badge{font-size:9px;font-weight:700;color:var(--mm-success);background:rgba(16,185,129,.12);border-radius:4px;padding:0 4px;line-height:1.5}',
+    '.mm-hl-badge{display:inline-flex;align-items:center;gap:1px;font-size:9px;font-weight:700;color:#b45309;background:rgba(245,158,11,.16);border-radius:4px;padding:0 4px;line-height:1.5;white-space:nowrap}',
+    '.mm-root.dark .mm-hl-badge{color:#fbbf24;background:rgba(245,158,11,.22)}',
+    '.mm-tick.has-highlight{box-shadow:0 0 0 2px rgba(245,158,11,.55)}',
     '.mm-actions{display:flex;align-items:center;gap:1px;flex:none;padding-top:1px}',
     '.mm-star,.mm-heading-toggle{width:20px;height:20px;border:none;background:transparent;color:var(--mm-muted);font-size:12px;line-height:20px;padding:0;border-radius:5px;display:flex;align-items:center;justify-content:center;flex:none}',
     '.mm-star:hover,.mm-heading-toggle:hover{background:var(--mm-surface-2);color:var(--mm-accent)}',
@@ -237,6 +241,7 @@
         item.hasImage ? 1 : 0,
         item.hasThinking ? 1 : 0,
         item.isNew ? 1 : 0,
+        item.highlightCount || 0,
       ].join(':');
     }).join('|');
   }
@@ -248,6 +253,7 @@
     if (filter === 'math') return !!item.hasMath;
     if (filter === 'table') return !!item.hasTable;
     if (filter === 'new') return !!item.isNew;
+    if (filter === 'highlighted') return (item.highlightCount || 0) > 0;
     return true;
   }
 
@@ -605,6 +611,12 @@
       newBadge.title = '上次导出后新增';
       entry.meta.appendChild(newBadge);
     }
+    if ((item.highlightCount || 0) > 0) {
+      var hlBadge = el('span', 'mm-hl-badge', '✎ ' + item.highlightCount);
+      hlBadge.dataset.tag = 'highlight';
+      hlBadge.title = '含 ' + item.highlightCount + ' 条高亮/批注';
+      entry.meta.appendChild(hlBadge);
+    }
     entry.star.textContent = starred ? '★' : '☆';
     entry.star.classList.toggle('is-starred', starred);
     entry.star.setAttribute('aria-pressed', starred ? 'true' : 'false');
@@ -761,6 +773,10 @@
       if (state.currentId === item.id) tick.classList.add('is-current');
       if (isStarred(item)) tick.classList.add('is-starred');
       if (item.isNew) tick.classList.add('is-new');
+      if ((item.highlightCount || 0) > 0) {
+        tick.classList.add('has-highlight', 'is-highlighted');
+        tick.dataset.highlightCount = String(item.highlightCount);
+      }
       tick.addEventListener('click', function (event) {
         event.stopPropagation();
         if (suppressNextTickClick) { suppressNextTickClick = false; return; }
@@ -779,6 +795,39 @@
     if (!refs || !refs.title || !refs.count) return;
     refs.title.textContent = '对话大纲 · ' + state.items.length + ' 轮';
     refs.count.textContent = String(state.items.length);
+  }
+
+  function totalHighlightCount() {
+    return state.items.reduce(function (sum, item) { return sum + (item.highlightCount || 0); }, 0);
+  }
+
+  function updateDigestUI() {
+    if (!refs || !refs.exportDigestBtn) return;
+    var total = totalHighlightCount();
+    refs.exportDigestBtn.hidden = total === 0;
+    refs.exportDigestBtn.title = total > 0 ? '导出精华摘要（' + total + ' 条高亮）' : '暂无高亮';
+  }
+
+  function exportDigest() {
+    try {
+      if (!totalHighlightCount()) throw new Error('当前对话还没有高亮片段。');
+      if (window.ChatSavorBridge && typeof window.ChatSavorBridge.handle === 'function') {
+        var result = window.ChatSavorBridge.handle('EXPORT_DIGEST');
+        if (result && result.ok === false) throw new Error(result.error || '精华导出失败');
+        return;
+      }
+      if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.exportDigest === 'function') {
+        window.ChatSavorHighlighter.exportDigest();
+        return;
+      }
+      throw new Error('划词高亮模块尚未加载。');
+    } catch (error) { revealError(error); }
+  }
+
+  function onHighlightsChanged() {
+    if (disposed) return;
+    state.renderedSignature = '';
+    sync(true);
   }
 
   function updateChips() {
@@ -940,6 +989,46 @@
             ? '已存入本地库（' + selectedCount + ' 轮）'
             : '已打开授权页面，授权后写入 ' + selectedCount + ' 轮');
         });
+      }).catch(revealError);
+    } catch (error) { revealError(error); }
+  }
+
+  function basketSelected() {
+    try {
+      var extracted = collectSelectedExtracted();
+      if (!extracted.length) throw new Error('请先勾选至少一轮问答。');
+      if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+        throw new Error('当前环境不支持收入知识篮。');
+      }
+      var metaApi = window.ChatSavorMeta || null;
+      var pageMeta = metaApi && typeof metaApi.getPageMeta === 'function' ? metaApi.getPageMeta() : {};
+      var platform = (pageMeta && pageMeta.platform) || (state.adapter && state.adapter.platform) || location.hostname || 'AI';
+      var platformId = (state.adapter && state.adapter.platform) || '';
+      var jobs = extracted.map(function (entry) {
+        var md = String(entry.answer || entry.markdown || '').trim();
+        if (!md) return Promise.resolve({ ok: false });
+        return new Promise(function (resolve) {
+          try {
+            chrome.runtime.sendMessage({
+              type: 'CHATSAVOR_BASKET_ADD',
+              item: {
+                platform: platform,
+                platformId: platformId,
+                title: (pageMeta && pageMeta.title) || document.title || '未命名回答',
+                sourceUrl: location.href,
+                question: String(entry.question || '').trim(),
+                markdown: md,
+                thinking: String(entry.thinking || ''),
+                captureType: 'reply',
+              },
+            }, function (res) { resolve(res || { ok: false }); });
+          } catch (ignored) { resolve({ ok: false }); }
+        });
+      });
+      Promise.all(jobs).then(function (results) {
+        var added = results.filter(function (r) { return r && r.ok && !r.duplicate; }).length;
+        var dupes = results.filter(function (r) { return r && r.ok && r.duplicate; }).length;
+        showToast(added > 0 ? ('已收入知识篮（' + added + ' 轮）') : (dupes > 0 ? '所选内容已在知识篮中' : '未能收入知识篮'));
       }).catch(revealError);
     } catch (error) { revealError(error); }
   }
@@ -1130,6 +1219,7 @@
     document.addEventListener('click', onDocumentClick);
     document.addEventListener('keydown', onDocumentKeydown);
     window.addEventListener('resize', onWindowResize);
+    window.addEventListener('chatsavor:highlights-changed', onHighlightsChanged);
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
         chrome.storage.onChanged.addListener(handleStorageChanged);
@@ -1157,6 +1247,7 @@
     document.removeEventListener('click', onDocumentClick);
     document.removeEventListener('keydown', onDocumentKeydown);
     window.removeEventListener('resize', onWindowResize);
+    window.removeEventListener('chatsavor:highlights-changed', onHighlightsChanged);
     try {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.removeListener) {
         chrome.storage.onChanged.removeListener(handleStorageChanged);
@@ -1284,7 +1375,11 @@
     selectAllBtn.type = 'button';
     var workbenchBtn = el('button', 'mm-open-workbench', '打开完整多问答工作台');
     workbenchBtn.type = 'button';
-    append(defaultActions, topBtn, bottomBtn, selectAllBtn, workbenchBtn);
+    var exportDigestBtn = el('button', 'mm-export-digest', '导出精华');
+    exportDigestBtn.type = 'button';
+    exportDigestBtn.title = '导出精华摘要';
+    exportDigestBtn.hidden = true;
+    append(defaultActions, topBtn, bottomBtn, selectAllBtn, workbenchBtn, exportDigestBtn);
 
     var batchBar = el('div', 'mm-batch-bar');
     batchBar.hidden = true;
@@ -1296,9 +1391,12 @@
     copyBtn.type = 'button';
     var vaultBtn = el('button', 'mm-vault', '存本地库');
     vaultBtn.type = 'button';
+    var basketBtn = el('button', 'mm-basket', '🧺 入篮');
+    basketBtn.type = 'button';
+    basketBtn.title = '将选中轮次收入伴随式知识篮';
     var cancelBtn = el('button', 'mm-cancel', '取消');
     cancelBtn.type = 'button';
-    append(batchBar, selectedCount, previewBtn, copyBtn, vaultBtn, cancelBtn);
+    append(batchBar, selectedCount, previewBtn, copyBtn, vaultBtn, basketBtn, cancelBtn);
     append(footer, defaultActions, batchBar);
     append(drawer, head, searchWrap, chips, list, footer);
 
@@ -1326,9 +1424,11 @@
     bottomBtn.addEventListener('click', function (event) { event.stopPropagation(); scrollToEdge('bottom'); });
     selectAllBtn.addEventListener('click', function (event) { event.stopPropagation(); selectAll(); });
     workbenchBtn.addEventListener('click', function (event) { event.stopPropagation(); openWorkbench(); });
+    exportDigestBtn.addEventListener('click', function (event) { event.stopPropagation(); exportDigest(); });
     previewBtn.addEventListener('click', function (event) { event.stopPropagation(); previewSelected(); });
     copyBtn.addEventListener('click', function (event) { event.stopPropagation(); copySelected(); });
     vaultBtn.addEventListener('click', function (event) { event.stopPropagation(); vaultSelected(); });
+    basketBtn.addEventListener('click', function (event) { event.stopPropagation(); basketSelected(); });
     cancelBtn.addEventListener('click', function (event) { event.stopPropagation(); clearSelection(); });
     rail.addEventListener('mousedown', startDrag);
     headGrip.addEventListener('mousedown', startDrag);
@@ -1340,6 +1440,7 @@
       defaultActions: defaultActions, batchBar: batchBar, selectedCount: selectedCount,
       previewBtn: previewBtn, copyBtn: copyBtn, vaultBtn: vaultBtn, cancelBtn: cancelBtn,
       topBtn: topBtn, bottomBtn: bottomBtn, selectAllBtn: selectAllBtn, workbenchBtn: workbenchBtn,
+      exportDigestBtn: exportDigestBtn,
       tooltip: tooltip, compact: compact, toast: toast,
     };
   }
@@ -1395,6 +1496,7 @@
       setupObserver();
     }
     updateHeader();
+    updateDigestUI();
     updateChips();
     updateSelectionUI();
   }
@@ -1421,7 +1523,18 @@
     } catch (error) { items = []; }
     state.items = Array.isArray(items) ? items : [];
     state.itemById = {};
-    state.items.forEach(function (item) { state.itemById[item.id] = item; });
+    var hlCounts = {};
+    try {
+      if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.getSummary === 'function') {
+        var hlSummary = window.ChatSavorHighlighter.getSummary();
+        hlCounts = hlSummary && hlSummary.countsByTurn ? hlSummary.countsByTurn : {};
+      }
+    } catch (ignored) { hlCounts = {}; }
+    state.items.forEach(function (item) {
+      var key = turnKey(item);
+      item.highlightCount = hlCounts[key] || 0;
+      state.itemById[item.id] = item;
+    });
 
     Object.keys(state.selected).forEach(function (id) { if (!state.itemById[id]) delete state.selected[id]; });
     Object.keys(state.expandedHeadings).forEach(function (id) { if (!state.itemById[id]) delete state.expandedHeadings[id]; });
@@ -1517,6 +1630,9 @@
     if (refs && refs.ticks) refs.ticks.textContent = '';
     cardCache.clear();
     emptyNode = null;
+    if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.onRouteChange === 'function') {
+      try { window.ChatSavorHighlighter.onRouteChange(href, true); } catch (ignored) {}
+    }
     tearDownObservers();
     loadConversationState(function () {
       if (token !== state.token) return;
@@ -1535,12 +1651,18 @@
       state.routeActive = false;
       tearDownObservers();
       unmountHost();
+      if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.onRouteChange === 'function') {
+        try { window.ChatSavorHighlighter.onRouteChange(href || state.url, false); } catch (ignored) {}
+      }
       return;
     }
     state.routeActive = true;
     if (href && href !== state.url) {
       handleHrefChange(href);
       return;
+    }
+    if (window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.onRouteChange === 'function') {
+      try { window.ChatSavorHighlighter.onRouteChange(href || state.url, true); } catch (ignored) {}
     }
     sync(false);
   }
@@ -1624,6 +1746,7 @@
       urlHash: state.urlHash,
       pinned: state.pinned,
       dockTop: state.dockTop,
+      highlightCount: totalHighlightCount(),
     };
   }
 
@@ -1652,6 +1775,7 @@
           hasTable: item.hasTable,
           hasImage: item.hasImage,
           isNew: !!item.isNew,
+          highlightCount: item.highlightCount || 0,
           starHash: turnKey(item),
         };
       }),
