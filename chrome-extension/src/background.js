@@ -356,6 +356,69 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       });
       return true;
     }
+    if (message && message.type === 'CHATSAVOR_START_HANDOFF') {
+      var hp = message.payload || {};
+      var targetUrl = String(hp.targetUrl || '');
+      if (!/^https:\/\//i.test(targetUrl)) {
+        sendResponse({ ok: false, error: 'Invalid target URL' });
+        return true;
+      }
+      var token = 'handoff_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+      var expiresAt = Date.now() + 60000;
+      var record = {
+        token: token,
+        targetPlatform: String(hp.targetPlatform || ''),
+        targetLabel: String(hp.targetLabel || ''),
+        sourcePlatform: String(hp.sourcePlatform || 'AI'),
+        turnCount: Number(hp.turnCount || 0),
+        title: String(hp.title || ''),
+        promptText: String(hp.promptText || ''),
+        expiresAt: expiresAt,
+      };
+      var storeArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : null;
+      var createTab = function(tab) {
+        if (!tab || typeof tab.id !== 'number') {
+          sendResponse({ ok: false, error: 'Failed to open target tab' });
+          return;
+        }
+        var tabKey = 'cs_handoff_tab_' + tab.id;
+        if (storeArea) {
+          var obj = {};
+          obj[tabKey] = record;
+          storeArea.set(obj, function() {
+            sendResponse({ ok: true, tabId: tab.id, token: token, expiresAt: expiresAt });
+          });
+        } else {
+          sendResponse({ ok: false, error: 'storage.session unavailable' });
+        }
+      };
+      try {
+        chrome.tabs.create({ url: targetUrl }, createTab);
+      } catch (err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+      }
+      return true;
+    }
+    if (message && message.type === 'CHATSAVOR_CONSUME_HANDOFF') {
+      var senderTabId = (sender && sender.tab && typeof sender.tab.id === 'number') ? sender.tab.id : null;
+      var sessionArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : null;
+      if (senderTabId === null || !sessionArea) {
+        sendResponse({ ok: false, payload: null });
+        return true;
+      }
+      var consumeKey = 'cs_handoff_tab_' + senderTabId;
+      sessionArea.get([consumeKey], function(items) {
+        var rec = items && items[consumeKey];
+        sessionArea.remove([consumeKey], function() {
+          if (!rec || (rec.expiresAt && Date.now() > rec.expiresAt)) {
+            sendResponse({ ok: false, expired: !!rec, payload: null });
+            return;
+          }
+          sendResponse({ ok: true, payload: rec });
+        });
+      });
+      return true;
+    }
   });
 
   // ── Phase 6: global shortcuts + selection context menu + Side Panel ──

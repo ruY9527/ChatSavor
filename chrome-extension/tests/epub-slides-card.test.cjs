@@ -326,7 +326,7 @@ test('P4-E1 the dock exposes .epub and .slides.html without touching the 12-labe
     '复制长图', '下载长图', '.md', '.pdf', '.docx', '.tex', '.html', '.zip (离线含图)',
   ]);
   const dockLabels = Array.from(shadow.querySelectorAll('.structured-dock button'), node => node.textContent);
-  assert.deepEqual(dockLabels, ['.json', '.jsonl', '.epub', '.slides.html']);
+  assert.deepEqual(dockLabels, ['.json', '.jsonl', '.epub', '.slides.html', '.pptx', '复制公众号']);
 });
 
 test('P4-E2 the card capsule gains the layout preset select', t => {

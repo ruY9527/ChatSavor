@@ -1587,6 +1587,59 @@ window.ChatSavorCore = (function() {
         });
         structuredDock.appendChild(btnSlides);
       }
+      var pptxApi = window.ChatSavorPptx || null;
+      if (pptxApi) {
+        var btnPptx = makeBtn('.pptx', 'btn btn-format', function() {
+          try {
+            var meta = metaApi().getPageMeta(options.platformId, markdown);
+            var prepared = exportPlain(markdown, 'pptx');
+            var builder = typeof pptxApi.buildAsync === 'function'
+              ? pptxApi.buildAsync(prepared.text, meta)
+              : Promise.resolve(pptxApi.build(prepared.text, meta));
+            builder.then(function(blob) {
+              saveBlob(blob, pptxApi.filenameFor(meta));
+              saveHistory(markdown, meta);
+              copyStatus.textContent = '✅ 已导出原生可编辑 PowerPoint（.pptx）。';
+            }).catch(function(error) {
+              copyStatus.textContent = 'PPTX 生成失败：' + (error && error.message ? error.message : error);
+            });
+          } catch (error) {
+            copyStatus.textContent = 'PPTX 生成失败：' + (error && error.message ? error.message : error);
+          }
+        });
+        structuredDock.appendChild(btnPptx);
+      }
+      var wechatApi = window.ChatSavorWechat || null;
+      if (wechatApi) {
+        var wechatThemeSel = document.createElement('select');
+        wechatThemeSel.className = 'btn btn-format';
+        wechatThemeSel.setAttribute('aria-label', '公众号排版主题');
+        wechatThemeSel.style.cssText = 'padding:3px 6px;font-size:12px;';
+        (wechatApi.listThemes ? wechatApi.listThemes() : [
+          { id: 'tech-blue', label: '科技蓝' },
+          { id: 'minimal-ink', label: '极简黑' },
+          { id: 'academic-warm', label: '学术暖纸' },
+        ]).forEach(function(t) {
+          var opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = t.label;
+          wechatThemeSel.appendChild(opt);
+        });
+        var btnWechat = makeBtn('复制公众号', 'btn btn-format', function() {
+          var source = withRedaction(effectiveMd());
+          wechatApi.copyForWechat(source, { theme: wechatThemeSel.value, footnotes: true }).then(function(res) {
+            if (res && res.ok) {
+              copyStatus.textContent = '✅ 已复制公众号排版，可直接粘贴至微信编辑器。';
+            } else {
+              copyStatus.textContent = '⚠️ 复制公众号排版失败，请重试。';
+            }
+          }).catch(function(error) {
+            copyStatus.textContent = '复制公众号排版失败：' + (error && error.message ? error.message : error);
+          });
+        });
+        structuredDock.appendChild(wechatThemeSel);
+        structuredDock.appendChild(btnWechat);
+      }
     }
 
     var researchApi = window.ChatSavorResearch || null;
@@ -1636,6 +1689,46 @@ window.ChatSavorCore = (function() {
           copyStatus.textContent = '✅ 已导出 Logseq 大纲笔记（.logseq.md）。';
         });
         researchDock.appendChild(btnLogseq);
+      }
+      var handoffApi = window.ChatSavorHandoff || null;
+      if (handoffApi) {
+        var handoffTargetSel = document.createElement('select');
+        handoffTargetSel.className = 'btn btn-format';
+        handoffTargetSel.setAttribute('aria-label', '接力目标平台');
+        handoffTargetSel.style.cssText = 'padding:3px 6px;font-size:12px;';
+        handoffApi.listTargets().forEach(function(t) {
+          var opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = '→ ' + t.label;
+          handoffTargetSel.appendChild(opt);
+        });
+        var btnHandoff = makeBtn('跨平台接力', 'btn btn-format', function() {
+          var meta = metaApi().getPageMeta(options.platformId, markdown);
+          var built = handoffApi.buildPrompt({
+            sourcePlatform: meta.platform || options.platformId || 'AI',
+            title: meta.title || '',
+            question: questionMd || '',
+            answer: effectiveMd(),
+          }, {
+            strategy: 'all',
+            redact: !!redactEnabled,
+            redactConfig: { customWords: cachedPrefs.redactCustomWords || '' },
+          });
+          handoffApi.startHandoff(handoffTargetSel.value, built.text, {
+            sourcePlatform: meta.platform || options.platformId || 'AI',
+            turnCount: built.turnCount,
+            title: meta.title || '',
+          }).then(function(res) {
+            if (res && res.ok) {
+              var redactTip = built.redactedCount ? ('（已脱敏 ' + built.redactedCount + ' 处）') : '';
+              copyStatus.textContent = '✅ 正在打开目标平台并预填接力上下文（约 ' + built.estimatedTokens + ' tokens）' + redactTip + '。';
+            } else {
+              copyStatus.textContent = '⚠️ 接力启动失败：' + ((res && res.error) || '请重试');
+            }
+          });
+        });
+        researchDock.appendChild(handoffTargetSel);
+        researchDock.appendChild(btnHandoff);
       }
     }
 

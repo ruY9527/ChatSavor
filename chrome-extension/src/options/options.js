@@ -732,7 +732,7 @@
         var reexport = document.createElement('select');
         reexport.className = 'history-reexport';
         reexport.setAttribute('aria-label', '再导出格式');
-        [['', '再导出…'], ['html', '离线 .html'], ['epub', '电子书 .epub'], ['slides', '幻灯片 .slides.html']].forEach(function(pair) {
+        [['', '再导出…'], ['html', '离线 .html'], ['epub', '电子书 .epub'], ['slides', '幻灯片 .slides.html'], ['pptx', '演示文稿 .pptx'], ['wechat', '复制公众号排版']].forEach(function(pair) {
           var o = document.createElement('option');
           o.value = pair[0]; o.textContent = pair[1];
           reexport.appendChild(o);
@@ -755,6 +755,14 @@
             var sl = globalThis.ChatSavorSlides.buildSlidesHtml(md, { title: item.title || 'AI Response', platform: item.platform || 'AI', date: (item.time || '').slice(0, 10) });
             downloadBlob(new Blob([sl], { type: 'text/html;charset=utf-8' }), base + '.slides.html');
             message('已导出：' + base + '.slides.html');
+          } else if (fmt === 'pptx' && globalThis.ChatSavorPptx) {
+            var pptBlob = globalThis.ChatSavorPptx.build(md, { title: item.title || 'AI Response', platform: item.platform || 'AI', date: (item.time || '').slice(0, 10) });
+            downloadBlob(pptBlob, base + '.pptx');
+            message('已导出：' + base + '.pptx');
+          } else if (fmt === 'wechat' && globalThis.ChatSavorWechat) {
+            globalThis.ChatSavorWechat.copyForWechat(md, { theme: 'tech-blue', footnotes: true }).then(function(res) {
+              message(res && res.ok ? '已复制公众号排版，可直接粘贴至微信编辑器。' : '复制公众号排版失败。');
+            });
           }
         });
         var del = document.createElement('button');

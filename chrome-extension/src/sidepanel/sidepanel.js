@@ -653,6 +653,33 @@
       }
       return;
     }
+    if (format === 'pptx') {
+      if (window.ChatSavorPptx && typeof window.ChatSavorPptx.build === 'function') {
+        var pptxP = typeof window.ChatSavorPptx.buildAsync === 'function'
+          ? window.ChatSavorPptx.buildAsync(markdown, { title: title, platform: 'Multi-Model' })
+          : Promise.resolve(window.ChatSavorPptx.build(markdown, { title: title, platform: 'Multi-Model' }));
+        pptxP.then(function (blob) {
+          if (runner) runner.saveBlob(blob, safeFilename(basket.name, 'pptx'));
+          recordHistory(markdown);
+          showToast('✅ 已导出原生可编辑 PPTX 报告');
+        }).catch(function (err) {
+          showToast('PPTX 导出失败：' + String(err && err.message || err), 'error');
+        });
+      }
+      return;
+    }
+    if (format === 'wechat') {
+      if (window.ChatSavorWechat && typeof window.ChatSavorWechat.copyForWechat === 'function') {
+        window.ChatSavorWechat.copyForWechat(markdown, { theme: 'tech-blue', footnotes: true }).then(function (res) {
+          if (res && res.ok) {
+            showToast('✅ 已复制公众号排版，可直接粘贴至微信编辑器');
+          } else {
+            showToast('复制公众号排版失败', 'error');
+          }
+        });
+      }
+      return;
+    }
     if (format === 'pdf') {
       if (runner && typeof runner.downloadPdf === 'function') {
         runner.downloadPdf(markdown, {
@@ -861,6 +888,8 @@
       'sp-export-copy': 'copy',
       'sp-export-md': 'md',
       'sp-export-docx': 'docx',
+      'sp-export-pptx': 'pptx',
+      'sp-export-wechat': 'wechat',
       'sp-export-pdf': 'pdf',
       'sp-export-slides': 'slides',
       'sp-export-card': 'card',
