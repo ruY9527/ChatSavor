@@ -121,7 +121,8 @@ window.ChatSavorCore = (function() {
     return String(raw || '').split(/[\n,，]+/).map(function(w) { return w.trim(); }).filter(Boolean);
   }
   function redactOptions() {
-    return { mode: savedRedactMode(), customWords: savedRedactWords() };
+    var policy = Array.isArray(cachedPrefs.redactionPolicyRules) ? cachedPrefs.redactionPolicyRules : [];
+    return { mode: savedRedactMode(), customWords: savedRedactWords(), policyRules: policy };
   }
   // Apply the local redactor when the user turned the toggle on. Everything that
   // leaves this modal (preview, copy, cards, PDF/Word/LaTeX/HTML/ZIP/EPUB/Slides)
@@ -1008,6 +1009,49 @@ window.ChatSavorCore = (function() {
         copyStatus.textContent = '✅ 已打包 ' + result.count + ' 段代码。';
       });
       bar.appendChild(barLabel); bar.appendChild(zipAll);
+      var devHubApi = window.ChatSavorDevHub || null;
+      if (devHubApi) {
+        var tok = devHubApi.estimateTokenBreakdown({ markdown: md, question: options.question || '' });
+        var tokBadge = document.createElement('span');
+        tokBadge.style.cssText = 'font-size:11.5px;color:var(--cs-muted);padding:2px 6px;border:1px solid var(--cs-border);border-radius:6px;';
+        tokBadge.textContent = '≈ ' + tok.total + ' tokens (代码 ' + tok.code + ')';
+        bar.appendChild(tokBadge);
+        var evo = devHubApi.mergeCodeEvolution(md);
+        var changedFiles = evo.files.filter(function(f) { return f.changed && f.previousCode != null; });
+        if (changedFiles.length) {
+          var patchBtn = makeBtn('导出变更 .patch', 'btn btn-secondary', function() {
+            var patchText = changedFiles.map(function(f) { return devHubApi.unifiedDiff(f.previousCode, f.latestCode, f.filename); }).filter(Boolean).join('\n\n');
+            var meta = metaApi().getPageMeta(options.platformId, md);
+            var patchName = metaApi().buildFilename(meta, 'patch');
+            saveBlob(new Blob([patchText], { type: 'text/plain;charset=utf-8' }), patchName);
+            copyStatus.textContent = '✅ 已导出 ' + changedFiles.length + ' 个文件的统一 Diff。';
+          });
+          bar.appendChild(patchBtn);
+        }
+        var engSel = document.createElement('select');
+        engSel.className = 'cs-wechat-theme-sel';
+        engSel.setAttribute('aria-label', '选择工程文档模板');
+        [['context', 'CONTEXT.md'], ['adr', 'ADR.md'], ['issue', 'ISSUE.md'], ['pr', 'PR_SUMMARY.md']].forEach(function(pair) {
+          var opt = document.createElement('option');
+          opt.value = pair[0];
+          opt.textContent = pair[1];
+          engSel.appendChild(opt);
+        });
+        var engBtn = makeBtn('工程文档', 'btn btn-secondary', function() {
+          var meta = metaApi().getPageMeta(options.platformId, md);
+          var docMd = devHubApi.buildEngineeringDoc(engSel.value, {
+            title: meta.title || options.platform || 'AI',
+            platform: meta.platform || options.platformId || 'AI',
+            question: options.question || '',
+            markdown: md
+          });
+          var baseName = metaApi().buildFilename(meta, 'md').replace(/\.md$/i, '');
+          saveBlob(new Blob([docMd], { type: 'text/markdown;charset=utf-8' }), baseName + '_' + engSel.value + '.md');
+          copyStatus.textContent = '✅ 已导出工程文档（' + engSel.value.toUpperCase() + '）。';
+        });
+        bar.appendChild(engSel);
+        bar.appendChild(engBtn);
+      }
       codeDiv.appendChild(bar);
       codeBlocks.forEach(function(block) {
         var card = document.createElement('div');
@@ -1729,6 +1773,19 @@ window.ChatSavorCore = (function() {
         });
         researchDock.appendChild(handoffTargetSel);
         researchDock.appendChild(btnHandoff);
+      }
+      var rApiForAudit = redactorApi();
+      if (rApiForAudit && typeof rApiForAudit.buildAuditSummary === 'function') {
+        var btnAudit = makeBtn('脱敏审计 .md', 'btn btn-secondary', function() {
+          var rawText = typeof rawMd === 'function' ? rawMd() : (editor.value || '');
+          var report = rApiForAudit.redact(rawText, redactOptions());
+          var meta = metaApi().getPageMeta(options.platformId, rawText);
+          var auditMd = rApiForAudit.buildAuditSummary(report, { platform: meta.platform || options.platformId || 'AI' });
+          var baseName = metaApi().buildFilename(meta, 'md').replace(/\.md$/i, '');
+          saveBlob(new Blob([auditMd], { type: 'text/markdown;charset=utf-8' }), baseName + '.audit.md');
+          copyStatus.textContent = '✅ 已导出脱敏审计摘要（命中 ' + (report.count || 0) + ' 处，不含原文）。';
+        });
+        researchDock.appendChild(btnAudit);
       }
     }
 

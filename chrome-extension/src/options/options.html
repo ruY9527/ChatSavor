@@ -373,6 +373,17 @@
         <button id="importBackupOverwrite" class="btn secondary">导入备份（覆盖）</button>
         <input type="file" id="backupFile" accept="application/json" style="display:none">
       </div>
+      <hr style="border:none;border-top:1px solid var(--cs-border);margin:18px 0">
+      <h2 style="font-size:15px">生态包（.chatsavor.json）与浏览器能力</h2>
+      <p id="compatCapabilityHint" class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px"></p>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <select id="ecoPackPreset" aria-label="选择内置生态包" style="max-width:260px"></select>
+        <button id="applyEcoPackPreset" class="btn secondary">应用内置生态包</button>
+        <button id="exportEcoPack" class="btn secondary">导出当前生态包</button>
+        <button id="importEcoPack" class="btn secondary">导入 .chatsavor.json</button>
+        <input type="file" id="ecoPackFile" accept=".json,.chatsavor.json,application/json" style="display:none">
+      </div>
+      <p id="ecoPackStatus" style="font-size:12px;color:var(--cs-muted);margin:0"></p>
     </div>
       </div>
     </div>
@@ -393,6 +404,8 @@
   <script src="../lib/history-db.js"></script>
   <script src="../lib/local-search.js"></script>
   <script src="../lib/redactor.js"></script>
+  <script src="../lib/browser-compat.js"></script>
+  <script src="../lib/eco-pack.js"></script>
   <script src="../lib/i18n.js"></script>
   <script src="../lib/fs-vault.js"></script>
   <script src="options.js"></script>

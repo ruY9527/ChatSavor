@@ -1023,7 +1023,124 @@
     });
   });
 
+  function setEcoStatus(text, isError) {
+    var el = $('ecoPackStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = isError ? 'var(--cs-danger, #ef4444)' : 'var(--cs-muted)';
+  }
+
+  function applyEcoPackObject(pack) {
+    if (!pack) return;
+    var nextPrefs = Object.assign({}, prefs);
+    if (pack.templates) {
+      ['filenameTemplate', 'frontmatterStyle', 'customFrontmatterTemplate', 'defaultTags', 'includeQuestion', 'questionStyle', 'cotMode'].forEach(function(k) {
+        if (pack.templates[k] != null) nextPrefs[k] = pack.templates[k];
+      });
+    }
+    if (Array.isArray(pack.cardThemes) && pack.cardThemes.length) {
+      nextPrefs.customCardTheme = JSON.stringify(pack.cardThemes[0]);
+    }
+    if (Array.isArray(pack.redactionRules) && pack.redactionRules.length) {
+      nextPrefs.redactionPolicyRules = pack.redactionRules;
+    }
+    prefs = nextPrefs;
+    var writes = { prefs: prefs };
+    if (Array.isArray(pack.siteRules) && pack.siteRules.length) {
+      try {
+        chrome.storage.local.get(['customRules'], function(res) {
+          var existing = Array.isArray(res && res.customRules) ? res.customRules : [];
+          var seen = {};
+          existing.forEach(function(r) { if (r && r.hostPattern) seen[r.hostPattern] = true; });
+          var merged = existing.slice();
+          pack.siteRules.forEach(function(r) {
+            if (!seen[r.hostPattern]) {
+              seen[r.hostPattern] = true;
+              merged.push(r);
+            }
+          });
+          writes.customRules = merged;
+          chrome.storage.local.set(writes, function() {
+            loadPrefs();
+            setEcoStatus('已应用生态包「' + pack.name + '」', false);
+            message('已应用生态包：' + pack.name);
+          });
+        });
+        return;
+      } catch (ignored) {}
+    }
+    chrome.storage.local.set(writes, function() {
+      loadPrefs();
+      setEcoStatus('已应用生态包「' + pack.name + '」', false);
+      message('已应用生态包：' + pack.name);
+    });
+  }
+
+  function initEcoPackAndCompat() {
+    var compat = globalThis.ChatSavorBrowserCompat;
+    var hintEl = $('compatCapabilityHint');
+    if (compat && hintEl) {
+      hintEl.textContent = compat.getVaultCapabilityHint();
+    }
+    var eco = globalThis.ChatSavorEcoPack;
+    var sel = $('ecoPackPreset');
+    if (eco && sel) {
+      sel.innerHTML = '';
+      eco.listBuiltinPacks().forEach(function(p) {
+        var opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+    }
+    if ($('applyEcoPackPreset')) $('applyEcoPackPreset').addEventListener('click', function() {
+      if (!eco || !sel) return;
+      var pack = eco.getBuiltinPack(sel.value);
+      if (pack) applyEcoPackObject(pack);
+    });
+    if ($('exportEcoPack')) $('exportEcoPack').addEventListener('click', function() {
+      if (!eco) return;
+      var built = eco.exportPack({
+        name: 'ChatSavor 自定义生态包',
+        description: '从设置中心导出的离线模板与脱敏策略包',
+        templates: collectTemplatePrefs(),
+        redactionRules: Array.isArray(prefs.redactionPolicyRules) ? prefs.redactionPolicyRules : []
+      });
+      if (!built.ok) {
+        setEcoStatus('导出失败：' + built.errors.join('；'), true);
+        return;
+      }
+      var blob = new Blob([built.json], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = built.filename;
+      a.click();
+      setTimeout(function() { try { URL.revokeObjectURL(url); } catch (ignored) {} }, 1000);
+      setEcoStatus('已导出 ' + built.filename, false);
+    });
+    if ($('importEcoPack') && $('ecoPackFile')) {
+      $('importEcoPack').addEventListener('click', function() { $('ecoPackFile').click(); });
+      $('ecoPackFile').addEventListener('change', function(ev) {
+        var file = ev.target && ev.target.files && ev.target.files[0];
+        if (!file || !eco) return;
+        var reader = new FileReader();
+        reader.onload = function() {
+          var check = eco.validatePack(String(reader.result || ''));
+          if (!check.ok) {
+            setEcoStatus('校验失败：' + check.errors.join('；'), true);
+            return;
+          }
+          applyEcoPackObject(check.pack);
+        };
+        reader.readAsText(file, 'utf-8');
+        ev.target.value = '';
+      });
+    }
+  }
+
   loadPrefs();
   renderHistory('');
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox };
+  initEcoPackAndCompat();
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject };
 })();

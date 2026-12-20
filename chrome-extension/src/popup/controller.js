@@ -175,6 +175,16 @@
       var host = null;
       try { host = new URL(tab.url).hostname; } catch (ignored) {}
       var report = { extensionVersion: manifest.version, host: host, page: lastStatus || null, frames: lastFrames, connectionError: lastError || null };
+      if (window.ChatSavorPlatformHealth && typeof window.ChatSavorPlatformHealth.inspect === 'function') {
+        var pageInfo = lastStatus || {};
+        report.health = window.ChatSavorPlatformHealth.inspect({
+          url: host ? ('https://' + host + '/') : '',
+          adapterId: pageInfo.platformId || pageInfo.platform || 'generic',
+          adapterName: pageInfo.platform || pageInfo.platformId || 'generic',
+          replyCount: typeof pageInfo.replyCount === 'number' ? pageInfo.replyCount : (typeof pageInfo.count === 'number' ? pageInfo.count : 0),
+          userCount: typeof pageInfo.userCount === 'number' ? pageInfo.userCount : 0
+        });
+      }
       if (chrome.runtime.sendMessage && tab) {
         try { report.recovery = await chrome.runtime.sendMessage({ type: 'CHATSAVOR_CONNECTION_REPORT', tabId: tab.id }); } catch (ignored) {}
       }

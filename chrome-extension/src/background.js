@@ -419,6 +419,34 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       });
       return true;
     }
+    if (msg.type === 'CHATSAVOR_INJECT_MODULES') {
+      var allowed = {
+        'src/lib/zip.js': true,
+        'src/lib/omml.js': true,
+        'src/lib/docx-builder.js': true,
+        'src/lib/pptx-builder.js': true,
+        'src/lib/epub-builder.js': true,
+        'src/lib/slides-builder.js': true,
+        'src/lib/latex-builder.js': true,
+        'src/lib/syntax-highlight.js': true,
+        'src/lib/wechat-formatter.js': true,
+        'src/lib/card-image.js': true
+      };
+      var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
+      var targetTabId = sender && sender.tab && sender.tab.id;
+      if (!targetTabId || !requested.length || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+        sendResponse({ ok: false, error: 'INVALID_INJECT_REQUEST' });
+        return false;
+      }
+      var target = { tabId: targetTabId };
+      if (sender && sender.frameId != null) target.frameIds = [sender.frameId];
+      chrome.scripting.executeScript({ target: target, files: requested }).then(function() {
+        sendResponse({ ok: true, injected: requested });
+      }).catch(function(err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+      });
+      return true;
+    }
   });
 
   // ── Phase 6: global shortcuts + selection context menu + Side Panel ──

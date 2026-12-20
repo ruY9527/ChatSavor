@@ -1,12 +1,17 @@
 // Single source of truth: package.json version -> manifest.json + bridge.js SCRIPT_VERSION.
+// In --check mode, also validates README.md, USER_USE.md (and embed parity), and docs/index.html.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(root, '..');
 const pkgPath = path.join(root, 'package.json');
 const manifestPath = path.join(root, 'manifest.json');
 const bridgePath = path.join(root, 'src/content/bridge.js');
+const readmePath = path.join(repoRoot, 'README.md');
+const userUsePath = path.join(repoRoot, 'USER_USE.md');
+const docsHtmlPath = path.join(repoRoot, 'docs/index.html');
 
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 const version = pkg.version;
@@ -22,6 +27,37 @@ if (checkOnly) {
   const diffs = [];
   if (manifestVersion !== version) diffs.push(`manifest.json: ${manifestVersion} != ${version}`);
   if (bridgeVersion !== version) diffs.push(`bridge.js SCRIPT_VERSION: ${bridgeVersion} != ${version}`);
+
+  if (fs.existsSync(userUsePath) && fs.existsSync(readmePath)) {
+    const userUseRaw = fs.readFileSync(userUsePath, 'utf8').replace(/\r\n/g, '\n').trim();
+    const readmeRaw = fs.readFileSync(readmePath, 'utf8').replace(/\r\n/g, '\n');
+    const headerMatch = /适用版本：v([0-9]+\.[0-9]+\.[0-9]+)/.exec(userUseRaw);
+    if (!headerMatch || headerMatch[1] !== version) {
+      diffs.push(`USER_USE.md version: ${headerMatch ? headerMatch[1] : 'missing'} != ${version}`);
+    }
+    const readmeVerMatch = /当前版本：\*\*v([0-9]+\.[0-9]+\.[0-9]+)\*\*/.exec(readmeRaw);
+    if (!readmeVerMatch || readmeVerMatch[1] !== version) {
+      diffs.push(`README.md version: ${readmeVerMatch ? readmeVerMatch[1] : 'missing'} != ${version}`);
+    }
+    const startTag = '<!-- USER_USE_EMBED_START -->';
+    const endTag = '<!-- USER_USE_EMBED_END -->';
+    const si = readmeRaw.indexOf(startTag);
+    const ei = readmeRaw.indexOf(endTag);
+    if (si !== -1 && ei !== -1 && ei > si) {
+      const embedded = readmeRaw.slice(si + startTag.length, ei).trim();
+      if (!embedded.startsWith(userUseRaw.slice(0, 80))) {
+        diffs.push('README.md USER_USE embed block header mismatch');
+      }
+    }
+  }
+  if (fs.existsSync(docsHtmlPath)) {
+    const docsRaw = fs.readFileSync(docsHtmlPath, 'utf8');
+    const pillMatch = /class="version-pill">v([0-9]+\.[0-9]+\.[0-9]+)<\/span>/.exec(docsRaw);
+    if (!pillMatch || pillMatch[1] !== version) {
+      diffs.push(`docs/index.html version-pill: ${pillMatch ? pillMatch[1] : 'missing'} != ${version}`);
+    }
+  }
+
   if (diffs.length) {
     console.error('[sync-version] version mismatch:\n  ' + diffs.join('\n  '));
     process.exit(1);

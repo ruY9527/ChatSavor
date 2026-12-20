@@ -2,11 +2,11 @@
 
 AI 对话内容提取与转换工具 Chrome 扩展插件（Manifest V3，零构建，100% 本地离线运行）。
 
-把 ChatGPT、Claude、DeepSeek、NotebookLM、Open WebUI 等 15 个 AI 平台的回复，高保真导出为 Markdown / Word(.docx) / PDF / LaTeX(.tex) / 单文件 HTML / 离线含图 ZIP / EPUB 3.0 / 离线幻灯片 / 结构化 JSON / 高清长图卡片，支持离线代码语法高亮、Mermaid/Canvas 保真、长对话增量续导、工作台预设/多库速切与中英双语界面。
+把 ChatGPT、Claude、DeepSeek、NotebookLM、Open WebUI 等 15 个 AI 平台的回复，高保真导出为 Markdown / Word(.docx) / PDF / LaTeX(.tex) / 单文件 HTML / 离线含图 ZIP / EPUB 3.0 / 原生可编辑 PowerPoint(.pptx) / 离线幻灯片 / Logseq 大纲 / 公众号无损排版 / 工程文档（`ADR`/`ISSUE`/`PR_SUMMARY`/`CONTEXT`）与 `.patch` Diff / 结构化 JSON / 高清长图卡片，内置 Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、跨平台上下文接力、离线 `.chatsavor.json` 生态包、团队脱敏合规审计及 Chrome / Edge / Firefox 三端发布打包。
 
 单条回复与最新回复支持可选的 **「包含提问（Include Question）」**：自动配对用户提问，以问题卡片、章节标题或极简引用呈现，完整保留问答上下文；默认关闭。多问答工作台支持逐条勾选、元信息筛选、Shift 区间选择与批量直写本地库。
 
-当前版本：**v2.3.0** · 测试基线：**507/507 通过**（0 fail / 0 skipped）
+当前版本：**v2.5.0** · 测试基线：**520/520 通过**（0 fail / 0 skipped）
 
 ---
 
@@ -30,6 +30,8 @@ ChatSavor/
 │   ├── ChatSavor_六大能力扩展与生态升级方案.md
 │   ├── ChatSavor_v2.1.0_质感跃升与工作流闭环方案.md
 │   ├── ChatSavor_v2.2.0_智能知识库与平台深化方案.md
+│   ├── ChatSavor_v2.4.0_工程收口与跨浏览器开放生态方案.md
+│   ├── ChatSavor_v2.5.0_开发者工程工作流与稳定性增强方案.md
 │   └── ChatSavor_v3.0.0_跨浏览器与全生态工作台方案.md
 ├── chrome-extension/         # Chrome 扩展主目录
 │   ├── manifest.json         # MV3 配置（15 平台匹配 + 命令/右键菜单 + 中英 i18n + 可选外链图权限）
@@ -37,7 +39,7 @@ ChatSavor/
 │   ├── package.json          # NPM 脚本与开发依赖
 │   ├── scripts/              # 版本同步 / 公式库打包 / 商店发布包打包脚本（pack-release.cjs）
 │   ├── assets/               # 扩展图标（16/48/128 PNG + SVG 源）
-│   ├── tests/                # node:test + jsdom 回归测试（459 项）
+│   ├── tests/                # node:test + jsdom 回归测试（520 项）
 │   └── src/
 │       ├── background.js     # Service Worker（打印页、外链图抓取、本地库写盘、标签页恢复、快捷键与右键菜单）
 │       ├── connection.js     # 多 Frame 探测与连接逻辑
@@ -45,12 +47,16 @@ ChatSavor/
 │       │   ├── prefs-store.js           # 跨源偏好缓存与同步
 │       │   ├── export-runner.js         # HTML / PDF / DOCX / Blob 导出调度
 │       │   ├── scroll-collector.js      # 虚拟滚动长对话分段采集助手
+│       │   ├── chat-minimap.js          # 页内悬浮对话导航大纲
+│       │   ├── highlighter.js           # 划词高亮批注与精华导出
+│       │   ├── handoff-receiver.js      # 跨平台上下文接力接收预填
 │       │   ├── structured-extractor.js  # 代码块 / 表格提取与 JSON-L 导出
 │       │   ├── rule-picker.js           # 可视化站点规则拾取器
 │       │   └── platforms/               # 15 个平台专用适配器（含 NotebookLM / Open WebUI）
-│       ├── lib/              # 离线库（zip / omml / docx-builder / latex-builder / card-image / epub-builder / slides-builder / history-db / local-search / research-enhancer / logseq-builder / redactor / template-engine / export-presets / syntax-highlight / incremental-tracker / i18n / katex / marked / turndown / pdf / fs-vault）
-│       ├── popup/            # 扩展弹窗（状态灯 + 快捷操作 + 规则拾取）
-│       ├── options/          # 设置、模板、多本地库、预设与离线知识库
+│       ├── lib/              # 离线库（zip / omml / docx-builder / pptx-builder / wechat-formatter / latex-builder / card-image / epub-builder / slides-builder / handoff-builder / basket-store / compare-report-builder / minimap-store / highlight-store / history-db / local-search / research-enhancer / logseq-builder / redactor / eco-pack / browser-compat / lazy-loader / dev-hub / platform-health / template-engine / export-presets / syntax-highlight / incremental-tracker / i18n / katex / marked / turndown / pdf / fs-vault）
+│       ├── sidepanel/        # 伴随式知识篮与多模型横向对比侧边栏
+│       ├── popup/            # 扩展弹窗（状态灯 + 快捷操作 + 匿名健康诊断 + 规则拾取）
+│       ├── options/          # 设置、模板、多本地库、生态包（.chatsavor.json）与离线知识库
 │       └── export/           # 打印页与本地库授权写入页
 ```
 
@@ -69,6 +75,14 @@ ChatSavor/
 
 ## 核心特性
 
+- **v2.5.0 新增：开发者工程 Hub & 平台适配匿名健康诊断（已接入 UI）**：
+  - `src/lib/dev-hub.js`：接入工作台「代码」标签页——实时 **Token 构成徽标**、多轮代码演进合并与目录树、检测到修订变化时显示 **「导出变更 .patch」**、以及 **`CONTEXT.md` / `ADR.md` / `ISSUE.md` / `PR_SUMMARY.md`** 一键导出
+  - `src/lib/platform-health.js`：接入弹窗「复制诊断」（`report.health`），输出匿名健康评级、统计数量与排查建议（零正文/URL 查询泄漏）
+- **v2.4.0 新增：跨浏览器能力抽象与三端打包、离线 `.chatsavor.json` 生态包与脱敏合规审计（已接入 UI）**：
+  - `src/lib/browser-compat.js` 统一封装 Chrome/Edge/Firefox 能力检测与 `File System Access API` 降级策略，`npm run pack:release -- --target=all` 一键输出 Chrome / Edge / Firefox 三端 MV3 发布包
+  - `src/lib/eco-pack.js` 声明式 `.chatsavor.json` 离线生态包（站点规则 / 模板 / 主题 / 团队脱敏策略），严格 Schema 校验与防 ReDoS，内置 4 套开箱即用预设包；已接入设置中心导入/导出与一键应用
+  - `src/lib/redactor.js` 的 `policyRules` 团队合规规则已接入 `core.js` 全导出链路；工作台新增 **「脱敏审计 .md」** 按钮（仅输出规则名与命中次数，零敏感原文泄漏）
+  - `src/lib/lazy-loader.js` 与 `background.js` `CHATSAVOR_INJECT_MODULES` 白名单按需注入基础设施
 - **v2.3.0 新增：公众号无损排版复制 & 原生可编辑 `.pptx` & 跨平台上下文接力**：
   - 微信公众号一键无损排版复制（3 套主题、全量 CSS 内联、代码高亮 token 内联、公式兼容、外链转文末脚注）
   - 纯本地原生可编辑 PowerPoint（`.pptx`，16:9 OOXML、封面/章节拆页/溢出续页、原生表格、代码块、图片嵌入、3 套主题）
@@ -84,7 +98,7 @@ ChatSavor/
 - **六种提取方式**：单条回复、最新回复、整场对话、页内多选、多问答批量、划词兜底（含右键菜单与全局快捷键）
 - **提问与回答一起保存**：单条 / 最新回复可选包含对应用户提问，支持 `callout` / `heading` / `quote` 三种排版；实时开关、编辑保护与长提问预览折叠
 - **高保真公式**：LaTeX 源码还原 + Word 原生可编辑公式（OMML）+ 单条复制
-- **多格式导出**：`.md` / `.pdf`（矢量水印 + 三模式页脚）/ `.docx`（图片嵌入）/ `.tex`（Overleaf）/ `.html` / `.zip`（离线含图）/ `.epub`（EPUB 3.0）/ `.slides.html`（离线幻灯片）/ `.json` / `.jsonl` / 3 主题高清长图
+- **多格式导出**：`.md` / `.pdf`（矢量水印 + 三模式页脚 + 双栏学术封面）/ `.docx`（原生 OMML + 图片嵌入）/ `.pptx`（16:9 原生可编辑）/ `.tex`（Overleaf）/ `.html` / `.zip`（离线含图）/ `.epub`（EPUB 3.0）/ `.slides.html`（离线幻灯片）/ `.logseq.md`（块级大纲）/ `.patch`（统一 Diff）/ `CONTEXT/ADR/ISSUE/PR` 工程文档 / `.audit.md`（脱敏审计）/ `.json` / `.jsonl` / 微信公众号无损排版 / 3 主题高清长图
 - **模板化知识库**：文件名与 Frontmatter 模板（Obsidian / Logseq / Hugo / 自定义）、Daily Note 追加、多本地库 Profile、三套导出预设
 - **结构化提取**：代码块按语言推断文件名并整包 ZIP、表格导出 CSV / TSV，标签页实时计数
 - **离线知识库**：IndexedDB 历史库（自动迁移与降级回退）、关键词 / 平台 / 星标 / 标签筛选、跨对话合集导出、全量备份恢复
@@ -105,16 +119,16 @@ ChatSavor/
 ```bash
 cd chrome-extension
 npm ci
-npm test                  # 459 项全量回归
-npm run check:version     # 版本一致性校验
+npm test                  # 520 项全量回归
+npm run check:version     # 版本一致性校验（含 README / USER_USE / docs 官网）
 npm run sync:version      # 同步版本号
-npm run pack:release      # 生成商店纯净发布包 dist/ChatSavor-v2.2.0.zip
+npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
 npm run vendor:math       # 同步公式库
 ```
 
 浏览器加载扩展不需要开发依赖。
 
-也可在仓库根目录执行 `npm --prefix chrome-extension test`。除既有的 `include-question.test.cjs`（提问配对、三种排版、弹窗交互、各导出端与偏好读写）外，六大能力各有专项回归：`multi-qa-ext.test.cjs`（含图拆分 ZIP、批量写库、Shift 区间、筛选芯片）、`templates-and-vault.test.cjs`（文件名 / Frontmatter 模板、追加模式、多本地库、预设）、`structured-and-picker.test.cjs`（代码与表格提取、JSON / JSONL、规则拾取器）、`epub-slides-card.test.cjs`（EPUB 结构、离线幻灯片、长图比例预设）、`history-kb.test.cjs`（IndexedDB 历史库、合集导出、备份恢复）、`redactor-and-shortcuts.test.cjs`（脱敏引擎、可逆开关、快捷键与右键菜单）。
+也可在仓库根目录执行 `npm --prefix chrome-extension test`。除既有的 `include-question.test.cjs`（提问配对、三种排版、弹窗交互、各导出端与偏好读写）外，六大能力各有专项回归：`multi-qa-ext.test.cjs`（含图拆分 ZIP、批量写库、Shift 区间、筛选芯片）、`templates-and-vault.test.cjs`（文件名 / Frontmatter 模板、追加模式、多本地库、预设）、`structured-and-picker.test.cjs`（代码与表格提取、JSON / JSONL、规则拾取器）、`epub-slides-card.test.cjs`（EPUB 结构、离线幻灯片、长图比例预设）、`history-kb.test.cjs`（IndexedDB 历史库、合集导出、备份恢复）、`redactor-and-shortcuts.test.cjs`（脱敏引擎、可逆开关、快捷键与右键菜单）、`chat-minimap.test.cjs`（对话导航大纲）、`highlighter.test.cjs`（划词高亮批注与精华）、`sidepanel-basket.test.cjs`（知识篮与多模型对比）、`wechat-and-pptx.test.cjs`（公众号排版与原生 PPTX）、`handoff.test.cjs`（跨平台上下文接力）、`v24-browser-compat-and-pack.test.cjs`（跨浏览器兼容与三端打包）、`v24-eco-pack-and-audit.test.cjs`（生态包与脱敏审计）、`v25-dev-hub-and-health.test.cjs`（开发者工程 Hub 与匿名健康诊断）。
 
 ---
 
@@ -125,9 +139,9 @@ npm run vendor:math       # 同步公式库
 <!-- USER_USE_EMBED_START -->
 # ChatSavor 使用指南（USER_USE.md）
 
-> 适用版本：v2.2.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
+> 适用版本：v2.5.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
 
-本指南覆盖从安装、日常使用到全部导出格式、多问答工作台、模板与本地库、结构化提取、EPUB / 幻灯片 / 长图、离线知识库、隐私脱敏与故障排查的完整操作流程。
+本指南覆盖从安装、日常使用到全部导出格式、多问答工作台、Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、公众号无损排版、原生 PPTX、跨平台上下文接力、模板与本地库、离线生态包（`.chatsavor.json`）、隐私脱敏审计与故障排查的完整操作流程。
 
 ---
 
@@ -496,6 +510,8 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 |---|---|
 | `Alt + Shift + S` | 转换当前对话的最新一条 AI 回复 |
 | `Alt + Shift + M` | 打开多问答选择与导出工作台 |
+| `Alt + Shift + O` | 展开 / 收起页内对话导航大纲（Chat Minimap） |
+| `Alt + Shift + B` | 打开 Side Panel 伴随式知识篮侧边栏 |
 | 右键菜单 `使用 ChatSavor 转换选中内容` | 对任意网页的选中文本执行划词转换 |
 | `Esc`（工作台内） | 关闭预览弹窗 |
 | `Ctrl/Cmd + Shift + C` | 工作台内一键复制 Markdown |
@@ -548,14 +564,14 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ```bash
 npm ci                       # 安装开发依赖
-npm test                     # 459 项全量单元测试（node --test + jsdom）
-npm run check:version        # 校验 package/manifest/bridge 版本一致
+npm test                     # 520 项全量单元测试（node --test + jsdom）
+npm run check:version        # 校验 package/manifest/bridge/文档/官网版本一致
 npm run sync:version         # 以 package.json 为准同步版本号
-npm run pack:release         # 生成 Chrome Web Store / Edge 纯净发布包
+npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
 npm run vendor:math          # 同步打包 KaTeX 及许可证
 ```
 
-浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **459/459 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）。
+浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **520/520 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）。
 
 ---
 

@@ -259,23 +259,99 @@
         });
       }
     }
-    return { text: output, summary: summary };
+    var policyHits = {};
+    var policyCount = 0;
+    if (Array.isArray(options.policyRules) && options.policyRules.length) {
+      var policyTokens = [];
+      output = output.replace(/\[REDACTED_[A-Z0-9_]+\]/g, function (m) {
+        var idx = policyTokens.push(m) - 1;
+        return '\u0000CS_POL_' + idx + '\u0000';
+      });
+      options.policyRules.forEach(function (rule) {
+        if (!rule || !rule.name || !rule.pattern) return;
+        var patStr = String(rule.pattern);
+        if (patStr.length > 160 || /\([^)]*[+*][^)]*\)[+*]/.test(patStr)) return;
+        var flags = String(rule.flags || 'g').replace(/[^gimsu]/g, '');
+        if (flags.indexOf('g') === -1) flags += 'g';
+        var regex;
+        try {
+          regex = new RegExp(patStr, flags);
+        } catch (ignored) {
+          return;
+        }
+        var placeholder = String(rule.placeholder || '[REDACTED_POLICY]').slice(0, 48);
+        output = output.replace(regex, function () {
+          policyCount += 1;
+          policyHits[rule.name] = (policyHits[rule.name] || 0) + 1;
+          return placeholder;
+        });
+      });
+      if (policyTokens.length) {
+        output = output.replace(/\u0000CS_POL_(\d+)\u0000/g, function (_, idx) {
+          return policyTokens[Number(idx)] || '';
+        });
+      }
+    }
+    return { text: output, summary: summary, policyCount: policyCount, policyHits: policyHits };
   }
 
   function redact(markdown, options) {
     var opts = options || {};
     var segments = splitSegments(markdown);
     var summary = { secrets: 0, email: 0, phone: 0, ip: 0, idCard: 0, custom: 0 };
+    var policyHits = {};
+    var policyCount = 0;
     var pieces = segments.map(function (segment) {
       if (segment.code) return segment.text;
       var result = redactPass(segment.text, opts);
       Object.keys(summary).forEach(function (key) {
         summary[key] += result.summary[key];
       });
+      policyCount += result.policyCount || 0;
+      if (result.policyHits) {
+        Object.keys(result.policyHits).forEach(function (name) {
+          policyHits[name] = (policyHits[name] || 0) + result.policyHits[name];
+        });
+      }
       return result.text;
     });
-    var count = Object.keys(summary).reduce(function (sum, key) { return sum + summary[key]; }, 0);
-    return { text: pieces.join(''), count: count, summary: summary };
+    var count = Object.keys(summary).reduce(function (sum, key) { return sum + summary[key]; }, 0) + policyCount;
+    var out = { text: pieces.join(''), count: count, summary: summary };
+    if (policyCount > 0 || (Array.isArray(opts.policyRules) && opts.policyRules.length)) {
+      out.policyCount = policyCount;
+      out.policyHits = policyHits;
+    }
+    return out;
+  }
+
+  // Generate a privacy-safe audit summary containing only rule names and hit counts (never raw text).
+  function buildAuditSummary(report, meta) {
+    var r = report || {};
+    var s = r.summary || {};
+    var m = meta || {};
+    var lines = [
+      '## 脱敏审计摘要',
+      '',
+      '- 生成时间：' + (m.timestamp || new Date().toISOString()),
+      '- 来源：' + (m.platform || 'local'),
+      '- 总命中数：' + (r.count || 0),
+      '',
+      '| 规则类别 | 命中次数 |',
+      '|---|---:|',
+      '| 密钥 (secrets) | ' + (s.secrets || 0) + ' |',
+      '| 邮箱 (email) | ' + (s.email || 0) + ' |',
+      '| 手机号 (phone) | ' + (s.phone || 0) + ' |',
+      '| IP 地址 (ip) | ' + (s.ip || 0) + ' |',
+      '| 身份证 (idCard) | ' + (s.idCard || 0) + ' |',
+      '| 自定义词 (custom) | ' + (s.custom || 0) + ' |'
+    ];
+    if (r.policyHits && typeof r.policyHits === 'object') {
+      Object.keys(r.policyHits).forEach(function (name) {
+        var safeName = String(name).replace(/[|\r\n]/g, ' ');
+        lines.push('| 策略规则: ' + safeName + ' | ' + r.policyHits[name] + ' |');
+      });
+    }
+    return lines.join('\n');
   }
 
   function badgeText(count) {
@@ -300,6 +376,7 @@
     splitSegments: splitSegments,
     maskKeep: maskKeep,
     redact: redact,
+    buildAuditSummary: buildAuditSummary,
     badgeText: badgeText,
     describe: describe,
   };
