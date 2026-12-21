@@ -1,8 +1,8 @@
 # ChatSavor 使用指南（USER_USE.md）
 
-> 适用版本：v2.6.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
+> 适用版本：v2.7.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
 
-本指南覆盖从安装、日常使用到全部导出格式、多问答工作台、Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、公众号无损排版、原生 PPTX、跨平台上下文接力、模板与本地库、离线生态包（`.chatsavor.json`）、隐私脱敏审计与故障排查的完整操作流程。
+本指南覆盖从安装、日常使用到全部导出格式、多平台分发与 X Thread、Anki 闪卡、离线周报/月报与每日回顾、多问答工作台、Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、公众号无损排版、原生 PPTX、跨平台上下文接力、模板与本地库、离线生态包（`.chatsavor.json`）、隐私脱敏审计与故障排查的完整操作流程。
 
 ---
 
@@ -120,7 +120,8 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 - **两层底栏**：
   - 上层：复制 Markdown / 复制富文本 / 发送到 Obsidian / 保存到本地库 + 长图主题与比例胶囊（复制长图 / 下载长图）；
   - 下层：`导出文档` 分组的 6 个格式按钮：`.md` / `.pdf` / `.docx` / `.tex` / `.html` / `.zip (离线含图)`；
-- **结构化数据条**：底栏上方一行导出入口 `.json` / `.jsonl` / `.epub` / `.slides.html`。
+- **结构化数据与分发条**：底栏上方提供 `.json` / `.jsonl` / `.epub` / `.slides.html` / `.pptx` / `复制公众号`，以及紧邻公众号控件的 `知乎` / `掘金` / `CSDN` / `X Thread` 分发选择；
+- **学术与记忆条**：支持 TOC、引用、Logseq、跨平台接力与 `Anki .tsv`（Basic / Cloze）。
 
 ### 7.1 包含用户提问（Include Question）
 
@@ -148,6 +149,13 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 | 划词转换 | 无明确单轮问答配对，不显示开关 |
 | 欢迎语或未识别到前置用户提问 | 不显示开关，直接导出回答 |
 
+### 7.2 多平台分发、X Thread 与 Anki
+
+- 选择 `知乎` / `掘金` / `CSDN` 后点击 `分发`，会按目标平台整理标题与外链并复制 Markdown，按钮短时显示 `✓ 已复制`；所有内容都重新经过当前 `effectiveMd()` 与脱敏规则。
+- 选择 `X Thread` 后点击 `分发`，工作台显示 `共 N 条`、每条 `weight/280` 徽标、单条 `复制` 与 `复制全部`。代码块为保持完整可能超过 280 权重，此类条目显示橙色提醒，请拆分后再发布。
+- `Anki .tsv` 支持 `Basic 问答卡` 与 `Cloze 填空卡`。单条回复配对到提问时生成 1 张卡；整场、多选与多问答按轮次生成。公式转换为 Anki 可识别的 `\(...\)` / `\[...\]`，代码块中的 `$VAR` 保持不变，TSV 内换行转为 `<br>`。
+- 重型导出器首次点击时才通过本地扩展后台按需注入；若页面权限不足，会在工作台状态栏显示中文失败原因，不会静默卡死。Options 与 Side Panel 独立页直接加载所需本地库。
+
 ---
 
 ## 8. 多问答工作台
@@ -161,6 +169,8 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 - **导出**：
   - `写入本地库`：按目录结构直接批量写入已授权的本地库（含图片，遵循第 14 节的写入模式）；
   - `拆分导出 ZIP`：每条问答一个 `.md` 文件，外加 `00_目录索引.md`；图片统一落在 `assets/`，同名引用自动去重，只下载一次；
+  - `导出 Anki 闪卡 (.tsv)`：仅处理**当前勾选且可见/筛选后的条目**，可选 Basic / Cloze，自动附平台与 `multi-qa` 标签；
+  - `打包最新代码工程 (.zip)`：选中条目共含至少 2 段代码块时出现，内含 `00_目录树与变更摘要.md`、`latest/` 每文件最新版及 `patches/` 演进补丁；
   - `预览合并导出`：把选中问答合并成一篇文档后进入常规工作台，可用全部导出格式。
 
 未授予本地库权限时会自动打开授权页，授权后按提示完成写入。
@@ -180,6 +190,8 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 | `.epub` | EPUB 3.0 电子书：`mimetype` 首项 STORED 存储、`content.opf` 元数据（UUID / 标题 / 平台 / 语言）、`nav.xhtml` 目录、按分节或 `## ` 标题自动分章、严格 XHTML 章节序列化并剥离脚本 |
 | `.slides.html` | 单文件离线幻灯片：自动封面（标题 / 平台 / 日期）+ 每节一页；键盘 `←` `→` `空格` 翻页、`O` 网格总览、`T` 主题切换、`F` 全屏，底部页码与进度条，16:9 自适应，零外部依赖 |
 | `.json` / `.jsonl` | 结构化数据：统一 schema（版本 / 导出时间 / 平台 / 标题 / 来源 / 模式 / 每轮问答与引用），`.jsonl` 为每轮一行的流式格式，便于数据管道处理 |
+| Anki `.tsv` | Basic / Cloze 闪卡，含 `#separator:tab`、`#html:true` 与标签列；支持单条、整场、多问答筛选结果与划词高亮（默认 Cloze，批注作为提示） |
+| 分发 Markdown / X Thread | 知乎 / 掘金 / CSDN 目标排版一键复制；X Thread 按 280 权重拆条、编号、逐条或全部复制 |
 
 开启「包含提问」后，各格式均保留完整问答。`callout` 问题卡片在预览、三主题长图、PDF 和单文件 HTML 中使用统一的 Q 标识与独立背景；Word 使用加粗标签、浅色底纹和左侧边框，LaTeX 使用带加粗「提问」标签的引用环境，两者均清除原始 `[!question]` 标记。PDF 中的长提问允许跨页排版。
 
@@ -238,6 +250,8 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 - **复制 Markdown** / **复制富文本**（HTML + 纯文本双通道）；当前浏览器不支持图片剪贴板时会提示改用“下载长图”；
 - **Obsidian**：`发送到 Obsidian` 通过 `obsidian://` URI 一键入库，可配置 Vault 名与保存子目录；追加写入模式会自动带上 `append=true`；超长内容自动提示改用 `.md`；
 - **Notion**：优先试“复制富文本”，或导入 `.md`；未识别公式时在“公式”页复制纯 LaTeX，粘贴到 Notion 行内公式（`Ctrl/Cmd+Shift+E`）或 `/math`；
+- **Side Panel 分发**：导出区选择知乎 / 掘金 / CSDN 后点 `分发`，复用当前报告的脱敏结果；X Thread 在侧边栏内提供权重预览与逐条复制；
+- **Side Panel 每日回顾**：默认折叠，展开后从本地 `highlight-store` 与 `history-db` 星标记录随机抽最多 3 条，可 `换一批`、`复制金句` 或 `加入当前知识篮`，没有定时器或网络上传；
 - 公式优先从 KaTeX / MathJax 提取原始 TeX，保留上下标、反斜杠、多行与矩阵；不支持的命令显示源码与提示，不静默丢弃。
 
 ---
@@ -255,7 +269,7 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 | 界面与 PDF | 默认弹窗主题（跟随系统 / 浅色 / 深色）、本地历史记录开关、PDF 页脚样式与自定义文字、PDF 水印样式与文字 |
 | 隐私脱敏 | 脱敏开关、脱敏方式（占位符 / 掩码）、自定义敏感词 |
 | 数据管理 | 自定义站点规则 JSON 编辑器（保存 / 导出 / 导入）、全量备份导出与导入 |
-| 离线知识库 | 全部导出记录，关键词 / 平台 / 星标 / 标签筛选，批量勾选与跨对话合集导出 |
+| 离线知识库 | 全部导出记录，关键词 / 平台 / 星标 / 标签筛选，批量勾选与跨对话合集导出；`生成周报 (7天)` / `生成月报 (30天)` 提供折叠预览、复制与 `.md` 下载 |
 
 设置以 `chrome.storage.local` 为统一数据源，通过 `storage.onChanged` 同步到聊天标签页。点击 `保存偏好设置` 后，已打开的聊天页面无需刷新，后续打开的预览与快捷复制会使用最新偏好；工作台的「包含提问」「隐私脱敏」拨杆则实时保存。
 
@@ -331,6 +345,7 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 - **标签过滤**与逐条标签编辑；
 - 单条 `复制` / `下载 .md` / `二次预览` / `删除`，以及 `清空全部`；
 - **批量勾选**后跨对话合集导出：`合并下载 .md` / `合并下载 .html` / `合并下载 .epub` / `打包拆分 .zip`（每条一个 `.md`，另加 `00_合集索引.md`）。合集按导出时间倒序，每条带平台、时间与来源链接。
+- **学习周报 / 月报**：纯本地统计最近 7 / 30 天的归档数、字符数、星标数、平台分布、高频主题词、代码语言与星标精选；预览卡片可折叠，并支持复制 Markdown 与下载 `.md`。
 
 ### 16.2 备份与恢复
 
@@ -358,7 +373,7 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 要点：
 
-- 开启后预览、复制、富文本、长图、PDF、Word、LaTeX、HTML、ZIP、EPUB、幻灯片全部使用脱敏文本，徽标显示 `已脱敏 N 处`；
+- 开启后预览、复制、富文本、长图、PDF、Word、LaTeX、HTML、ZIP、EPUB、幻灯片、多平台分发、X Thread、Anki 与每日回顾复制全部使用脱敏文本，徽标显示 `已脱敏 N 处`；
 - 代码块与行内代码默认保持原样，避免破坏示例代码；链接结构（`[文字](地址)`）不会被破坏；
 - **完全可逆**：关掉拨杆立即恢复原文，Markdown 编辑区始终保留原始内容，手动修改不会因开关而丢失；
 - 设置中心可切换 `掩码` 模式（`138****5678`、`zh***@example.com`），并维护自定义敏感词。
@@ -409,6 +424,7 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 | PDF 底部出现扩展 URL 页脚 | 确认使用的是本扩展打印页（默认 `@page margin:0` 会隐藏浏览器页脚） |
 | Word 图片显示为乱码 | 已修复：图片走异步 PNG 嵌入管线；确保更新到含该修复的版本 |
 | 扩展弹窗显示“转换脚本加载不完整” | 点击 `重连并显示按钮`，或重新加载扩展 |
+| 点击导出后提示“模块加载失败” | 确认扩展拥有当前站点访问权限，点击 `重连并显示按钮` 后重试；受限浏览器页面无法执行按需注入 |
 | 快捷键无反应 | 到 `chrome://extensions/shortcuts` 确认绑定未被其他扩展占用；页面需先聚焦再按键 |
 | 右键菜单没有条目 | 重新加载扩展；菜单在安装 / 更新时重建，未生效时重载一次即可 |
 | 站点规则拾取后仍不识别 | 检查生成的选择器匹配数是否为 0；换点更靠内的回复容器重试，或在设置中心手写规则 |
@@ -425,14 +441,14 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ```bash
 npm ci                       # 安装开发依赖
-npm test                     # 527 项全量单元测试（node --test + jsdom）
+npm test                     # 539 项全量单元测试（node --test + jsdom）
 npm run check:version        # 校验 package/manifest/bridge/文档/官网版本一致
 npm run sync:version         # 以 package.json 为准同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
 npm run vendor:math          # 同步打包 KaTeX 及许可证
 ```
 
-浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **527/527 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）。
+浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **539/539 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
 
 ---
 

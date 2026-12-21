@@ -45,8 +45,8 @@ if (checkOnly) {
     const ei = readmeRaw.indexOf(endTag);
     if (si !== -1 && ei !== -1 && ei > si) {
       const embedded = readmeRaw.slice(si + startTag.length, ei).trim();
-      if (!embedded.startsWith(userUseRaw.slice(0, 80))) {
-        diffs.push('README.md USER_USE embed block header mismatch');
+      if (embedded !== userUseRaw) {
+        diffs.push('README.md USER_USE embed block content mismatch');
       }
     }
   }
@@ -77,4 +77,19 @@ if (bridgeVersion !== version) {
   fs.writeFileSync(bridgePath, next);
   changed = true;
 }
-console.log(`[sync-version] ${changed ? 'updated manifest.json and bridge.js' : 'already aligned'} at ${version}`);
+if (fs.existsSync(userUsePath) && fs.existsSync(readmePath)) {
+  const userUseRaw = fs.readFileSync(userUsePath, 'utf8').replace(/\r\n/g, '\n').trim();
+  const readmeRaw = fs.readFileSync(readmePath, 'utf8').replace(/\r\n/g, '\n');
+  const startTag = '<!-- USER_USE_EMBED_START -->';
+  const endTag = '<!-- USER_USE_EMBED_END -->';
+  const si = readmeRaw.indexOf(startTag);
+  const ei = readmeRaw.indexOf(endTag);
+  if (si !== -1 && ei !== -1 && ei > si) {
+    const nextReadme = readmeRaw.slice(0, si + startTag.length) + '\n' + userUseRaw + '\n' + readmeRaw.slice(ei);
+    if (nextReadme !== readmeRaw) {
+      fs.writeFileSync(readmePath, nextReadme);
+      changed = true;
+    }
+  }
+}
+console.log(`[sync-version] ${changed ? 'updated version references and embedded guide' : 'already aligned'} at ${version}`);

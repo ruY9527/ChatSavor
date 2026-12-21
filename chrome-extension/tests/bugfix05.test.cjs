@@ -14,7 +14,7 @@ test('BUG-05 ctx.host is a function returning the current hostname (no shadowing
   t.after(() => dom.window.close());
   const { window } = dom;
   window.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 100, height: 10 }] : []; };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script.includes('/platforms/') || script === 'src/content/content.js') continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

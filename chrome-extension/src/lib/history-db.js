@@ -617,6 +617,7 @@
     migrateLegacy: migrateLegacy,
     addRecord: addRecord,
     listRecords: listRecords,
+    listAll: function () { return listRecords({}); },
     getRecord: getRecord,
     updateRecord: updateRecord,
     deleteRecord: deleteRecord,

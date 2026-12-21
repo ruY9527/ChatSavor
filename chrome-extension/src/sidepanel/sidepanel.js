@@ -22,6 +22,7 @@
       redaction: false,
       redactMode: 'placeholder',
       redactWords: '',
+      redactionPolicyRules: [],
       historyEnabled: true,
       activeVaultProfile: '',
       vaultDir: '',
@@ -29,10 +30,12 @@
       cardLayout: 'standard',
     },
     busy: false,
+    reviewItems: [],
   };
 
   var toastTimer = null;
   var metaDebounceTimer = null;
+  var currentSocialThread = [];
 
   function $(id) { return document.getElementById(id); }
 
@@ -548,6 +551,7 @@
       redactOptions: {
         mode: uiState.prefs.redactMode || 'placeholder',
         customWords: uiState.prefs.redactWords || '',
+        policyRules: Array.isArray(uiState.prefs.redactionPolicyRules) ? uiState.prefs.redactionPolicyRules : [],
       },
     });
   }
@@ -610,6 +614,129 @@
         showToast('✅ 已收入「' + (res.basket ? res.basket.name : '知识篮') + '」（共 ' + (res.totalInBasket || 1) + ' 条）', 'info');
       }
     });
+  }
+
+  function copyLocalText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return Promise.resolve(navigator.clipboard.writeText(String(text || '')));
+    }
+    if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.copy === 'function') {
+      return Promise.resolve(window.ChatSavorMarkdown.copy(String(text || ''), false));
+    }
+    return Promise.reject(new Error('当前浏览器不支持剪贴板写入'));
+  }
+
+  function renderSocialThread(items) {
+    currentSocialThread = items || [];
+    var panel = $('sp-social-preview');
+    var list = $('sp-social-thread-list');
+    if (!panel || !list) return;
+    list.textContent = '';
+    if ($('sp-social-preview-title')) $('sp-social-preview-title').textContent = 'X Thread · 共 ' + currentSocialThread.length + ' 条';
+    currentSocialThread.forEach(function (item, index) {
+      var card = document.createElement('article');
+      card.className = 'sp-social-thread-item' + (item.weight > 280 ? ' is-overweight' : '');
+      var meta = document.createElement('div');
+      meta.className = 'sp-social-thread-meta';
+      var number = document.createElement('span'); number.textContent = '第 ' + (index + 1) + ' 条'; meta.appendChild(number);
+      var weight = document.createElement('span'); weight.className = 'sp-social-weight'; weight.textContent = item.weight + '/280'; meta.appendChild(weight);
+      var copy = document.createElement('button'); copy.type = 'button'; copy.className = 'sp-mini-btn sp-social-copy-one'; copy.textContent = '复制';
+      copy.addEventListener('click', function () {
+        copyLocalText(item.text).then(function () { copy.textContent = '✓ 已复制'; showToast('已复制第 ' + (index + 1) + ' 条 Thread'); setTimeout(function () { copy.textContent = '复制'; }, 1500); })
+          .catch(function (error) { showToast('复制失败：' + String(error && error.message || error), 'error'); });
+      });
+      meta.appendChild(copy); card.appendChild(meta);
+      var pre = document.createElement('pre'); pre.textContent = item.text; card.appendChild(pre);
+      list.appendChild(card);
+    });
+    panel.hidden = false;
+  }
+
+  function reviewExcerpt(record) {
+    var markdown = String(record && record.markdown || '');
+    var quoted = markdown.match(/^>\s*(?! \[!)(.+)$/m);
+    var line = quoted ? quoted[1] : (markdown.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) {
+      return s && !/^(#|```|\||---|\- \[)/.test(s);
+    })[0] || record.title || '星标记录');
+    return line.replace(/[*_`>\[\]]/g, '').slice(0, 280);
+  }
+
+  function loadReviewCandidates() {
+    var highlights = window.ChatSavorHighlightStore;
+    var history = window.ChatSavorHistoryDB;
+    var hp = highlights && typeof highlights.listAll === 'function'
+      ? Promise.resolve(highlights.listAll()).catch(function () { return []; }) : Promise.resolve([]);
+    var rp = history && (typeof history.listAll === 'function' || typeof history.listRecords === 'function')
+      ? Promise.resolve(typeof history.listAll === 'function' ? history.listAll() : history.listRecords({})).catch(function () { return []; }) : Promise.resolve([]);
+    return Promise.all([hp, rp]).then(function (results) {
+      var fromHighlights = (results[0] || []).filter(function (h) { return h && h.quote; }).map(function (h) {
+        return { id: 'highlight_' + h.id, text: h.quote, note: h.note || '', title: '划词高亮', platform: 'Highlight', sourceUrl: '' };
+      });
+      var fromHistory = (results[1] || []).filter(function (r) { return r && r.starred && (r.markdown || r.title); }).map(function (r) {
+        return { id: 'history_' + r.id, text: reviewExcerpt(r), title: r.title || '星标记录', platform: r.platform || 'AI', sourceUrl: r.sourceUrl || '' };
+      });
+      return fromHighlights.concat(fromHistory);
+    });
+  }
+
+  function effectiveReviewText(item) {
+    var text = String(item && item.text || '');
+    var redactor = window.ChatSavorRedactor;
+    if ($('sp-opt-redact') && $('sp-opt-redact').checked && redactor && typeof redactor.redact === 'function') {
+      return redactor.redact(text, {
+        mode: uiState.prefs.redactMode || 'placeholder',
+        customWords: uiState.prefs.redactWords || '',
+        policyRules: Array.isArray(uiState.prefs.redactionPolicyRules) ? uiState.prefs.redactionPolicyRules : []
+      }).text;
+    }
+    return text;
+  }
+
+  function renderReviewItems(items) {
+    uiState.reviewItems = items || [];
+    var list = $('sp-review-list');
+    if (!list) return;
+    list.textContent = '';
+    if ($('sp-review-count')) $('sp-review-count').textContent = uiState.reviewItems.length + ' 条';
+    if (!uiState.reviewItems.length) {
+      var empty = document.createElement('div'); empty.className = 'sp-review-empty'; empty.textContent = '暂无高亮或星标历史，先在对话页收藏一些内容吧。'; list.appendChild(empty); return;
+    }
+    uiState.reviewItems.forEach(function (item) {
+      var card = document.createElement('article'); card.className = 'sp-review-item';
+      var quote = document.createElement('div'); quote.className = 'sp-review-quote'; quote.textContent = effectiveReviewText(item); card.appendChild(quote);
+      var source = document.createElement('div'); source.className = 'sp-review-source'; source.textContent = item.platform + ' · ' + item.title; card.appendChild(source);
+      var actions = document.createElement('div'); actions.className = 'sp-review-actions';
+      var copy = document.createElement('button'); copy.type = 'button'; copy.className = 'sp-mini-btn sp-review-copy'; copy.textContent = '复制金句';
+      copy.addEventListener('click', function () {
+        copyLocalText(effectiveReviewText(item)).then(function () { copy.textContent = '✓ 已复制'; setTimeout(function () { copy.textContent = '复制金句'; }, 1500); })
+          .catch(function (error) { showToast('复制失败：' + String(error && error.message || error), 'error'); });
+      });
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'sp-mini-btn sp-review-add'; add.textContent = '加入当前知识篮';
+      add.addEventListener('click', function () {
+        var basket = activeBasket();
+        if (!basket || !store) { showToast('当前知识篮不可用', 'error'); return; }
+        store.addItem({
+          platform: item.platform, title: '每日回顾：' + item.title, sourceUrl: item.sourceUrl || '',
+          markdown: effectiveReviewText(item), question: '每日回顾', captureType: 'daily-review'
+        }, basket.id).then(function (res) {
+          if (res && res.state) { uiState.storeState = res.state; render(); }
+          showToast(res && res.ok ? '✅ 已加入当前知识篮' : ((res && res.error) || '入篮失败'), res && res.ok ? 'info' : 'error');
+        });
+      });
+      actions.appendChild(copy); actions.appendChild(add); card.appendChild(actions); list.appendChild(card);
+    });
+  }
+
+  function refreshDailyReview() {
+    var refresh = $('sp-review-refresh');
+    if (refresh) refresh.disabled = true;
+    return loadReviewCandidates().then(function (candidates) {
+      for (var i = candidates.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp;
+      }
+      renderReviewItems(candidates.slice(0, 3));
+    }).catch(function () { renderReviewItems([]); }).then(function () { if (refresh) refresh.disabled = false; });
   }
 
   function handleExport(format) {
@@ -678,6 +805,25 @@
           }
         });
       }
+      return;
+    }
+    if (format === 'social') {
+      var social = window.ChatSavorSocial;
+      if (!social) { showToast('分发模块未加载，请重新打开 Side Panel', 'error'); return; }
+      var target = $('sp-social-platform') ? $('sp-social-platform').value : 'zhihu';
+      if (target === 'x') {
+        var thread = social.splitThread(markdown, { maxWeight: 280, numbering: true });
+        renderSocialThread(thread);
+        showToast('已生成 ' + thread.length + ' 条 X Thread 预览');
+        return;
+      }
+      var formatted = social.formatForPlatform(markdown, target);
+      copyLocalText(formatted.markdown).then(function () {
+        recordHistory(markdown);
+        var button = $('sp-export-social');
+        if (button) { button.textContent = '✓ 已复制'; setTimeout(function () { button.textContent = '分发'; }, 1500); }
+        showToast('✅ 已复制' + formatted.label + '分发 Markdown（脱敏设置已生效）');
+      }).catch(function (error) { showToast('分发复制失败：' + String(error && error.message || error), 'error'); });
       return;
     }
     if (format === 'pdf') {
@@ -822,6 +968,21 @@
     var capDigest = $('sp-capture-digest');
     if (capDigest) capDigest.addEventListener('click', function () { runCapture('digest'); });
 
+    var dailyReview = $('sp-daily-review');
+    if (dailyReview) dailyReview.addEventListener('toggle', function () { if (dailyReview.open) refreshDailyReview(); });
+    var reviewRefresh = $('sp-review-refresh');
+    if (reviewRefresh) reviewRefresh.addEventListener('click', refreshDailyReview);
+    var socialCopyAll = $('sp-social-copy-all');
+    if (socialCopyAll) socialCopyAll.addEventListener('click', function () {
+      if (!currentSocialThread.length) return;
+      copyLocalText(currentSocialThread.map(function (item) { return item.text; }).join('\n\n---\n\n')).then(function () {
+        socialCopyAll.textContent = '✓ 已复制'; showToast('已复制全部 ' + currentSocialThread.length + ' 条 Thread');
+        setTimeout(function () { socialCopyAll.textContent = '复制全部'; }, 1500);
+      }).catch(function (error) { showToast('复制失败：' + String(error && error.message || error), 'error'); });
+    });
+    var socialClose = $('sp-social-close');
+    if (socialClose) socialClose.addEventListener('click', function () { if ($('sp-social-preview')) $('sp-social-preview').hidden = true; });
+
     var popoutBtn = $('sp-popout-btn');
     if (popoutBtn) {
       popoutBtn.addEventListener('click', function () {
@@ -890,6 +1051,7 @@
       'sp-export-docx': 'docx',
       'sp-export-pptx': 'pptx',
       'sp-export-wechat': 'wechat',
+      'sp-export-social': 'social',
       'sp-export-pdf': 'pdf',
       'sp-export-slides': 'slides',
       'sp-export-card': 'card',
@@ -921,6 +1083,7 @@
     buildCurrentReport: buildCurrentReport,
     handleExport: handleExport,
     runCapture: runCapture,
+    refreshDailyReview: refreshDailyReview,
     getState: function () { return uiState; },
   };
 

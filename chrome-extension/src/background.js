@@ -419,7 +419,7 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       });
       return true;
     }
-    if (msg.type === 'CHATSAVOR_INJECT_MODULES') {
+    if (message.type === 'CHATSAVOR_INJECT_MODULES') {
       var allowed = {
         'src/lib/zip.js': true,
         'src/lib/omml.js': true,
@@ -430,6 +430,9 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/latex-builder.js': true,
         'src/lib/syntax-highlight.js': true,
         'src/lib/wechat-formatter.js': true,
+        'src/lib/social-formatter.js': true,
+        'src/lib/anki-builder.js': true,
+        'src/lib/digest-report.js': true,
         'src/lib/card-image.js': true
       };
       var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];

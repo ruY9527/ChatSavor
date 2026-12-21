@@ -49,7 +49,7 @@ function setup(t, options = {}) {
   };
   if (options.optionsPage) w.eval(read('src/options/options.js'));
   else {
-    for (const script of manifest.content_scripts[0].js) {
+    for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
       if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
       w.eval(read(script));
     }

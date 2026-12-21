@@ -12,7 +12,7 @@ function setup(t, html = '') {
     url: 'https://chatgpt.com/c/test', runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
   });
   t.after(() => dom.window.close());
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     dom.window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

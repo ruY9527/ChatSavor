@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 
 function loadScripts(window, filter) {
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (filter && !filter(script)) continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

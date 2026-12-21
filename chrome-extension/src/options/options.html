@@ -93,6 +93,12 @@
   .history-tag { font-size: 11px; color: var(--cs-accent); background: var(--cs-accent-soft); border-radius: 999px; padding: 2px 8px; }
   .history-tag-edit { font-size: 12px; padding: 4px 8px; border: 1px solid var(--cs-border); border-radius: 6px; background: var(--cs-bg); color: var(--cs-text); min-width: 160px; }
   .history-source { font-size: 11px; color: var(--cs-muted); margin-top: 4px; word-break: break-all; }
+  .digest-preview { margin-top: 12px; border: 1px solid var(--cs-border); border-radius: 10px; background: var(--cs-surface); padding: 10px 12px; }
+  .digest-preview[hidden] { display: none; }
+  .digest-preview summary { cursor: pointer; color: var(--cs-accent); font-size: 13px; font-weight: 600; }
+  .digest-stats { margin: 8px 0; color: var(--cs-text-secondary); font-size: 12px; }
+  .digest-preview pre { max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 10px; border: 1px solid var(--cs-border); border-radius: 8px; background: var(--cs-bg); color: var(--cs-text); font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .digest-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .card-group-title { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--cs-text-secondary); text-transform: uppercase; padding: 18px 0 6px; border-bottom: 1px solid var(--cs-border); margin-bottom: 4px; }
   .setting-row textarea { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.55; padding: 9px 10px; border: 1px solid var(--cs-border); border-radius: 7px; background: var(--cs-bg); color: var(--cs-text); width: 320px; min-height: 84px; resize: vertical; }
   .profiles-list { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 14px; }
@@ -349,8 +355,19 @@
         <input type="text" id="historyTag" placeholder="按标签过滤">
         <label class="history-toggle"><input type="checkbox" id="historyStarred"> 仅看星标</label>
         <button id="dedupeHistory" class="btn secondary">清理重复快照</button>
+        <button id="generateWeeklyDigest" class="btn secondary">生成周报 (7天)</button>
+        <button id="generateMonthlyDigest" class="btn secondary">生成月报 (30天)</button>
         <button id="clearHistory" class="btn secondary">清空全部</button>
       </div>
+      <details id="digestPreviewCard" class="digest-preview" hidden>
+        <summary id="digestPreviewTitle">学习报告预览</summary>
+        <div id="digestPreviewStats" class="digest-stats"></div>
+        <pre id="digestPreviewMarkdown"></pre>
+        <div class="digest-actions">
+          <button id="copyDigestMarkdown" class="btn secondary" type="button">复制 Markdown</button>
+          <button id="downloadDigestMarkdown" class="btn secondary" type="button">下载 .md</button>
+        </div>
+      </details>
       <div class="history-summary" id="historyCount">共 0 条记录</div>
       <div class="history-collection" id="historyCollectionBar">
         <span class="collection-count" id="historySelectedCount">已勾选 0 条</span>
@@ -404,6 +421,10 @@
   <script src="../lib/history-db.js"></script>
   <script src="../lib/local-search.js"></script>
   <script src="../lib/redactor.js"></script>
+  <script src="../lib/social-formatter.js"></script>
+  <script src="../lib/anki-builder.js"></script>
+  <script src="../lib/digest-report.js"></script>
+  <script src="../lib/highlight-store.js"></script>
   <script src="../lib/browser-compat.js"></script>
   <script src="../lib/eco-pack.js"></script>
   <script src="../lib/i18n.js"></script>

@@ -39,7 +39,7 @@ function createPage(t, html, hostname, pathname = '/') {
     extractMarkdown(el) { return { markdown: (el.textContent || '').trim() }; },
     showPreviewModal() {},
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script.endsWith('dom.js')) window.eval(fs.readFileSync(path.join(extensionRoot, script), 'utf8'));
     if (script.startsWith('src/content/platforms/') || script.endsWith('platform-base.js')) {
       window.eval(fs.readFileSync(path.join(extensionRoot, script), 'utf8'));

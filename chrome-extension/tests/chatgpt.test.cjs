@@ -45,7 +45,7 @@ function createPage(t, html, hostname = 'chatgpt.com', prepare) {
   window.clearTimeout = window.clearInterval = id => timers.delete(id);
   if (prepare) prepare(window);
 
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     const scriptPath = script.endsWith('/chatgpt.js') && process.env.CHATSAVOR_CHATGPT_SCRIPT
       ? process.env.CHATSAVOR_CHATGPT_SCRIPT
       : path.join(extensionRoot, script);

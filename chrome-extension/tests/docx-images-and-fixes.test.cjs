@@ -13,7 +13,7 @@ function fullPage(t) {
   });
   t.after(() => dom.window.close());
   const w = dom.window;
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     w.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }
@@ -123,7 +123,7 @@ test('D6 ChatGPT grid preserves SVGs, separates multi-line cards and skips all-e
   t.after(() => dom.window.close());
   const w = dom.window;
   w.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 200, height: 20 }] : []; };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     w.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

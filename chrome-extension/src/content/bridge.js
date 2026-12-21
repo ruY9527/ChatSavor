@@ -2,7 +2,7 @@
 (function() {
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
-  var SCRIPT_VERSION = '2.6.0';
+  var SCRIPT_VERSION = '2.7.0';
   if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true && window.ChatSavorBridge.supportsBasket === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
@@ -235,7 +235,8 @@
       var markdown = window.ChatSavorHighlighter.buildDigestMarkdown();
       if (!markdown || !markdown.trim()) throw new Error('当前对话还没有高亮片段。');
       if (!window.ChatSavorCore || typeof window.ChatSavorCore.showPreviewModal !== 'function') throw new Error('预览模块尚未加载。');
-      window.ChatSavorCore.showPreviewModal(markdown, { mode: 'digest' });
+      var highlightRecords = typeof window.ChatSavorHighlighter.getRecords === 'function' ? window.ChatSavorHighlighter.getRecords() : [];
+      window.ChatSavorCore.showPreviewModal(markdown, { mode: 'digest', highlights: highlightRecords });
       var summary = typeof window.ChatSavorHighlighter.getSummary === 'function' ? window.ChatSavorHighlighter.getSummary() : { count: 0 };
       return { ok: true, digest: true, markdown: markdown, highlightCount: summary.count || 0, status: status() };
     }
@@ -266,10 +267,18 @@
         });
       }
       var parts = [];
+      var qaPairs = [];
+      var pendingQuestion = '';
       turns.forEach(function(turn) {
         var result = adapter.extractMarkdown ? adapter.extractMarkdown(turn.element) : null;
         var text = result && result.markdown ? result.markdown.trim() : '';
         if (!text) return; // never write the domain into the exported conversation
+        if (turn.role === 'user') {
+          pendingQuestion = text;
+        } else {
+          qaPairs.push({ question: pendingQuestion, answer: text, platform: adapter.platform || '' });
+          pendingQuestion = '';
+        }
         citations.forEach(function(c) {
           var marker = '](' + c.url + ')';
           if (text.indexOf(marker) !== -1) {
@@ -281,7 +290,7 @@
       });
       var conversation = parts.join('\n\n---\n\n');
       if (citations.length && mdApi && typeof mdApi.footnotes === 'function') conversation += mdApi.footnotes(citations);
-      window.ChatSavorCore.showPreviewModal(conversation, { mode: 'conversation', turnsCount: turns.length });
+      window.ChatSavorCore.showPreviewModal(conversation, { mode: 'conversation', turnsCount: turns.length, qaPairs: qaPairs });
       return { ok: true, converted: true, turnsCount: turns.length, status: status() };
     }
     if (command === 'TOGGLE_SELECT_MODE') {

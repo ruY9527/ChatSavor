@@ -806,6 +806,10 @@
     var total = totalHighlightCount();
     refs.exportDigestBtn.hidden = total === 0;
     refs.exportDigestBtn.title = total > 0 ? '导出精华摘要（' + total + ' 条高亮）' : '暂无高亮';
+    if (refs.exportAnkiBtn) {
+      refs.exportAnkiBtn.hidden = total === 0;
+      refs.exportAnkiBtn.title = total > 0 ? '将 ' + total + ' 条高亮导出为 Cloze Anki 闪卡' : '暂无高亮';
+    }
   }
 
   function exportDigest() {
@@ -821,6 +825,16 @@
         return;
       }
       throw new Error('划词高亮模块尚未加载。');
+    } catch (error) { revealError(error); }
+  }
+
+  function exportDigestAnki() {
+    try {
+      if (!totalHighlightCount()) throw new Error('当前对话还没有高亮片段。');
+      if (!window.ChatSavorHighlighter || typeof window.ChatSavorHighlighter.exportAnki !== 'function') {
+        throw new Error('高亮 Anki 导出模块尚未加载。');
+      }
+      window.ChatSavorHighlighter.exportAnki({ mode: 'cloze' }).catch(revealError);
     } catch (error) { revealError(error); }
   }
 
@@ -1379,7 +1393,11 @@
     exportDigestBtn.type = 'button';
     exportDigestBtn.title = '导出精华摘要';
     exportDigestBtn.hidden = true;
-    append(defaultActions, topBtn, bottomBtn, selectAllBtn, workbenchBtn, exportDigestBtn);
+    var exportAnkiBtn = el('button', 'mm-export-anki', '精华 Anki');
+    exportAnkiBtn.type = 'button';
+    exportAnkiBtn.title = '高亮导出为 Cloze Anki 闪卡';
+    exportAnkiBtn.hidden = true;
+    append(defaultActions, topBtn, bottomBtn, selectAllBtn, workbenchBtn, exportDigestBtn, exportAnkiBtn);
 
     var batchBar = el('div', 'mm-batch-bar');
     batchBar.hidden = true;
@@ -1425,6 +1443,7 @@
     selectAllBtn.addEventListener('click', function (event) { event.stopPropagation(); selectAll(); });
     workbenchBtn.addEventListener('click', function (event) { event.stopPropagation(); openWorkbench(); });
     exportDigestBtn.addEventListener('click', function (event) { event.stopPropagation(); exportDigest(); });
+    exportAnkiBtn.addEventListener('click', function (event) { event.stopPropagation(); exportDigestAnki(); });
     previewBtn.addEventListener('click', function (event) { event.stopPropagation(); previewSelected(); });
     copyBtn.addEventListener('click', function (event) { event.stopPropagation(); copySelected(); });
     vaultBtn.addEventListener('click', function (event) { event.stopPropagation(); vaultSelected(); });
@@ -1441,6 +1460,7 @@
       previewBtn: previewBtn, copyBtn: copyBtn, vaultBtn: vaultBtn, cancelBtn: cancelBtn,
       topBtn: topBtn, bottomBtn: bottomBtn, selectAllBtn: selectAllBtn, workbenchBtn: workbenchBtn,
       exportDigestBtn: exportDigestBtn,
+      exportAnkiBtn: exportAnkiBtn,
       tooltip: tooltip, compact: compact, toast: toast,
     };
   }

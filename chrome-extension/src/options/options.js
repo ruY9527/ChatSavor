@@ -457,6 +457,76 @@
     });
   }
 
+  var currentDigest = null;
+
+  function listAllHistoryRecords() {
+    var api2 = historyApi();
+    if (api2 && (typeof api2.listAll === 'function' || typeof api2.listRecords === 'function')) {
+      var migrated = typeof api2.migrateLegacy === 'function' ? Promise.resolve(api2.migrateLegacy()).catch(function() {}) : Promise.resolve();
+      return migrated.then(function() {
+        return typeof api2.listAll === 'function' ? api2.listAll() : api2.listRecords({});
+      }).then(function(records) { return (records || []).map(normalizeItem); });
+    }
+    return new Promise(function(resolve) {
+      load('history', [], function(list) { resolve((list || []).map(normalizeItem)); });
+    });
+  }
+
+  function generateDigest(days) {
+    var digest = globalThis.ChatSavorDigest;
+    if (!digest || typeof digest.buildDigest !== 'function' || typeof digest.formatDigestMarkdown !== 'function') {
+      message('学习报告模块未加载，请重新打开设置中心。');
+      return Promise.resolve(null);
+    }
+    var button = $(days === 7 ? 'generateWeeklyDigest' : 'generateMonthlyDigest');
+    if (button) button.disabled = true;
+    message('正在从本地历史生成 ' + days + ' 天学习报告…');
+    return listAllHistoryRecords().then(function(records) {
+      var stats = digest.buildDigest(records, { days: days });
+      var markdown = digest.formatDigestMarkdown(stats);
+      currentDigest = { stats: stats, markdown: markdown };
+      var card = $('digestPreviewCard');
+      if (card) { card.hidden = false; card.open = true; }
+      if ($('digestPreviewTitle')) $('digestPreviewTitle').textContent = stats.periodLabel + '预览 · 最近 ' + days + ' 天';
+      if ($('digestPreviewStats')) {
+        $('digestPreviewStats').textContent = '归档 ' + stats.recordCount + ' 篇 · ' + stats.totalChars + ' 字符 · 星标 ' + stats.starredCount + ' 篇';
+      }
+      if ($('digestPreviewMarkdown')) $('digestPreviewMarkdown').textContent = markdown;
+      message('✅ 已生成' + stats.periodLabel + '（纯本地统计，可折叠预览）。');
+      return currentDigest;
+    }).catch(function(error) {
+      message('学习报告生成失败：' + String(error && error.message || error));
+      return null;
+    }).then(function(result) {
+      if (button) button.disabled = false;
+      return result;
+    });
+  }
+
+  function copyCurrentDigest() {
+    if (!currentDigest) { message('请先生成周报或月报。'); return; }
+    var button = $('copyDigestMarkdown');
+    var copied = navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
+      ? navigator.clipboard.writeText(currentDigest.markdown)
+      : (globalThis.ChatSavorMarkdown && typeof globalThis.ChatSavorMarkdown.copy === 'function'
+        ? globalThis.ChatSavorMarkdown.copy(currentDigest.markdown, false)
+        : Promise.reject(new Error('当前浏览器不支持剪贴板写入')));
+    Promise.resolve(copied).then(function() {
+      if (button) {
+        button.textContent = '✓ 已复制';
+        setTimeout(function() { button.textContent = '复制 Markdown'; }, 1500);
+      }
+      message('已复制学习报告 Markdown。');
+    }).catch(function(error) { message('复制失败：' + String(error && error.message || error)); });
+  }
+
+  function downloadCurrentDigest() {
+    if (!currentDigest) { message('请先生成周报或月报。'); return; }
+    var filename = 'ChatSavor_' + currentDigest.stats.periodLabel + '_' + new Date().toISOString().slice(0, 10) + '.md';
+    downloadBlob(new Blob([currentDigest.markdown], { type: 'text/markdown;charset=utf-8' }), filename);
+    message('已下载：' + filename);
+  }
+
   function persistRecords(mutator, done) {
     var api2 = historyApi();
     if (api2 && typeof api2.listRecords === 'function') {
@@ -777,6 +847,11 @@
       });
     });
   }
+
+  if ($('generateWeeklyDigest')) $('generateWeeklyDigest').addEventListener('click', function() { generateDigest(7); });
+  if ($('generateMonthlyDigest')) $('generateMonthlyDigest').addEventListener('click', function() { generateDigest(30); });
+  if ($('copyDigestMarkdown')) $('copyDigestMarkdown').addEventListener('click', copyCurrentDigest);
+  if ($('downloadDigestMarkdown')) $('downloadDigestMarkdown').addEventListener('click', downloadCurrentDigest);
 
   $('historySearch').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyPlatform')) $('historyPlatform').addEventListener('change', function() { renderHistory($('historySearch').value); });

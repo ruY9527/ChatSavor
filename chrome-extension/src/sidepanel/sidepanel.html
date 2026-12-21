@@ -46,6 +46,15 @@
     <div id="sp-toast" class="sp-toast" role="status" aria-live="polite" hidden></div>
 
     <main class="sp-main" id="sp-main">
+      <details id="sp-daily-review" class="sp-card sp-daily-review">
+        <summary><span>每日回顾</span><span id="sp-review-count" class="sp-count-pill">0 条</span></summary>
+        <div class="sp-review-toolbar">
+          <span class="sp-review-hint">从本地高亮与星标历史中随机回顾</span>
+          <button id="sp-review-refresh" class="sp-mini-btn" type="button">换一批</button>
+        </div>
+        <div id="sp-review-list" class="sp-review-list"></div>
+      </details>
+
       <!-- Empty state -->
       <section id="sp-empty-state" class="sp-empty" hidden>
         <div class="sp-empty-icon">🧺</div>
@@ -132,6 +141,11 @@
       </section>
     </main>
 
+    <section id="sp-social-preview" class="sp-social-preview" aria-label="X Thread 拆条预览" hidden>
+      <div class="sp-social-preview-head"><strong id="sp-social-preview-title">X Thread</strong><button id="sp-social-copy-all" class="sp-mini-btn" type="button">复制全部</button><button id="sp-social-close" class="sp-mini-btn" type="button">收起</button></div>
+      <div id="sp-social-thread-list" class="sp-social-thread-list"></div>
+    </section>
+
     <footer class="sp-footer" id="sp-footer">
       <div class="sp-export-opts">
         <label class="sp-inline-check">
@@ -153,6 +167,8 @@
         <button id="sp-export-docx" class="sp-exp-btn">.docx</button>
         <button id="sp-export-pptx" class="sp-exp-btn">.pptx</button>
         <button id="sp-export-wechat" class="sp-exp-btn">公众号</button>
+        <select id="sp-social-platform" class="sp-select sp-social-select" aria-label="分发平台"><option value="zhihu">知乎</option><option value="juejin">掘金</option><option value="csdn">CSDN</option><option value="x">X Thread</option></select>
+        <button id="sp-export-social" class="sp-exp-btn">分发</button>
         <button id="sp-export-pdf" class="sp-exp-btn">PDF</button>
         <button id="sp-export-slides" class="sp-exp-btn">幻灯片</button>
         <button id="sp-export-card" class="sp-exp-btn">长图</button>
@@ -177,6 +193,10 @@
   <script src="../lib/card-image.js"></script>
   <script src="../lib/redactor.js"></script>
   <script src="../lib/history-db.js"></script>
+  <script src="../lib/highlight-store.js"></script>
+  <script src="../lib/social-formatter.js"></script>
+  <script src="../lib/anki-builder.js"></script>
+  <script src="../lib/digest-report.js"></script>
   <script src="../content/export-runner.js"></script>
   <script src="../lib/basket-store.js"></script>
   <script src="../lib/compare-report-builder.js"></script>

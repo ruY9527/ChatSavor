@@ -28,7 +28,7 @@ function loadCoreInPage(t, prefs) {
   };
   // Ensure localStorage is truly empty: prefs must come from chrome.storage only.
   window.localStorage.clear();
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }
@@ -93,7 +93,7 @@ test('BUG-01 storage.onChanged updates cached prefs live without page reload', a
       onChanged: { addListener(fn) { changeListener = fn; } },
     },
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

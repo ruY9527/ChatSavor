@@ -21,7 +21,7 @@ function loadPage(t, rules, hostname = 'chat.example.com') {
       set() {},
     } },
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script.includes('/platforms/')) continue; // exercise the generic path only
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

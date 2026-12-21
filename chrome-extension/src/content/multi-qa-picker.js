@@ -109,6 +109,13 @@
     state.preview.textContent = '预览并导出 (已选 ' + count + ' 组)';
     state.preview.disabled = state.split.disabled = count === 0;
     if (state.vault) state.vault.disabled = count === 0;
+    if (state.anki) state.anki.disabled = !visibleItems(state).some(function (item) { return item.selected; });
+    if (state.code) {
+      var codeCount = selectedCodeBlockCount(state);
+      state.code.hidden = codeCount < 2;
+      state.code.disabled = codeCount < 2;
+      state.code.title = codeCount >= 2 ? '合并 ' + codeCount + ' 段代码，保留每文件最新版与演进补丁' : '选中条目共含至少 2 段代码块时可用';
+    }
     if (!state.chips) return;
     Array.prototype.forEach.call(state.chips.querySelectorAll('.chip'), function (chip) {
       var key = chip.dataset.filter;
@@ -200,7 +207,7 @@
 
   function exportSelected(state, mode) {
     var model = window.ChatSavorMultiQAModel;
-    var selected = state.items.filter(function (item) { return item.selected; });
+    var selected = (mode === 'anki' ? visibleItems(state) : state.items).filter(function (item) { return item.selected; });
     if (!selected.length) return;
     var preserved = { items: state.items, prefs: Object.assign({}, state.prefs), search: state.search, filter: state.filter, lastClickedId: state.lastClickedId, scrollTop: state.list.scrollTop };
     // Remove Shadow DOM and restore every page highlight BEFORE touching converters.
@@ -210,7 +217,7 @@
       if (window.ChatSavorIncremental && typeof window.ChatSavorIncremental.saveCursor === 'function') {
         window.ChatSavorIncremental.saveCursor(location.href, state.items);
       }
-      if (mode === 'zip' || mode === 'vault') {
+      if (mode === 'zip' || mode === 'vault' || mode === 'anki' || mode === 'code') {
         var redactFn = window.ChatSavorCore && typeof window.ChatSavorCore.applyRedaction === 'function'
           ? window.ChatSavorCore.applyRedaction : null;
         if (redactFn) {
@@ -223,7 +230,11 @@
           });
         }
       }
-      if (mode === 'zip') {
+      if (mode === 'anki') {
+        exportAnki(state, extracted, preserved);
+      } else if (mode === 'code') {
+        exportCodeEvolution(state, extracted, preserved);
+      } else if (mode === 'zip') {
         model.buildSplitZip(extracted, preserved.prefs);
         open(state.adapter, preserved);
       } else if (mode === 'vault') {
@@ -233,6 +244,7 @@
         if (!markdown.trim()) throw new Error('选中的问答没有可导出的内容。');
         window.ChatSavorCore.showPreviewModal(markdown, {
           mode: 'multi-qa', turnsCount: selected.length,
+          qaPairs: extracted.map(function(item) { return { question: item.questionMd || '', answer: item.answerMd || '', platform: state.adapter.platform || '' }; }),
           onBackToPicker: function () { open(state.adapter, preserved); }
         });
       }
@@ -240,6 +252,101 @@
       open(state.adapter, preserved);
       active.status.textContent = '导出未完成：' + String(error && error.message || error);
     }
+  }
+
+  function triggerPickerDownload(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var anchor = document.createElement('a');
+    anchor.href = url; anchor.download = filename;
+    (document.body || document.documentElement).appendChild(anchor);
+    anchor.click(); anchor.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function restorePickerStatus(state, preserved, text) {
+    open(state.adapter, preserved);
+    if (active) active.status.textContent = text;
+  }
+
+  function exportAnki(state, extracted, preserved) {
+    var loader = window.ChatSavorLazyLoader;
+    var ready = window.ChatSavorAnki
+      ? Promise.resolve({ ok: true })
+      : (loader && typeof loader.ensureLoaded === 'function'
+        ? loader.ensureLoaded('anki')
+        : Promise.resolve({ ok: false, error: 'LAZY_LOADER_UNAVAILABLE' }));
+    Promise.resolve(ready).then(function (loaded) {
+      if (!loaded.ok || !window.ChatSavorAnki) throw new Error('Anki 模块加载失败：' + (loaded.error || '请重新连接页面后重试'));
+      var pairs = extracted.map(function (item) {
+        return {
+          question: item.questionMd || item.question || '',
+          answer: item.answerMd || item.answer || '',
+          platform: state.adapter.platform || 'AI',
+          tags: ['multi-qa']
+        };
+      });
+      var built = window.ChatSavorAnki.buildFromQaPairs(pairs, {
+        mode: state.ankiMode && state.ankiMode.value || 'basic',
+        basename: 'chatsavor-multi-qa',
+        tags: ['chatsavor', 'multi-qa']
+      });
+      if (!built.count) throw new Error('当前勾选且可见的问答没有可导出的内容。');
+      triggerPickerDownload(new Blob([built.tsv], { type: 'text/tab-separated-values;charset=utf-8' }), built.filename);
+      restorePickerStatus(state, preserved, '✅ 已导出 ' + built.count + ' 张 Anki 闪卡（仅当前勾选且可见条目）。');
+    }).catch(function (error) {
+      restorePickerStatus(state, preserved, 'Anki 导出未完成：' + String(error && error.message || error));
+    });
+  }
+
+  function exportCodeEvolution(state, extracted, preserved) {
+    try {
+      var dev = window.ChatSavorDevHub;
+      var zip = window.ChatSavorZip;
+      if (!dev || !zip) throw new Error('代码工程或 ZIP 模块尚未加载。');
+      var merged = dev.mergeCodeEvolution(extracted.map(function (item) {
+        return { role: 'assistant', markdown: item.answerMd || item.answer || '' };
+      }));
+      var codeCount = merged.files.reduce(function (sum, file) { return sum + file.revisions.length; }, 0);
+      if (codeCount < 2) throw new Error('选中条目共需至少包含 2 段代码块。');
+      var summary = [
+        '# 目录树与变更摘要',
+        '',
+        '> 共 ' + extracted.length + ' 组问答 · ' + merged.files.length + ' 个文件 · ' + codeCount + ' 段代码',
+        '',
+        '```text', merged.tree, '```',
+        '',
+        '## 文件版本'
+      ];
+      var entries = [];
+      merged.files.forEach(function (file) {
+        summary.push('- `' + file.filename + '`：' + file.revisionCount + ' 个版本；最新版位于 `latest/' + file.filename + '`；统一补丁位于 `patches/' + file.filename + '.patch`。');
+        entries.push({ name: 'latest/' + file.filename, data: file.latestCode });
+        var patches = [];
+        for (var i = 1; i < file.revisions.length; i++) {
+          var diff = dev.unifiedDiff(file.revisions[i - 1].code, file.revisions[i].code, file.filename);
+          if (diff) patches.push(diff);
+        }
+        entries.push({ name: 'patches/' + file.filename + '.patch', data: patches.join('\n\n') });
+      });
+      entries.unshift({ name: '00_目录树与变更摘要.md', data: summary.join('\n') + '\n' });
+      var filename = 'chatsavor-latest-code-' + new Date().toISOString().slice(0, 10) + '.zip';
+      triggerPickerDownload(zip.pack(entries, 'application/zip'), filename);
+      restorePickerStatus(state, preserved, '✅ 已打包最新代码工程：' + merged.files.length + ' 个文件、' + codeCount + ' 段代码。');
+    } catch (error) {
+      restorePickerStatus(state, preserved, '代码工程导出未完成：' + String(error && error.message || error));
+    }
+  }
+
+  function selectedCodeBlockCount(state) {
+    var dev = window.ChatSavorDevHub;
+    return state.items.filter(function (item) { return item.selected; }).reduce(function (sum, item) {
+      if (item._extracted && dev) return sum + dev.extractCodeBlocks(item._extracted.answerMd || '').length;
+      var preCount = item.replyEl && typeof item.replyEl.querySelectorAll === 'function'
+        ? item.replyEl.querySelectorAll('pre').length : 0;
+      if (preCount) return sum + preCount;
+      var fences = (String(item.answerPreview || '').match(/^ {0,3}(?:```|~~~)/gm) || []).length;
+      return sum + (fences >= 2 ? Math.floor(fences / 2) : (item.hasCode ? 1 : 0));
+    }, 0);
   }
 
   // One permission round-trip for the whole bundle; writer.html opens only if needed.
@@ -395,8 +502,17 @@
     var exports = el('div', 'actions export-actions');
     state.vault = button('写入本地库', 'mqa-vault', function () { exportSelected(state, 'vault'); });
     state.split = button('拆分导出 ZIP', 'mqa-split', function () { exportSelected(state, 'zip'); });
+    state.ankiMode = el('select', 'mqa-anki-mode');
+    state.ankiMode.setAttribute('aria-label', '多问答 Anki 卡片模式');
+    [['basic', 'Basic'], ['cloze', 'Cloze']].forEach(function (pair) {
+      var option = el('option', '', pair[1]); option.value = pair[0]; state.ankiMode.appendChild(option);
+    });
+    state.anki = button('导出 Anki 闪卡 (.tsv)', 'mqa-anki', function () { exportSelected(state, 'anki'); });
+    state.code = button('打包最新代码工程 (.zip)', 'mqa-code-evolution', function () { exportSelected(state, 'code'); });
     state.preview = button('', 'mqa-preview', function () { exportSelected(state, 'preview'); });
-    exports.appendChild(state.vault); exports.appendChild(state.split); exports.appendChild(state.preview);
+    exports.appendChild(state.vault); exports.appendChild(state.split);
+    exports.appendChild(state.ankiMode); exports.appendChild(state.anki); exports.appendChild(state.code);
+    exports.appendChild(state.preview);
     footer.appendChild(exports); panel.appendChild(footer);
     overlay.appendChild(panel); shadow.appendChild(overlay);
     overlay.addEventListener('click', function (event) { if (event.target === overlay) close(); });

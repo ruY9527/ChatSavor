@@ -31,7 +31,7 @@ function setup(t, options = {}) {
     },
     runtime: { onMessage: { addListener() {}, removeListener() {} }, sendMessage() { return Promise.resolve({ ok: true }); } },
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     w.eval(read(script));
   }

@@ -33,7 +33,7 @@ function page(t, html = '') {
       sendMessage(message, callback) { if (callback) callback({ ok: true }); return Promise.resolve({ ok: true }); },
     },
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     w.eval(read(script));
   }
@@ -326,7 +326,7 @@ test('P4-E1 the dock exposes .epub and .slides.html without touching the 12-labe
     '复制长图', '下载长图', '.md', '.pdf', '.docx', '.tex', '.html', '.zip (离线含图)',
   ]);
   const dockLabels = Array.from(shadow.querySelectorAll('.structured-dock button'), node => node.textContent);
-  assert.deepEqual(dockLabels, ['.json', '.jsonl', '.epub', '.slides.html', '.pptx', '复制公众号']);
+  assert.deepEqual(dockLabels, ['.json', '.jsonl', '.epub', '.slides.html', '.pptx', '复制公众号', '分发']);
 });
 
 test('P4-E2 the card capsule gains the layout preset select', t => {
@@ -342,7 +342,10 @@ test('P4-E2 the card capsule gains the layout preset select', t => {
 });
 
 test('P4-E3 both builders are registered offline in dependency order', () => {
-  const scripts = manifest.content_scripts[0].js;
+  const resident = manifest.content_scripts[0].js;
+  assert.ok(!resident.includes('src/lib/epub-builder.js'), 'epub-builder is lazy in production');
+  assert.ok(!resident.includes('src/lib/slides-builder.js'), 'slides-builder is lazy in production');
+  const scripts = require('./helpers/content-scripts.cjs')(manifest);
   const at = name => scripts.indexOf(name);
   assert.ok(at('src/lib/epub-builder.js') !== -1, 'epub-builder registered');
   assert.ok(at('src/lib/slides-builder.js') !== -1, 'slides-builder registered');

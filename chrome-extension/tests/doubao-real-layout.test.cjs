@@ -66,7 +66,7 @@ function page(t, innerHtml) {
   window.setInterval = (cb, d) => { const i = ++id; timers.set(i, { cb, at: now + d, repeat: d }); return i; };
   window.clearTimeout = window.clearInterval = i => timers.delete(i);
   const previews = [];
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js') continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

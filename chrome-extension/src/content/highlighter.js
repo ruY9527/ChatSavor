@@ -983,6 +983,20 @@
     closeBtn.addEventListener('click', function (event) { event.preventDefault(); closeCardPopover(); });
 
     var cardApi = root.ChatSavorCardImage;
+    var lazyLoader = root.ChatSavorLazyLoader;
+    if ((!cardApi || typeof cardApi.renderToBlobs !== 'function') && lazyLoader && typeof lazyLoader.ensureLoaded === 'function') {
+      var loading = el('div', 'cs-hl-card-loading', '正在按需加载金句卡片模块…');
+      panel.appendChild(loading);
+      lazyLoader.ensureLoaded('card').then(function (result) {
+        if (!result || !result.ok || !root.ChatSavorCardImage) {
+          loading.textContent = '金句卡片模块加载失败，请重新连接页面后重试。';
+          return;
+        }
+        closeCardPopover();
+        openQuoteCard(text, rect);
+      }).catch(function () { loading.textContent = '金句卡片模块加载失败，请重新连接页面后重试。'; });
+      return state.cardPopover;
+    }
     var md = '> ' + text.split(/\r?\n/).join('\n> ');
     if (!cardApi || typeof cardApi.renderToBlobs !== 'function') {
       panel.appendChild(el('div', '', '金句卡片模块尚未加载。'));
@@ -1112,12 +1126,51 @@
     return markdown;
   }
 
+  function exportAnki(options) {
+    options = options || {};
+    var records = getRecords();
+    if (!records.length) throw new Error('当前对话还没有高亮片段。');
+    var loader = root.ChatSavorLazyLoader;
+    var ready = root.ChatSavorAnki
+      ? Promise.resolve({ ok: true })
+      : (loader && typeof loader.ensureLoaded === 'function'
+        ? loader.ensureLoaded('anki')
+        : Promise.resolve({ ok: false, error: 'LAZY_LOADER_UNAVAILABLE' }));
+    return Promise.resolve(ready).then(function (loaded) {
+      if (!loaded.ok || !root.ChatSavorAnki) throw new Error('Anki 模块加载失败，请重新连接页面后重试。');
+      var core = coreApi();
+      var meta = pageMeta();
+      var highlights = records.map(function (record) {
+        var quote = record.quote || '';
+        var note = record.note || '';
+        if (core && typeof core.applyRedaction === 'function') {
+          quote = core.applyRedaction(quote).text;
+          note = core.applyRedaction(note).text;
+        }
+        return { text: quote, note: note, sourceTitle: meta.title || document.title || '高亮精华', platform: meta.platform || 'AI' };
+      });
+      var built = root.ChatSavorAnki.buildFromHighlights(highlights, {
+        mode: options.mode === 'basic' ? 'basic' : 'cloze',
+        basename: options.basename || 'chatsavor-highlights'
+      });
+      if (!built.count) throw new Error('没有可生成闪卡的高亮内容。');
+      var blob = new Blob([built.tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var anchor = document.createElement('a');
+      anchor.href = url; anchor.download = built.filename;
+      (document.body || document.documentElement).appendChild(anchor);
+      anchor.click(); anchor.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      return built;
+    });
+  }
+
   function exportDigest(options) {
     var markdown = buildDigestMarkdown(options || {});
     if (!markdown || !markdown.trim()) throw new Error('当前对话还没有高亮片段。');
     var core = coreApi();
     if (core && typeof core.showPreviewModal === 'function') {
-      core.showPreviewModal(markdown, { mode: 'digest' });
+      core.showPreviewModal(markdown, { mode: 'digest', highlights: getRecords() });
     } else {
       throw new Error('预览模块尚未加载。');
     }
@@ -1381,6 +1434,7 @@
     handleSelection: handleSelection,
     buildDigestMarkdown: buildDigestMarkdown,
     exportDigest: exportDigest,
+    exportAnki: exportAnki,
     getSummary: getSummary,
     getRecords: getRecords,
     getState: getStatus,

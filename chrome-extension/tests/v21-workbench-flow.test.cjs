@@ -36,7 +36,7 @@ function contentPage(t, store = {}, onMessage = null) {
       },
     },
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     dom.window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

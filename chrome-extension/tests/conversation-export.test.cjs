@@ -16,7 +16,7 @@ function page(t, html = '<main><div data-message-author-role="user">Hello questi
   window.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 200, height: 20 }] : []; };
   window.setTimeout = window.setInterval = () => 0;
   let previews = [];
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

@@ -409,6 +409,13 @@
     createId: createId,
     normalize: normalize,
     listByUrl: listByUrl,
+    listAll: function (callback) {
+      var task = route(
+        function () { return dbList().then(function (records) { return records.map(normalize).sort(compareRecords); }); },
+        function () { return enqueueFallback(function () { return fallbackList().then(function (records) { return records.sort(compareRecords); }); }); }
+      );
+      return withCallback(task, callback);
+    },
     add: add,
     update: update,
     remove: remove,

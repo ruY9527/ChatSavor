@@ -91,7 +91,7 @@ test('V21-P4-3 NotebookLM and Open WebUI adapters detect replies out of the box'
   });
   t.after(() => dom1.window.close());
   dom1.window.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 200, height: 20 }] : []; };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     dom1.window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }
@@ -106,7 +106,7 @@ test('V21-P4-3 NotebookLM and Open WebUI adapters detect replies out of the box'
   });
   t.after(() => dom2.window.close());
   dom2.window.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 200, height: 20 }] : []; };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     dom2.window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

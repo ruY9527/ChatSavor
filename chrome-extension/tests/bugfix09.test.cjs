@@ -21,7 +21,7 @@ function page(t, prefs) {
       set(obj, cb) { setCalls.push(obj); Object.assign(store, obj); if (cb) cb(); },
     }, onChanged: { addListener() {} } },
   };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }
@@ -57,6 +57,7 @@ test('BUG-09 HTML and DOCX exports never render raw YAML frontmatter lines', asy
   t.after(() => { p.window.URL.createObjectURL = origCreate; p.window.HTMLAnchorElement.prototype.click = origClick; });
   [...shadow.querySelectorAll('button')].find(b => b.textContent === '.html').click();
   [...shadow.querySelectorAll('button')].find(b => b.textContent === '.docx').click();
+  await flush();
   assert.equal(captured.length, 2);
   for (const blob of captured) {
     const text = await new Promise((resolve, reject) => {
@@ -95,7 +96,15 @@ test('BUG-09 every export path records history', async t => {
   for (const label of ['.md', '.html', '.docx']) {
     [...shadow.querySelectorAll('button')].find(b => b.textContent === label).click();
   }
-  await new Promise(r => setTimeout(r, 30));
+  // IndexedDB availability falls back to async storage; wait for the serialized
+  // history queue without relying on a fragile fixed delay under parallel load.
+  const deadline = Date.now() + 500;
+  while (Date.now() < deadline) {
+    let pending = [];
+    try { pending = JSON.parse(p.store.history || '[]'); } catch {}
+    if (pending.length === 3) break;
+    await new Promise(r => setTimeout(r, 20));
+  }
   const hist = JSON.parse(p.store.history || '[]');
   assert.equal(hist.length, 3, 'md/html/docx each appended one history entry');
 });

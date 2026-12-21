@@ -55,7 +55,7 @@ test('V22-S4-2 workbench structured dock exposes .logseq.md export button', t =>
   const origClick = dom.window.HTMLAnchorElement.prototype.click;
   dom.window.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
   t.after(() => { dom.window.HTMLAnchorElement.prototype.click = origClick; });
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     dom.window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }

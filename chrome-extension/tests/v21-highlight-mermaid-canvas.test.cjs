@@ -13,7 +13,7 @@ function loadPage(t, html = '', url = 'https://chatgpt.com/c/1') {
   });
   t.after(() => dom.window.close());
   dom.window.HTMLElement.prototype.getClientRects = function () { return this.isConnected ? [{ width: 200, height: 20 }] : []; };
-  for (const script of manifest.content_scripts[0].js) {
+  for (const script of require('./helpers/content-scripts.cjs')(manifest)) {
     if (script === 'src/content/content.js' || script.includes('/platforms/')) continue;
     dom.window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }
