@@ -42,7 +42,7 @@
     if (host === 'yuanbao.tencent.com' || host.slice(-20) === '.yuanbao.tencent.com') return 'yuanbao';
     if (host === 'grok.com' || host.slice(-9) === '.grok.com' || host === 'x.com') return 'grok';
     if (host === 'chatglm.cn' || host.slice(-11) === '.chatglm.cn') return 'chatglm';
-    if (host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com') return 'tongyi';
+    if (host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com' || host === 'qianwen.com' || host.slice(-12) === '.qianwen.com') return 'tongyi';
     if (host === 'qwen.ai' || host.slice(-8) === '.qwen.ai') return 'qwen';
     return null;
   }

@@ -5,7 +5,10 @@
   var USER_SELECTOR = '[data-role="user"], [data-message-author-role="user"], [class*="user-message"], [class*="question-item"], [class*="human"]';
   window.ChatSavorPlatform.create({
     id: 'tongyi',
-    matchHost: function (host) { return host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com'; },
+    matchHost: function (host) {
+      return host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com' ||
+        host === 'qianwen.com' || host.slice(-12) === '.qianwen.com';
+    },
     responseSelectors: [
       '[class*="answerItem"] [class*="markdown"]',
       '[class*="assistant"] .markdown-body',

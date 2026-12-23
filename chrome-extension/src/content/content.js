@@ -29,7 +29,7 @@
     if (host === 'kimi.com' || host.slice(-9) === '.kimi.com' || host === 'kimi.moonshot.cn' || host.slice(-17) === '.kimi.moonshot.cn') return 'kimi';
     if (host === 'yuanbao.tencent.com' || host.slice(-20) === '.yuanbao.tencent.com') return 'yuanbao';
     if (host === 'chatglm.cn' || host.slice(-11) === '.chatglm.cn') return 'chatglm';
-    if (host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com') return 'tongyi';
+    if (host === 'tongyi.aliyun.com' || host.slice(-18) === '.tongyi.aliyun.com' || host === 'qianwen.com' || host.slice(-12) === '.qianwen.com') return 'tongyi';
     if (host === 'qwen.ai' || host.slice(-8) === '.qwen.ai') return 'qwen';
     if (host === 'grok.com' || host.slice(-9) === '.grok.com' || host === 'x.com' || host.slice(-6) === '.x.com') return 'grok';
     if (host === 'claude.ai' || host.slice(-10) === '.claude.ai') return 'claude';
