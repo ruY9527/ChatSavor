@@ -209,10 +209,49 @@
     return parts.join('');
   }
 
+  function buildBacklinksIndex(records) {
+    var list = Array.isArray(records) ? records : [];
+    var byTitle = Object.create(null);
+    var outgoing = Object.create(null);
+    var incoming = Object.create(null);
+
+    list.forEach(function (rec, idx) {
+      if (!rec) return;
+      var id = String(rec.id || idx);
+      var title = String(rec.title || '').trim();
+      if (title) byTitle[title.toLowerCase()] = { id: id, title: title };
+      outgoing[id] = [];
+      incoming[id] = [];
+    });
+
+    list.forEach(function (rec, idx) {
+      if (!rec) return;
+      var srcId = String(rec.id || idx);
+      var srcTitle = String(rec.title || ('对话 ' + (idx + 1)));
+      var md = String(rec.markdown || rec.content || '')
+        .replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, ' ')
+        .replace(/`[^`\n]+`/g, ' ');
+      var seenTarget = Object.create(null);
+      var re = /\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g;
+      var m;
+      while ((m = re.exec(md)) !== null) {
+        var linkText = m[1].trim();
+        var target = byTitle[linkText.toLowerCase()];
+        if (!target || target.id === srcId || seenTarget[target.id]) continue;
+        seenTarget[target.id] = true;
+        outgoing[srcId].push({ id: target.id, title: target.title });
+        incoming[target.id].push({ id: srcId, title: srcTitle });
+      }
+    });
+
+    return { outgoing: outgoing, incoming: incoming };
+  }
+
   root.ChatSavorKnowledgeGraph = {
     MAX_GRAPH_NODES: MAX_GRAPH_NODES,
     findRelatedNotes: findRelatedNotes,
     suggestWikilinks: suggestWikilinks,
+    buildBacklinksIndex: buildBacklinksIndex,
     buildGraphData: buildGraphData,
     renderGraphSvg: renderGraphSvg
   };
