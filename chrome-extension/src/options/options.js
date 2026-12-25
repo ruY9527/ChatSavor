@@ -576,7 +576,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionAddTag', 'collectionReadStatus', 'collectionDelete', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionJsonl', 'collectionAddTag', 'collectionRemoveTag', 'collectionReadStatus', 'collectionDelete', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -684,6 +684,23 @@
         var colRis = sch.exportRis(allCites);
         downloadBlob(new Blob([colRis], { type: 'application/x-research-info-systems;charset=utf-8' }), 'ChatSavor_文献合集_' + stamp + '.ris');
         message('已去重导出 ' + allCites.length + ' 条文献引用（.ris）。');
+        return;
+      }
+      if (kind === 'jsonl') {
+        var jsonl = picked.map(function(item) {
+          return JSON.stringify({
+            id: item.id || '',
+            title: item.title || '',
+            platform: item.platform || '',
+            tags: Array.isArray(item.tags) ? item.tags : [],
+            readStatus: item.readStatus || 'unread',
+            starred: !!item.starred,
+            time: item.time || '',
+            markdown: item.markdown || ''
+          });
+        }).join('\n');
+        downloadBlob(new Blob([jsonl], { type: 'application/x-ndjson;charset=utf-8' }), 'ChatSavor_语料_' + stamp + '.jsonl');
+        message('已导出 ' + picked.length + ' 条记录为 JSONL 语料。');
         return;
       }
       if (kind === 'zip') {
@@ -1002,6 +1019,7 @@
   if ($('collectionVtt')) $('collectionVtt').addEventListener('click', function() { exportCollection('vtt'); });
   if ($('collectionAnki')) $('collectionAnki').addEventListener('click', function() { exportCollection('anki'); });
   if ($('collectionRis')) $('collectionRis').addEventListener('click', function() { exportCollection('ris'); });
+  if ($('collectionJsonl')) $('collectionJsonl').addEventListener('click', function() { exportCollection('jsonl'); });
   if ($('collectionAddTag')) $('collectionAddTag').addEventListener('click', function() {
     fetchRecords(currentFilter(''), function(records) {
       var picked = collectSelection(records);
@@ -1026,6 +1044,29 @@
         }, function() {
           renderHistory($('historySearch') ? $('historySearch').value : '');
           message('已为 ' + picked.length + ' 条记录追加标签：' + added.join('、'));
+        });
+      });
+    });
+  });
+  if ($('collectionRemoveTag')) $('collectionRemoveTag').addEventListener('click', function() {
+    fetchRecords(currentFilter(''), function(records) {
+      var picked = collectSelection(records);
+      if (!picked.length) { message('请先勾选至少一条记录。'); return; }
+      openInlinePrompt('从勾选的 ' + picked.length + ' 条记录移除标签（逗号分隔）：', '', function(raw) {
+        var removeSet = {};
+        String(raw || '').split(/[,，]/).map(function(t) { return t.trim(); }).filter(Boolean).forEach(function(t) { removeSet[t] = true; });
+        var removeList = Object.keys(removeSet);
+        if (!removeList.length) return;
+        persistRecords(function(api2) {
+          return picked.reduce(function(p, item) {
+            return p.then(function() {
+              var nextTags = (item.tags || []).filter(function(tag) { return !removeSet[String(tag || '').trim()]; });
+              return api2.updateRecord(item.id, { tags: nextTags });
+            });
+          }, Promise.resolve());
+        }, function() {
+          renderHistory($('historySearch') ? $('historySearch').value : '');
+          message('已从 ' + picked.length + ' 条记录移除标签：' + removeList.join('、'));
         });
       });
     });
