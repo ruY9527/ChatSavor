@@ -576,7 +576,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionJsonl', 'collectionAddTag', 'collectionRemoveTag', 'collectionReadStatus', 'collectionDelete', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionJsonl', 'collectionCsv', 'collectionAddTag', 'collectionRemoveTag', 'collectionReadStatus', 'collectionDelete', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -701,6 +701,31 @@
         }).join('\n');
         downloadBlob(new Blob([jsonl], { type: 'application/x-ndjson;charset=utf-8' }), 'ChatSavor_语料_' + stamp + '.jsonl');
         message('已导出 ' + picked.length + ' 条记录为 JSONL 语料。');
+        return;
+      }
+      if (kind === 'csv') {
+        var csvCell = function(val) {
+          var s = String(val == null ? '' : val);
+          return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        var header = ['id', 'title', 'platform', 'tags', 'readStatus', 'starred', 'time', 'chars', 'markdown'];
+        var rows = picked.map(function(item) {
+          var mdText = String(item.markdown || '');
+          return [
+            item.id || '',
+            item.title || '',
+            item.platform || '',
+            Array.isArray(item.tags) ? item.tags.join('; ') : '',
+            item.readStatus || 'unread',
+            item.starred ? 'true' : 'false',
+            item.time || '',
+            mdText.length,
+            mdText
+          ].map(csvCell).join(',');
+        });
+        var csvContent = '\uFEFF' + [header.join(',')].concat(rows).join('\r\n');
+        downloadBlob(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }), 'ChatSavor_清单_' + stamp + '.csv');
+        message('已导出 ' + picked.length + ' 条记录为 CSV 表格。');
         return;
       }
       if (kind === 'zip') {
@@ -1020,6 +1045,7 @@
   if ($('collectionAnki')) $('collectionAnki').addEventListener('click', function() { exportCollection('anki'); });
   if ($('collectionRis')) $('collectionRis').addEventListener('click', function() { exportCollection('ris'); });
   if ($('collectionJsonl')) $('collectionJsonl').addEventListener('click', function() { exportCollection('jsonl'); });
+  if ($('collectionCsv')) $('collectionCsv').addEventListener('click', function() { exportCollection('csv'); });
   if ($('collectionAddTag')) $('collectionAddTag').addEventListener('click', function() {
     fetchRecords(currentFilter(''), function(records) {
       var picked = collectSelection(records);
@@ -1134,6 +1160,17 @@
       renderHistory($('historySearch') ? $('historySearch').value : '');
       message('已批量删除 ' + ids.length + ' 条记录。');
     });
+  });
+  if ($('collectionInvert')) $('collectionInvert').addEventListener('click', function() {
+    var list = currentRecords || [];
+    if (!list.length) { message('当前没有可反选的记录。'); return; }
+    list.forEach(function(item) {
+      if (!item || !item.id) return;
+      if (selectedIds[item.id]) delete selectedIds[item.id];
+      else selectedIds[item.id] = true;
+    });
+    renderHistory($('historySearch') ? $('historySearch').value : '');
+    message('已反选当前筛选结果（已勾选 ' + Object.keys(selectedIds).length + ' 条）。');
   });
   if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
 
