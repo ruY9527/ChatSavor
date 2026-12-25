@@ -1491,6 +1491,31 @@
       });
     });
 
+    if ($('showBacklinksBtn')) $('showBacklinksBtn').addEventListener('click', function() {
+      var kg = globalThis.ChatSavorKnowledgeGraph;
+      var box = $('ragSearchResults');
+      if (!kg || typeof kg.buildBacklinksIndex !== 'function' || !box) return;
+      var db = globalThis.ChatSavorHistoryDB;
+      var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
+      Promise.resolve(loader).then(function(records) {
+        var list = Array.isArray(records) ? records : [];
+        var idx = kg.buildBacklinksIndex(list);
+        var lines = [];
+        list.forEach(function(rec, i) {
+          var id = String((rec && rec.id) || i);
+          var out = idx.outgoing[id] || [];
+          var inc = idx.incoming[id] || [];
+          if (!out.length && !inc.length) return;
+          lines.push('• ' + ((rec && rec.title) || id) + '（出链 ' + out.length + ' / 入链 ' + inc.length + '）');
+        });
+        box.innerHTML = '';
+        var pre = document.createElement('pre');
+        pre.style.cssText = 'white-space:pre-wrap;word-break:break-word;margin:0;padding:8px 10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-surface,#f8fafc);color:var(--cs-text);max-height:220px;overflow:auto;';
+        pre.textContent = lines.length ? ('双向引用回链总览：\n' + lines.join('\n')) : '暂无双向引用（可在正文中插入 [[笔记标题]] 双链）。';
+        box.appendChild(pre);
+      });
+    });
+
     if ($('buildTimelineBtn')) $('buildTimelineBtn').addEventListener('click', function() {
       var tlApi = globalThis.ChatSavorTimeline;
       var box = $('ragSearchResults');
