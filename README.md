@@ -2,7 +2,7 @@
 
 AI 对话内容提取、转换与知识沉淀浏览器扩展（Manifest V3，零构建，100% 本地离线运行，支持 Chrome / Edge / Firefox）。
 
-当前版本：**v3.15.0** · 支持平台：**20 个专用适配器 + 通用拾取** · 测试基线：**613/613 通过** · [📚 历史版本与功能归档](./plan/archive/README.md)
+当前版本：**v3.16.0** · 支持平台：**20 个专用适配器 + 通用拾取** · 测试基线：**620/620 通过** · [📚 历史版本与功能归档](./plan/archive/README.md)
 
 ---
 
@@ -70,7 +70,7 @@ ChatSavor/
 │   ├── _locales/             # 中英双语资源（zh_CN / en）
 │   ├── scripts/              # 版本同步 / 公式库打包 / 三端发布打包脚本
 │   ├── assets/               # 扩展图标（PNG + SVG）
-│   ├── tests/                # node:test + jsdom 回归测试（613 项）
+│   ├── tests/                # node:test + jsdom 回归测试（620 项）
 │   └── src/                  # background / content / lib / sidepanel / popup / options / export
 └── docs/                     # 展示站静态页
 ```
@@ -104,7 +104,7 @@ ChatSavor/
 ```bash
 cd chrome-extension
 npm ci
-npm test                  # 609 项全量回归
+npm test                  # 620 项全量回归
 npm run check:version     # 版本一致性校验（含 README / USER_USE / docs 官网）
 npm run sync:version      # 同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
@@ -124,7 +124,7 @@ npm run vendor:math       # 同步公式库
 <!-- USER_USE_EMBED_START -->
 # ChatSavor 使用指南（USER_USE.md）
 
-> 适用版本：v3.15.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
+> 适用版本：v3.16.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
 
 本指南覆盖从安装、日常使用到全部导出格式、多平台分发与 X Thread、Anki 闪卡、离线周报/月报与每日回顾、多问答工作台、Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、公众号无损排版、原生 PPTX、跨平台上下文接力、模板与本地库、离线生态包（`.chatsavor.json`）、隐私脱敏审计与故障排查的完整操作流程。
 

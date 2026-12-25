@@ -797,6 +797,7 @@
       });
       currentRecords = records;
       platformOptions(rawRecords);
+      renderTagChips(rawRecords);
       if (globalThis.ChatSavorLocalRag && $('readProgressBadge')) {
         var progNow = globalThis.ChatSavorLocalRag.summarizeReadProgress(rawRecords || []);
         $('readProgressBadge').textContent = '已掌握 ' + progNow.mastered + ' / ' + progNow.total + ' (' + progNow.percent + '%)';
@@ -808,7 +809,17 @@
       if (!records.length) {
         var empty = document.createElement('div');
         empty.className = 'history-empty';
-        empty.textContent = filter.query ? '没有匹配的导出历史记录。' : '暂无导出历史记录，在任意 AI 对话页点击导出后将自动归档于此';
+        var hasFilter = Boolean(filter.query || filter.platform || filter.tag || filter.starredOnly || contentType || codeLang || readStatusFilter);
+        empty.textContent = hasFilter ? '没有匹配的导出历史记录。' : '暂无导出历史记录，在任意 AI 对话页点击导出后将自动归档于此';
+        if (hasFilter) {
+          var resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.className = 'btn secondary';
+          resetBtn.style.marginLeft = '10px';
+          resetBtn.textContent = '重置全部筛选';
+          resetBtn.addEventListener('click', resetHistoryFilters);
+          empty.appendChild(resetBtn);
+        }
         container.appendChild(empty);
         return;
       }
@@ -1021,14 +1032,65 @@
   if ($('copyDigestMarkdown')) $('copyDigestMarkdown').addEventListener('click', copyCurrentDigest);
   if ($('downloadDigestMarkdown')) $('downloadDigestMarkdown').addEventListener('click', downloadCurrentDigest);
 
+  function renderTagChips(records) {
+    var box = $('historyTagChips');
+    if (!box) return;
+    var counts = Object.create(null);
+    (records || []).forEach(function(item) {
+      var tags = Array.isArray(item && item.tags) ? item.tags : [];
+      tags.forEach(function(t) {
+        var clean = String(t || '').trim();
+        if (!clean) return;
+        counts[clean] = (counts[clean] || 0) + 1;
+      });
+    });
+    var sorted = Object.keys(counts).sort(function(a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b, 'zh-CN');
+    }).slice(0, 10);
+    box.innerHTML = '';
+    if (!sorted.length) return;
+    var activeTag = ($('historyTag') && $('historyTag').value || '').trim().toLowerCase();
+    sorted.forEach(function(tag) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tag-chip' + (activeTag === tag.toLowerCase() ? ' is-active' : '');
+      btn.textContent = '#' + tag + ' (' + counts[tag] + ')';
+      btn.addEventListener('click', function() {
+        var input = $('historyTag');
+        if (!input) return;
+        var cur = input.value.trim().toLowerCase();
+        input.value = (cur === tag.toLowerCase()) ? '' : tag;
+        renderHistory($('historySearch') ? $('historySearch').value : '');
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function resetHistoryFilters() {
+    if ($('historySearch')) $('historySearch').value = '';
+    if ($('historyPlatform')) $('historyPlatform').value = '';
+    if ($('historyContentType')) $('historyContentType').value = '';
+    if ($('historyCodeLang')) $('historyCodeLang').value = '';
+    if ($('historyTag')) $('historyTag').value = '';
+    if ($('historyStarred')) $('historyStarred').checked = false;
+    if ($('ragReadStatusFilter')) $('ragReadStatusFilter').value = '';
+    renderHistory('');
+    message('已重置历史记录筛选条件。');
+  }
+
   $('historySearch').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyPlatform')) $('historyPlatform').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyContentType')) $('historyContentType').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyCodeLang')) $('historyCodeLang').addEventListener('change', function() { renderHistory($('historySearch').value); });
-  if ($('historySort')) $('historySort').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('historySort')) $('historySort').addEventListener('change', function() {
+    save('historySort', $('historySort').value, function() {
+      renderHistory($('historySearch').value);
+    });
+  });
   if ($('historyTag')) $('historyTag').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyStarred')) $('historyStarred').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('ragReadStatusFilter')) $('ragReadStatusFilter').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('historyResetFilters')) $('historyResetFilters').addEventListener('click', resetHistoryFilters);
   if ($('dedupeHistory')) $('dedupeHistory').addEventListener('click', function() {
     var ls = globalThis.ChatSavorLocalSearch;
     if (!ls || typeof ls.findDuplicates !== 'function') return;
@@ -1763,6 +1825,50 @@
       });
     }
     renderAutoRulesList();
+    if ($('addAutoRuleBtn')) $('addAutoRuleBtn').addEventListener('click', function() {
+      var ruleApi = globalThis.ChatSavorAutoRules;
+      var statusEl = $('autoRulesStatus');
+      if (!ruleApi) return;
+      var name = ($('autoRuleName') && $('autoRuleName').value || '').trim();
+      var splitList = function(id) {
+        return ($(id) && $(id).value || '').split(/[,，]/).map(function(s) { return s.trim(); }).filter(Boolean);
+      };
+      var candidate = {
+        id: 'rule_' + Date.now(),
+        name: name,
+        enabled: true,
+        priority: 10,
+        when: {
+          platform: splitList('autoRulePlatform'),
+          keywords: splitList('autoRuleKeywords'),
+          hasCode: Boolean($('autoRuleHasCode') && $('autoRuleHasCode').checked) ? true : null,
+          hasMath: Boolean($('autoRuleHasMath') && $('autoRuleHasMath').checked) ? true : null
+        },
+        then: {
+          subDir: ($('autoRuleSubDir') && $('autoRuleSubDir').value || '').trim(),
+          addTags: splitList('autoRuleAddTags'),
+          forceRedaction: Boolean($('autoRuleForceRedact') && $('autoRuleForceRedact').checked)
+        }
+      };
+      var validated = ruleApi.validateRule(candidate);
+      if (!validated.ok) {
+        if (statusEl) statusEl.textContent = '规则校验失败：' + validated.error;
+        return;
+      }
+      prefs.autoRules = Array.isArray(prefs.autoRules) ? prefs.autoRules : [];
+      prefs.autoRules.push(validated.rule);
+      chrome.storage.local.set({ prefs: prefs }, function() {
+        ['autoRuleName', 'autoRulePlatform', 'autoRuleKeywords', 'autoRuleSubDir', 'autoRuleAddTags'].forEach(function(id) {
+          if ($(id)) $(id).value = '';
+        });
+        ['autoRuleHasCode', 'autoRuleHasMath', 'autoRuleForceRedact'].forEach(function(id) {
+          if ($(id)) $(id).checked = false;
+        });
+        renderAutoRulesList();
+        if (statusEl) statusEl.textContent = '已新增规则：' + validated.rule.name;
+      });
+    });
+
     if ($('loadExampleAutoRules')) $('loadExampleAutoRules').addEventListener('click', function() {
       var api = globalThis.ChatSavorAutoRules;
       if (!api) return;
@@ -1870,8 +1976,11 @@
   }
 
   loadPrefs();
-  renderHistory('');
+  load('historySort', 'newest', function(savedSort) {
+    if ($('historySort') && savedSort) $('historySort').value = savedSort;
+    renderHistory('');
+  });
   initEcoPackAndCompat();
   initLocalAiAndGraph();
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, renderTagChips: renderTagChips, resetHistoryFilters: resetHistoryFilters, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
 })();
