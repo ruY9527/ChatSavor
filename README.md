@@ -6,7 +6,7 @@ AI 对话内容提取与转换工具 Chrome 扩展插件（Manifest V3，零构�
 
 单条回复与最新回复支持可选的 **「包含提问（Include Question）」**：自动配对用户提问，以问题卡片、章节标题或极简引用呈现，完整保留问答上下文；默认关闭。多问答工作台支持逐条勾选、元信息筛选、Shift 区间选择与批量直写本地库。
 
-当前版本：**v2.7.0** · 测试基线：**539/539 通过**（0 fail / 0 skipped）
+当前版本：**v2.7.0** · 测试基线：**541/541 通过**（0 fail / 0 skipped）
 
 ---
 
@@ -40,7 +40,7 @@ ChatSavor/
 │   ├── package.json          # NPM 脚本与开发依赖
 │   ├── scripts/              # 版本同步 / 公式库打包 / 商店发布包打包脚本（pack-release.cjs）
 │   ├── assets/               # 扩展图标（16/48/128 PNG + SVG 源）
-│   ├── tests/                # node:test + jsdom 回归测试（539 项）
+│   ├── tests/                # node:test + jsdom 回归测试（541 项）
 │   └── src/
 │       ├── background.js     # Service Worker（打印页、外链图抓取、本地库写盘、标签页恢复、快捷键与右键菜单）
 │       ├── connection.js     # 多 Frame 探测与连接逻辑
@@ -129,7 +129,7 @@ ChatSavor/
 ```bash
 cd chrome-extension
 npm ci
-npm test                  # 539 项全量回归
+npm test                  # 541 项全量回归
 npm run check:version     # 版本一致性校验（含 README / USER_USE / docs 官网）
 npm run sync:version      # 同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
@@ -590,14 +590,14 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ```bash
 npm ci                       # 安装开发依赖
-npm test                     # 539 项全量单元测试（node --test + jsdom）
+npm test                     # 541 项全量单元测试（node --test + jsdom）
 npm run check:version        # 校验 package/manifest/bridge/文档/官网版本一致
 npm run sync:version         # 以 package.json 为准同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
 npm run vendor:math          # 同步打包 KaTeX 及许可证
 ```
 
-浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **539/539 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
+浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **541/541 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
 
 ---
 

@@ -169,6 +169,16 @@
       });
     });
   }
+  var inspectDomBtn = document.getElementById('inspect-dom');
+  if (inspectDomBtn) {
+    inspectDomBtn.addEventListener('click', function() {
+      run(async function() {
+        await command('INSPECT_DOM');
+        detailText.textContent = '已开启结构采样：请在网页上点击任意 AI 回复文字，自动复制匿名 DOM 结构。';
+        window.close();
+      });
+    });
+  }
   document.getElementById('copy-diagnostics').addEventListener('click', function() {
     run(async function() {
       try { await command('STATUS'); } catch (error) { lastError = cleanError(error); }

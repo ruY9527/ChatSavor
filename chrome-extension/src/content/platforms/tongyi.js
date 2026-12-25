@@ -10,18 +10,22 @@
         host === 'qianwen.com' || host.slice(-12) === '.qianwen.com';
     },
     responseSelectors: [
+      '.answer-common-card .qk-markdown',
+      '.markdown-pc-special-class .qk-markdown',
+      '.qk-markdown',
+      '.markdown-pc-special-class',
       '[class*="answerItem"] [class*="markdown"]',
       '[class*="assistant"] .markdown-body',
       '.tongyi-markdown',
       '.markdown-body',
       '[data-role="assistant"]',
     ],
-    turnSelectors: ['[data-role="assistant"]', '[class*="answerItem"]', '[class*="assistant"]'],
+    turnSelectors: ['.answer-common-card', '[class*="message-card"]', '[data-role="assistant"]', '[class*="answerItem"]', '[class*="assistant"]'],
     userSelector: USER_SELECTOR,
     minTextLength: 2,
     isLikelyResponse: function (el) {
       if (el.querySelector(USER_SELECTOR)) return false;
-      var nested = el.querySelectorAll('.markdown-body, [class*="answerItem"]').length;
+      var nested = el.querySelectorAll('.qk-markdown, .markdown-body, [class*="answerItem"], .answer-common-card').length;
       return nested <= 1;
     },
   });

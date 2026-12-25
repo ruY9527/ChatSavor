@@ -56,18 +56,18 @@
     #open-sidepanel { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--cs-accent-soft); border: 1px solid var(--cs-accent); color: var(--cs-accent); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 140ms ease; }
     #open-sidepanel:hover { background: var(--cs-accent); color: #fff; }
     .basket-pill { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: rgba(79,70,229,0.16); color: inherit; }
-    .popup-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--cs-border); padding-top: 12px; gap: 8px; }
-    .popup-footer-actions { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-    .hint { font-size: 11px; color: var(--cs-muted); }
+    .popup-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--cs-border); padding-top: 12px; }
+    .popup-footer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+    .popup-footer-actions button {
+      border: 1px solid var(--cs-border); background: var(--cs-surface); color: var(--cs-text-secondary);
+      cursor: pointer; font-size: 11.5px; font-weight: 500; padding: 7px 10px; border-radius: 8px;
+      text-align: center; transition: all 140ms ease; white-space: nowrap;
+    }
+    .popup-footer-actions button:hover { border-color: var(--cs-accent); color: var(--cs-accent); background: var(--cs-accent-soft); }
+    .hint { font-size: 11px; color: var(--cs-muted); text-align: center; line-height: 1.4; }
     .status-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .status-badges:empty { display: none; }
     .status-chip { font-size: 11px; color: var(--cs-accent); background: var(--cs-accent-soft); border-radius: 999px; padding: 2px 8px; font-weight: 500; }
-    #open-kb { border: none; background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
-    #open-kb:hover { color: var(--cs-accent); background: var(--cs-accent-soft); }
-    #start-rule-picker { border: none; background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
-    #start-rule-picker:hover { color: var(--cs-accent); background: var(--cs-accent-soft); }
-    #copy-diagnostics { border: none; background: transparent; color: var(--cs-muted); cursor: pointer; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
-    #copy-diagnostics:hover { color: var(--cs-accent); background: var(--cs-accent-soft); }
     button:disabled { opacity: .5; cursor: wait; }
     button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
   </style>
@@ -103,12 +103,13 @@
       <button id="toggle-minimap" class="minimap-toggle" data-i18n="popupToggleMinimap">展开/收起对话大纲</button>
     </div>
     <div class="popup-footer">
-      <span class="hint">每条 AI 回复末尾会自动出现胶囊按钮</span>
       <div class="popup-footer-actions">
         <button id="open-kb" data-i18n="popupOpenKb" title="直达离线知识库">知识库</button>
         <button id="start-rule-picker" data-i18n="popupRulePicker" title="可视化点选 AI 回复区域，为当前站点生成通用规则">站点规则拾取</button>
+        <button id="inspect-dom" title="点选 AI 回复文字，一键复制匿名 DOM 结构（不含正文）用于适配修复">采样结构</button>
         <button id="copy-diagnostics" data-i18n="popupCopyDiagnostics">复制诊断</button>
       </div>
+      <span class="hint">每条 AI 回复末尾会自动出现胶囊按钮</span>
     </div>
   </div>
   <script src="../lib/i18n.js"></script>

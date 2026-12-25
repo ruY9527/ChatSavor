@@ -574,3 +574,31 @@ test('P3-F7 popup exposes the rule picker entry without disturbing the action gr
   const controller = read('src/popup/controller.js');
   assert.match(controller, /getElementById\('start-rule-picker'\)[\s\S]*?START_RULE_PICKER/);
 });
+
+test('P3-F8 inspect mode handles mousemove, copies anonymized DOM JSON and cleans up on Escape', async t => {
+  const p = pickerPage(t, '<div class="answer-common-card"><div class="qk-markdown"><span class="qk-md-text">机密聊天正文不应该被采样</span></div></div>');
+  let copied = '';
+  Object.defineProperty(p.w.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async text => { copied = text; } },
+  });
+  const opened = p.picker.openInspectMode();
+  assert.equal(opened.open, true);
+  assert.equal(opened.mode, 'inspect');
+  const target = p.document.querySelector('.qk-md-text');
+  target.dispatchEvent(new p.w.MouseEvent('mousemove', { bubbles: true }));
+  target.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await new Promise(resolve => setImmediate(resolve));
+  const parsed = JSON.parse(copied);
+  assert.equal(parsed.chain[0].tag, 'span');
+  assert.equal(parsed.chain[1].className, 'qk-markdown');
+  assert.equal(copied.includes('机密聊天正文不应该被采样'), false);
+  p.document.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  assert.equal(p.picker.isOpen(), false);
+  assert.equal(p.document.querySelector('.ai-saver-rulepicker-host'), null);
+
+  const html = read('src/popup/popup.html');
+  assert.match(html, /id="inspect-dom"/);
+  const bridge = read('src/content/bridge.js');
+  assert.match(bridge, /command === 'INSPECT_DOM'/);
+});

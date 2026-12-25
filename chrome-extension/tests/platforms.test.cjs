@@ -70,7 +70,7 @@ const PLATFORM_CASES = [
   ['grok', 'grok.com', '<div class="message-bubble"><div class="response-content-markdown">Grok reply</div></div>'],
   ['chatglm', 'chatglm.cn', '<div class="conversation-item assistant"><div class="markdown-body">ChatGLM reply</div></div>'],
   ['tongyi', 'tongyi.aliyun.com', '<div class="answerItem"><div class="markdown">Tongyi reply</div></div>'],
-  ['tongyi', 'www.qianwen.com', '<div class="answerItem"><div class="markdown">Qianwen reply</div></div>'],
+  ['tongyi', 'www.qianwen.com', '<div class="message-card-j_n6rq"><div class="answer-common-card"><div class="markdown-pc-special-class"><div id="qk-markdown-react" class="qk-markdown qk-markdown-react qk-markdown-complete"><div class="qk-md-paragraph"><span class="qk-md-text complete">Qianwen reply</span></div></div></div></div></div>'],
   ['qwen', 'qwen.ai', '<div data-role="assistant"><div class="markdown-prose">Qwen reply</div></div>'],
   ['claude', 'claude.ai', '<div class="font-claude-message">Claude reply text</div>'],
   ['perplexity', 'perplexity.ai', '<div class="answer-markdown markdown-body">Perplexity reply with <a href="https://source.example">source</a></div>'],

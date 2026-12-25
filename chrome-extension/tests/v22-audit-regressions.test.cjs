@@ -90,6 +90,8 @@ test('V22-AUDIT-3 options saves sanitized customCardTheme and rejects invalid JS
 
 test('V22-AUDIT-4 popup.html has no duplicate hover rule', () => {
   const popup = fs.readFileSync(path.join(root, 'src/popup/popup.html'), 'utf8');
-  const matches = popup.match(/#copy-diagnostics:hover/g) || [];
-  assert.equal(matches.length, 1);
+  const dupCopy = popup.match(/#copy-diagnostics:hover/g) || [];
+  const unified = popup.match(/\.popup-footer-actions button:hover/g) || [];
+  assert.ok(dupCopy.length <= 1);
+  assert.equal(unified.length, 1);
 });

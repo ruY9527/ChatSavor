@@ -416,8 +416,142 @@
     return { open: true, hostPattern: state.hostPattern, step: state.step };
   }
 
+  function captureDomStructure(el, maxDepth) {
+    var depth = typeof maxDepth === 'number' && maxDepth > 0 ? Math.min(maxDepth, 12) : 8;
+    var host = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '';
+    var chain = [];
+    var node = el;
+    for (var i = 0; i < depth && node && node.nodeType === 1; i++, node = node.parentElement) {
+      var attrs = [];
+      if (node.attributes) {
+        for (var j = 0; j < node.attributes.length; j++) {
+          var a = node.attributes[j];
+          if (a && a.name && a.name.indexOf('data-') === 0) {
+            attrs.push(a.name + '=' + String(a.value || '').slice(0, 40));
+          }
+        }
+      }
+      var cls = node.getAttribute ? (node.getAttribute('class') || '') : '';
+      chain.push({
+        level: i,
+        tag: node.tagName ? node.tagName.toLowerCase() : '',
+        id: node.id || '',
+        role: (node.getAttribute && node.getAttribute('role')) || '',
+        className: cls.slice(0, 140),
+        dataAttrs: attrs
+      });
+    }
+    var suggested = el && el.nodeType === 1 ? generateGeneralSelector(el) : { selector: '', count: 0 };
+    return {
+      host: host,
+      suggestedSelector: suggested.selector || '',
+      matchCount: suggested.count || 0,
+      chain: chain
+    };
+  }
+
+  function openInspectMode(options) {
+    var opts = options || {};
+    close();
+    var host = document.createElement('div');
+    host.className = HOST_CLASS;
+    var shadow = host.attachShadow({ mode: 'open' });
+    var style = document.createElement('style');
+    style.textContent = [
+      ':host{all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;}',
+      '.cs-rp-box{position:fixed;border:2px solid #0ea5e9;background:rgba(14,165,233,0.14);border-radius:6px;pointer-events:none;box-sizing:border-box;}',
+      '.cs-rp-panel{position:fixed;top:16px;right:16px;pointer-events:auto;background:#111827;color:#f9fafb;padding:12px 14px;border-radius:10px;width:300px;box-shadow:0 12px 32px rgba(0,0,0,.35);font-size:12.5px;line-height:1.5;}',
+      '.cs-rp-title{font-weight:700;margin-bottom:4px;}',
+      '.cs-rp-row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;}',
+      'button{pointer-events:auto;cursor:pointer;border:1px solid #374151;background:#1f2937;color:#f9fafb;border-radius:6px;padding:4px 10px;font-size:12px;}',
+    ].join('');
+    shadow.appendChild(style);
+    var box = document.createElement('div');
+    box.className = 'cs-rp-box';
+    var panel = document.createElement('div');
+    panel.className = 'cs-rp-panel';
+    var titleEl = document.createElement('div');
+    titleEl.className = 'cs-rp-title';
+    titleEl.textContent = 'ChatSavor DOM 结构采样';
+    var statusEl = document.createElement('div');
+    statusEl.textContent = '请点击任意一条 AI 回复文字（仅抓取标签与类名，不含正文）';
+    var row = document.createElement('div');
+    row.className = 'cs-rp-row';
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = '取消 (Esc)';
+    row.appendChild(cancelBtn);
+    panel.appendChild(titleEl);
+    panel.appendChild(statusEl);
+    panel.appendChild(row);
+    shadow.appendChild(box);
+    shadow.appendChild(panel);
+
+    var state = { host: host, mask: box, box: box, statusEl: statusEl, onClose: opts.onClose || null, hostPattern: location.hostname || '' };
+    state.onMove = function (event) {
+      if (!active) return;
+      var path = event.composedPath ? event.composedPath() : [];
+      if (path.indexOf(host) !== -1) return;
+      var target = path.length ? path[0] : event.target;
+      if (!target || target === host || host.contains(target)) {
+        box.style.display = 'none';
+        return;
+      }
+      var rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+      if (!rect || (!rect.width && !rect.height)) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      box.style.top = Math.max(0, rect.top) + 'px';
+      box.style.left = Math.max(0, rect.left) + 'px';
+      box.style.width = Math.max(0, rect.width) + 'px';
+      box.style.height = Math.max(0, rect.height) + 'px';
+    };
+    state.onClick = function (event) {
+      if (!active) return;
+      var path = event.composedPath ? event.composedPath() : [];
+      if (path.indexOf(host) !== -1) return;
+      var target = path.length ? path[0] : event.target;
+      if (!target || target === host) return;
+      event.preventDefault();
+      event.stopPropagation();
+      var snapshot = captureDomStructure(target, 8);
+      var json = JSON.stringify(snapshot, null, 2);
+      var copyPromise = (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function')
+        ? navigator.clipboard.writeText(json).then(function () { return true; }).catch(function () { return false; })
+        : Promise.resolve(false);
+      copyPromise.then(function (ok) {
+        statusEl.textContent = ok
+          ? '已复制匿名 DOM 结构 JSON（不含正文），可直接发给开发者修复！'
+          : '采样完成但剪贴板写入失败，请按 F12 查看 Console 输出。';
+        if (!ok) console.log('[ChatSavor DOM Structure]', json);
+        setTimeout(close, ok ? 1600 : 2500);
+      });
+    };
+    state.onKey = function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      }
+    };
+    cancelBtn.addEventListener('click', function (event) {
+      event.preventDefault(); event.stopPropagation();
+      close();
+    });
+
+    (document.body || document.documentElement).appendChild(host);
+    document.addEventListener('mousemove', state.onMove, true);
+    document.addEventListener('click', state.onClick, true);
+    document.addEventListener('keydown', state.onKey, true);
+    active = state;
+    return { open: true, mode: 'inspect', hostPattern: state.hostPattern };
+  }
+
   var api = {
     open: open,
+    openInspectMode: openInspectMode,
+    captureDomStructure: captureDomStructure,
     close: close,
     isOpen: function () { return !!active; },
     generateGeneralSelector: generateGeneralSelector,

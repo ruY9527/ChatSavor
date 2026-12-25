@@ -248,6 +248,14 @@
       } });
       return { ok: true, pickerOpen: !!(picked && picked.open), hostPattern: picked && picked.hostPattern, status: status() };
     }
+    if (command === 'INSPECT_DOM') {
+      if (!window.ChatSavorRulePicker || typeof window.ChatSavorRulePicker.openInspectMode !== 'function') {
+        throw new Error('结构采样器尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
+      }
+      if (window.ChatSavorRulePicker.isOpen()) window.ChatSavorRulePicker.close();
+      var inspected = window.ChatSavorRulePicker.openInspectMode();
+      return { ok: true, inspectOpen: !!(inspected && inspected.open), hostPattern: inspected && inspected.hostPattern, status: status() };
+    }
     if (command === 'EXPORT_ALL') {
       if (!adapter || typeof adapter.getTurns !== 'function') throw new Error('当前页面不支持整场对话导出。');
       var turns = adapter.getTurns();
