@@ -1326,8 +1326,72 @@
     }
   }
 
+  function initLocalAiAndGraph() {
+    var aiApi = globalThis.ChatSavorLocalAI;
+    var cfg = prefs.localAi || (aiApi ? aiApi.DEFAULT_CONFIG : { enabled: false, provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'qwen2.5:7b' });
+    if ($('localAiEnabled')) $('localAiEnabled').checked = cfg.enabled === true;
+    if ($('localAiProvider')) $('localAiProvider').value = cfg.provider || 'ollama';
+    if ($('localAiBaseUrl')) $('localAiBaseUrl').value = cfg.baseUrl || 'http://127.0.0.1:11434';
+    if ($('localAiModel')) $('localAiModel').value = cfg.model || 'qwen2.5:7b';
+
+    function readAiForm() {
+      return {
+        enabled: Boolean($('localAiEnabled') && $('localAiEnabled').checked),
+        provider: ($('localAiProvider') && $('localAiProvider').value) || 'ollama',
+        baseUrl: ($('localAiBaseUrl') && $('localAiBaseUrl').value) || 'http://127.0.0.1:11434',
+        model: ($('localAiModel') && $('localAiModel').value) || 'qwen2.5:7b'
+      };
+    }
+    function setAiStatus(text, isErr) {
+      var el = $('localAiStatus');
+      if (!el) return;
+      el.textContent = text || '';
+      el.style.color = isErr ? 'var(--cs-danger, #ef4444)' : 'var(--cs-muted)';
+    }
+
+    if ($('saveLocalAi')) $('saveLocalAi').addEventListener('click', function() {
+      var next = readAiForm();
+      if (aiApi && next.provider !== 'prompt-api' && !aiApi.isAllowedEndpoint(next.baseUrl)) {
+        setAiStatus('安全限制：仅允许本机地址（127.0.0.1 / localhost / [::1]）。', true);
+        return;
+      }
+      prefs.localAi = next;
+      chrome.storage.local.set({ prefs: prefs }, function() {
+        setAiStatus(next.enabled ? '已保存并启用本地 AI 配置。' : '已保存（当前保持关闭，零网络请求）。', false);
+      });
+    });
+
+    if ($('testLocalAi')) $('testLocalAi').addEventListener('click', function() {
+      if (!aiApi) { setAiStatus('本地 AI 模块未加载。', true); return; }
+      var next = readAiForm();
+      setAiStatus('正在测试本机连接…', false);
+      aiApi.testConnection(next).then(function(res) {
+        if (res && res.ok) {
+          setAiStatus('连接成功！检测到 ' + (res.models ? res.models.length : 0) + ' 个模型。', false);
+        } else {
+          setAiStatus('未连通（已安全降级）：' + ((res && res.error) || '请确认本机服务已启动'), true);
+        }
+      });
+    });
+
+    if ($('renderKnowledgeGraph')) $('renderKnowledgeGraph').addEventListener('click', function() {
+      var kg = globalThis.ChatSavorKnowledgeGraph;
+      var view = $('knowledgeGraphView');
+      if (!kg || !view) return;
+      var db = globalThis.ChatSavorHistoryDB;
+      var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
+      Promise.resolve(loader).then(function(records) {
+        var data = kg.buildGraphData(records || [], { maxNodes: 80 });
+        view.innerHTML = kg.renderGraphSvg(data, { width: 680, height: 360 });
+      }).catch(function(err) {
+        view.textContent = '图谱生成失败：' + String(err && err.message || err);
+      });
+    });
+  }
+
   loadPrefs();
   renderHistory('');
   initEcoPackAndCompat();
+  initLocalAiAndGraph();
   window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
 })();

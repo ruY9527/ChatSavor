@@ -239,7 +239,8 @@
       siteRules: [],
       templates: null,
       cardThemes: [],
-      redactionRules: []
+      redactionRules: [],
+      autoRules: []
     };
 
     if (Array.isArray(data.siteRules)) {
@@ -263,6 +264,16 @@
         var clean = validateRedactionRule(item, idx, errors);
         if (clean) pack.redactionRules.push(clean);
       });
+    }
+    if (Array.isArray(data.autoRules)) {
+      var autoApi = root && root.ChatSavorAutoRules;
+      if (autoApi && typeof autoApi.validateRules === 'function') {
+        var autoCheck = autoApi.validateRules(data.autoRules.slice(0, MAX_ITEMS_PER_SECTION));
+        if (!autoCheck.ok) errors.push.apply(errors, autoCheck.errors);
+        else pack.autoRules = autoCheck.rules;
+      } else {
+        pack.autoRules = data.autoRules.slice(0, MAX_ITEMS_PER_SECTION).filter(isPlainObject);
+      }
     }
 
     return { ok: errors.length === 0, errors: errors, pack: errors.length === 0 ? pack : null };

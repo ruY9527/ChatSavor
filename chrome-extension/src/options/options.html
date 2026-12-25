@@ -405,6 +405,30 @@
         <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--cs-text);">已生效的生态包规则明细</summary>
         <div id="ecoPackRulesView" style="margin-top:10px;font-size:12px;color:var(--cs-muted);"></div>
       </details>
+      <hr style="border:none;border-top:1px solid var(--cs-border);margin:18px 0">
+      <h2 style="font-size:15px">本地 AI 辅助整理（可选，默认关闭）</h2>
+      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 10px">仅支持本机端点（Ollama / LM Studio）或浏览器内置 Prompt API；默认关闭，零网络请求。</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="localAiEnabled"> 启用本地 AI</label>
+        <select id="localAiProvider" style="max-width:170px;">
+          <option value="ollama">Ollama (本机)</option>
+          <option value="openai-compat">LM Studio / OpenAI 兼容</option>
+          <option value="prompt-api">Chrome Prompt API</option>
+        </select>
+        <input type="text" id="localAiBaseUrl" placeholder="http://127.0.0.1:11434" style="max-width:220px;">
+        <input type="text" id="localAiModel" placeholder="模型名，如 qwen2.5:7b" style="max-width:180px;">
+      </div>
+      <div class="row" style="gap:8px;">
+        <button id="saveLocalAi" class="btn secondary" type="button">保存本地 AI 配置</button>
+        <button id="testLocalAi" class="btn secondary" type="button">测试本地连接</button>
+      </div>
+      <p id="localAiStatus" style="font-size:12px;color:var(--cs-muted);margin:6px 0 0;"></p>
+      <hr style="border:none;border-top:1px solid var(--cs-border);margin:18px 0">
+      <h2 style="font-size:15px">离线知识图谱预览</h2>
+      <div class="row" style="gap:8px;margin-bottom:8px;">
+        <button id="renderKnowledgeGraph" class="btn secondary" type="button">生成知识图谱</button>
+      </div>
+      <div id="knowledgeGraphView" style="border:1px solid var(--cs-border);border-radius:10px;overflow:hidden;min-height:48px;background:var(--cs-bg);"></div>
     </div>
       </div>
     </div>
@@ -430,7 +454,11 @@
   <script src="../lib/digest-report.js"></script>
   <script src="../lib/highlight-store.js"></script>
   <script src="../lib/browser-compat.js"></script>
+  <script src="../lib/auto-rules.js"></script>
   <script src="../lib/eco-pack.js"></script>
+  <script src="../lib/knowledge-graph.js"></script>
+  <script src="../lib/local-ai.js"></script>
+  <script src="../lib/scholar-tools.js"></script>
   <script src="../lib/i18n.js"></script>
   <script src="../lib/fs-vault.js"></script>
   <script src="options.js"></script>
