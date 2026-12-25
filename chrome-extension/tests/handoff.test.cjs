@@ -26,12 +26,12 @@ function createCtx(html = '<!doctype html><html><body></body></html>', url = 'ht
   return { ctx, dom };
 }
 
-test('V23C-1 handoff lists 10 target platforms with selectors', () => {
+test('V23C-1 handoff lists 14 target platforms with selectors', () => {
   const { ctx } = createCtx();
   const targets = ctx.ChatSavorHandoff.listTargets();
-  assert.equal(targets.length, 10);
+  assert.equal(targets.length, 14);
   const ids = targets.map((t) => t.id);
-  for (const id of ['chatgpt', 'claude', 'deepseek', 'gemini', 'kimi', 'doubao', 'perplexity', 'grok', 'qwen', 'tongyi']) {
+  for (const id of ['chatgpt', 'claude', 'deepseek', 'gemini', 'kimi', 'doubao', 'perplexity', 'grok', 'qwen', 'tongyi', 'chatglm', 'yuanbao', 'metaso', 'yiyan']) {
     assert.ok(ids.includes(id), `Missing target ${id}`);
   }
 });
@@ -69,7 +69,7 @@ test('V23C-2 handoff supports recent-n, selected, highlights, all strategies', (
 
   const all = ctx.ChatSavorHandoff.buildPrompt(payload, { strategy: 'all', lang: 'en' });
   assert.equal(all.turnCount, 5);
-  assert.ok(all.text.includes('You are continuing a conversation'));
+  assert.ok(all.text.includes('### Context Handoff'));
 });
 
 test('V23C-3 handoff redacts sensitive values before leaving page', () => {

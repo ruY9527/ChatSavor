@@ -72,9 +72,37 @@
     {
       id: 'tongyi',
       label: '通义千问',
-      url: 'https://tongyi.aliyun.com/qianwen/',
-      hosts: ['tongyi.aliyun.com'],
+      url: 'https://www.qianwen.com/',
+      hosts: ['qianwen.com', 'www.qianwen.com', 'tongyi.aliyun.com'],
       selectors: ['textarea', '[contenteditable="true"]'],
+    },
+    {
+      id: 'chatglm',
+      label: '智谱清言',
+      url: 'https://chatglm.cn/',
+      hosts: ['chatglm.cn'],
+      selectors: ['textarea', '[contenteditable="true"]'],
+    },
+    {
+      id: 'yuanbao',
+      label: '腾讯元宝',
+      url: 'https://yuanbao.tencent.com/',
+      hosts: ['yuanbao.tencent.com'],
+      selectors: ['[contenteditable="true"]', 'textarea'],
+    },
+    {
+      id: 'metaso',
+      label: '秘塔 AI',
+      url: 'https://metaso.cn/',
+      hosts: ['metaso.cn'],
+      selectors: ['textarea', '[contenteditable="true"]'],
+    },
+    {
+      id: 'yiyan',
+      label: '文心一言',
+      url: 'https://yiyan.baidu.com/',
+      hosts: ['yiyan.baidu.com'],
+      selectors: ['[contenteditable="true"]', 'textarea'],
     },
   ];
 
@@ -156,6 +184,34 @@
     return allTurns.slice(-n);
   }
 
+  function cleanHandoffText(text) {
+    var out = String(text || '');
+    // Protect fenced code blocks while stripping decorative logo/icon markdown images and extra blank lines.
+    var blocks = [];
+    out = out.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, function(match) {
+      var idx = blocks.length;
+      blocks.push(match);
+      return '\u0000CS_CODE_' + idx + '\u0000';
+    });
+    out = out.replace(/!\[(logo|icon|avatar|badge|favicon|emoji)\]\((?:https?:\/\/[^\s)]+)\)/gi, '');
+    out = out.replace(/^[ \t]+$/gm, '');
+    out = out.replace(/\n{3,}/g, '\n\n');
+    out = out.replace(/^\s+|\s+$/g, '');
+    out = out.replace(/\u0000CS_CODE_(\d+)\u0000/g, function(_, idx) {
+      return blocks[Number(idx)] || '';
+    });
+    var cleanApi = globalThis.ChatSavorCleanCopy;
+    if (cleanApi && typeof cleanApi.cleanAndFormat === 'function') {
+      try {
+        var cleaned = cleanApi.cleanAndFormat(out, { target: 'plain', stripFluff: true });
+        if (cleaned && typeof cleaned.text === 'string' && cleaned.text.trim()) {
+          out = cleaned.text.trim();
+        }
+      } catch (ignored) {}
+    }
+    return out;
+  }
+
   function buildPrompt(payload, options) {
     var data = payload || {};
     var opts = options || {};
@@ -168,49 +224,53 @@
 
     var blocks = turns.map(function(t, idx) {
       var lines = [];
-      lines.push(lang === 'en' ? ('#### Turn ' + (idx + 1)) : ('#### 第 ' + (idx + 1) + ' 轮'));
-      if (t.question) {
-        lines.push((lang === 'en' ? '**User**: ' : '**用户**：') + t.question);
+      if (turns.length > 1) {
+        lines.push(lang === 'en' ? ('#### Turn ' + (idx + 1)) : ('#### 第 ' + (idx + 1) + ' 轮'));
       }
-      if (t.answer) {
-        lines.push((lang === 'en' ? '**Previous Assistant**: ' : '**原助手回复**：') + t.answer);
+      var cleanQ = cleanHandoffText(t.question);
+      var cleanA = cleanHandoffText(t.answer);
+      if (cleanQ) {
+        lines.push((lang === 'en' ? '**User**: ' : '**问题**：') + cleanQ);
       }
-      return lines.join('\n');
-    });
+      if (cleanA) {
+        lines.push((lang === 'en' ? '**Previous Assistant**:\n' : '**已有回答**：\n') + cleanA);
+      }
+      return lines.join('\n\n');
+    }).filter(Boolean);
 
     var header;
     var tail;
     if (lang === 'en') {
       header = [
-        'You are continuing a conversation from [' + sourcePlatform + ']. Read the history below without repeating prior conclusions, then address my new prompt at the end.',
+        '### Context Handoff',
+        '> **Source**: ' + sourcePlatform + ' | **Topic**: ' + title + ' | **Turns**: ' + turns.length,
         '',
-        '### Topic',
-        title,
+        'Please read the context below carefully without repeating conclusions already covered, then address my next request at the end.',
         '',
-        '### History (' + turns.length + ' turn' + (turns.length === 1 ? '' : 's') + ')',
+        '---',
       ].join('\n');
       tail = [
         '---',
-        '### Next step:',
-        instruction || '(Please enter your next question or instruction here)',
+        '### Next Request',
+        instruction || '(Type your follow-up question or instruction here)',
       ].join('\n');
     } else {
       header = [
-        '你正在接手一场来自【' + sourcePlatform + '】的延续对话，请先阅读以下历史上下文，不要重复已有结论，准备好后等待或直接回答我末尾的新问题。',
+        '### 跨平台接力上下文',
+        '> **来源**：' + sourcePlatform + ' ｜ **主题**：' + title + ' ｜ **轮数**：' + turns.length + ' 轮',
         '',
-        '### 对话主题',
-        title,
+        '请先阅读下方已有上下文，**不要重复已有结论**，直接基于这些信息回答我末尾的新需求。',
         '',
-        '### 历史上下文（共 ' + turns.length + ' 轮）',
+        '---',
       ].join('\n');
       tail = [
         '---',
-        '### 接下来我希望你：',
-        instruction || '（请在此补充你的下一个问题或指令）',
+        '### 我的新需求',
+        instruction || '（在这里输入你要继续追问的问题或指令）',
       ].join('\n');
     }
 
-    var text = header + '\n' + (blocks.length ? blocks.join('\n\n') : '') + '\n\n' + tail;
+    var text = header + '\n\n' + (blocks.length ? blocks.join('\n\n---\n\n') : '') + '\n\n' + tail;
     var redactedCount = 0;
 
     if (opts.redact) {

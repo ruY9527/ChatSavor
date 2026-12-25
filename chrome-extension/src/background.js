@@ -386,11 +386,14 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         return true;
       }
       var token = 'handoff_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
-      var expiresAt = Date.now() + 60000;
+      var expiresAt = Date.now() + 120000;
+      var targetHost = '';
+      try { targetHost = new URL(targetUrl).hostname.toLowerCase(); } catch (ignored) {}
       var record = {
         token: token,
         targetPlatform: String(hp.targetPlatform || ''),
         targetLabel: String(hp.targetLabel || ''),
+        targetHost: targetHost,
         sourcePlatform: String(hp.sourcePlatform || 'AI'),
         turnCount: Number(hp.turnCount || 0),
         title: String(hp.title || ''),
@@ -398,24 +401,43 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         expiresAt: expiresAt,
       };
       var storeArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : null;
+      if (!storeArea) {
+        sendResponse({ ok: false, error: 'storage.session unavailable' });
+        return true;
+      }
       var createTab = function(tab) {
+        if (chrome.runtime && chrome.runtime.lastError) {
+          sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+          return;
+        }
         if (!tab || typeof tab.id !== 'number') {
           sendResponse({ ok: false, error: 'Failed to open target tab' });
           return;
         }
         var tabKey = 'cs_handoff_tab_' + tab.id;
-        if (storeArea) {
-          var obj = {};
-          obj[tabKey] = record;
-          storeArea.set(obj, function() {
+        var obj = {};
+        obj[tabKey] = record;
+        // Write session token BEFORE navigating away from about:blank to avoid receiver race.
+        storeArea.set(obj, function() {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+            return;
+          }
+          if (typeof chrome.tabs.update === 'function') {
+            chrome.tabs.update(tab.id, { url: targetUrl }, function() {
+              if (chrome.runtime && chrome.runtime.lastError) {
+                sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+                return;
+              }
+              sendResponse({ ok: true, tabId: tab.id, token: token, expiresAt: expiresAt });
+            });
+          } else {
             sendResponse({ ok: true, tabId: tab.id, token: token, expiresAt: expiresAt });
-          });
-        } else {
-          sendResponse({ ok: false, error: 'storage.session unavailable' });
-        }
+          }
+        });
       };
       try {
-        chrome.tabs.create({ url: targetUrl }, createTab);
+        chrome.tabs.create({ url: typeof chrome.tabs.update === 'function' ? 'about:blank' : targetUrl }, createTab);
       } catch (err) {
         sendResponse({ ok: false, error: String(err && err.message || err) });
       }
@@ -429,13 +451,25 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         return true;
       }
       var consumeKey = 'cs_handoff_tab_' + senderTabId;
+      var reqHost = String((message && message.host) || '').toLowerCase();
       sessionArea.get([consumeKey], function(items) {
         var rec = items && items[consumeKey];
-        sessionArea.remove([consumeKey], function() {
-          if (!rec || (rec.expiresAt && Date.now() > rec.expiresAt)) {
+        if (!rec || (rec.expiresAt && Date.now() > rec.expiresAt)) {
+          sessionArea.remove([consumeKey], function() {
             sendResponse({ ok: false, expired: !!rec, payload: null });
+          });
+          return;
+        }
+        // Keep token alive during SSO/login redirects until tab lands on target host.
+        if (reqHost && rec.targetHost) {
+          var baseHost = rec.targetHost.replace(/^www\./, '');
+          var hostMatch = reqHost === rec.targetHost || reqHost === baseHost || reqHost.endsWith('.' + baseHost);
+          if (!hostMatch) {
+            sendResponse({ ok: false, waitingForTarget: true, payload: null });
             return;
           }
+        }
+        sessionArea.remove([consumeKey], function() {
           sendResponse({ ok: true, payload: rec });
         });
       });

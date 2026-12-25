@@ -43,6 +43,7 @@
         if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { resolve(null); return; }
         chrome.runtime.sendMessage({ type: 'CHATSAVOR_FETCH_IMAGE', url: url }, function(response) {
           try {
+            if (chrome.runtime && chrome.runtime.lastError) { resolve(null); return; }
             if (response && response.ok && response.base64) resolve({ bytes: decodeBase64(response.base64), mimeType: response.contentType || 'image/png' });
             else resolve(null);
           } catch (ignored) { resolve(null); }

@@ -404,6 +404,11 @@ window.ChatSavorCore = (function() {
               markdown: res.markdown, assets: assets,
               writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(), appendFilename: savedAppendFilename(),
             }, function(resp) {
+              if (chrome.runtime && chrome.runtime.lastError) {
+                label.textContent = '保存失败';
+                setTimeout(function() { label.textContent = '💾 入库'; }, 1800);
+                return;
+              }
               if (resp && resp.ok) {
                 saveHistory(historyText, pageMeta);
                 label.textContent = resp.mode === 'silent' ? '✓ 已入库' : '请授权…';
@@ -480,6 +485,11 @@ window.ChatSavorCore = (function() {
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
           label.textContent = '入篮中…';
           chrome.runtime.sendMessage({ type: 'CHATSAVOR_BASKET_ADD', item: payload }, function(resp) {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              label.textContent = '入篮失败';
+              setTimeout(function() { label.textContent = '🧺 入篮'; btn.classList.remove('is-copied'); }, 1500);
+              return;
+            }
             if (resp && resp.ok) {
               label.textContent = resp.duplicate ? '已在篮中' : '✓ 已入篮';
               btn.classList.add('is-copied');
@@ -1563,6 +1573,11 @@ window.ChatSavorCore = (function() {
             writeMode: savedWriteMode(), dailySubDir: savedDailySubDir(),
             appendFilename: savedAppendFilename(),
           }, function(response) {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              copyStatus.textContent = '保存失败：' + chrome.runtime.lastError.message;
+              resolve();
+              return;
+            }
             if (response && response.ok && response.mode === 'silent') {
               saveHistory(markdown, pageMeta);
               var where = response.filename || 'note.md';
@@ -1932,29 +1947,44 @@ window.ChatSavorCore = (function() {
           handoffTargetSel.appendChild(opt);
         });
         var btnHandoff = makeBtn('跨平台接力', 'btn btn-format', function() {
-          var meta = metaApi().getPageMeta(options.platformId, markdown);
-          var built = handoffApi.buildPrompt({
-            sourcePlatform: meta.platform || options.platformId || 'AI',
-            title: meta.title || '',
-            question: questionMd || '',
-            answer: effectiveMd(),
-          }, {
-            strategy: 'all',
-            redact: !!redactEnabled,
-            redactConfig: { customWords: cachedPrefs.redactCustomWords || '' },
-          });
-          handoffApi.startHandoff(handoffTargetSel.value, built.text, {
-            sourcePlatform: meta.platform || options.platformId || 'AI',
-            turnCount: built.turnCount,
-            title: meta.title || '',
-          }).then(function(res) {
-            if (res && res.ok) {
-              var redactTip = built.redactedCount ? ('（已脱敏 ' + built.redactedCount + ' 处）') : '';
-              copyStatus.textContent = '✅ 正在打开目标平台并预填接力上下文（约 ' + built.estimatedTokens + ' tokens）' + redactTip + '。';
-            } else {
-              copyStatus.textContent = '⚠️ 接力启动失败：' + ((res && res.error) || '请重试');
+          try {
+            copyStatus.textContent = '正在打开目标平台并准备接力上下文…';
+            var meta = metaApi().getPageMeta(options.platformId, markdown);
+            var handoffPayload = {
+              sourcePlatform: meta.platform || options.platformId || 'AI',
+              title: meta.title || '',
+              question: includeQuestion ? (question || '') : '',
+              answer: effectiveMd(),
+            };
+            if (Array.isArray(options.turns) && options.turns.length) {
+              handoffPayload.turns = options.turns;
             }
-          });
+            var built = handoffApi.buildPrompt(handoffPayload, {
+              strategy: 'all',
+              redact: !!redactionEnabled(),
+              redactConfig: redactOptions(),
+            });
+            handoffApi.startHandoff(handoffTargetSel.value, built.text, {
+              sourcePlatform: meta.platform || options.platformId || 'AI',
+              turnCount: built.turnCount,
+              title: meta.title || '',
+            }).then(function(res) {
+              if (res && res.ok) {
+                var redactTip = built.redactedCount ? ('（已脱敏 ' + built.redactedCount + ' 处）') : '';
+                copyStatus.textContent = '✅ 正在打开目标平台并预填接力上下文（约 ' + built.estimatedTokens + ' tokens）' + redactTip + '。';
+              } else {
+                copyPlainText(built.text).then(function() {
+                  copyStatus.textContent = '⚠️ 接力启动失败（' + ((res && res.error) || '请重试') + '），已为您复制到剪贴板。';
+                }, function() {
+                  copyStatus.textContent = '⚠️ 接力启动失败：' + ((res && res.error) || '请重试');
+                });
+              }
+            }).catch(function(err) {
+              copyStatus.textContent = '⚠️ 接力启动异常：' + ((err && err.message) || String(err));
+            });
+          } catch (err) {
+            copyStatus.textContent = '⚠️ 接力异常：' + ((err && err.message) || String(err));
+          }
         });
         var handoffPair = document.createElement('span');
         handoffPair.className = 'cs-tool-pair';
@@ -1965,7 +1995,7 @@ window.ChatSavorCore = (function() {
       var rApiForAudit = redactorApi();
       if (rApiForAudit && typeof rApiForAudit.buildAuditSummary === 'function') {
         var btnAudit = makeBtn('脱敏审计 .md', 'btn btn-secondary', function() {
-          var rawText = typeof rawMd === 'function' ? rawMd() : (editor.value || '');
+          var rawText = typeof rawMd === 'function' ? rawMd() : (mdDiv && mdDiv.value || '');
           var report = rApiForAudit.redact(rawText, redactOptions());
           var meta = metaApi().getPageMeta(options.platformId, rawText);
           var auditMd = rApiForAudit.buildAuditSummary(report, { platform: meta.platform || options.platformId || 'AI' });

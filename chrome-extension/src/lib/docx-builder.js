@@ -426,6 +426,7 @@
       try {
         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
           chrome.runtime.sendMessage({ type: 'CHATSAVOR_FETCH_IMAGE', url: url }, function(response) {
+            if (chrome.runtime && chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); return; }
             if (response && response.ok && response.base64) resolve({ bytes: base64ToBytes(response.base64), mimeType: response.contentType || 'image/png' });
             else reject(new Error(response && response.error || 'fetch failed'));
           });

@@ -876,6 +876,10 @@
           markdown: markdown,
           assets: [],
         }, function (res) {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            showToast('写入本地库失败：' + chrome.runtime.lastError.message, 'error');
+            return;
+          }
           if (res && res.ok) {
             recordHistory(markdown);
             showToast(res.mode === 'silent' ? '✅ 已静默写入本地知识库' : '✅ 已打开本地库写入授权页');
@@ -1169,6 +1173,10 @@
           if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) return;
           showToast('正在扫描并抓取当前窗口全部 AI 标签页…');
           chrome.runtime.sendMessage({ type: 'CHATSAVOR_BASKET_CAPTURE_ALL', basketId: b && b.id }, function (res) {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              showToast('批量抓取失败：' + chrome.runtime.lastError.message, 'error');
+              return;
+            }
             if (!res || !res.ok) {
               showToast('批量抓取失败：' + ((res && res.error) || '请重试'), 'error');
               return;
