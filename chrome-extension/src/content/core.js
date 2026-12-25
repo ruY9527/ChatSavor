@@ -688,11 +688,13 @@ window.ChatSavorCore = (function() {
       '.dock-label{font-size:11.5px;font-weight:600;color:var(--cs-muted);margin-right:4px;}',
       '.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:none;border-radius:7px;cursor:pointer;font-size:12px;font-weight:500;transition:all 140ms ease;}',
       '.btn-primary{background:var(--cs-accent);color:#fff;}',
-      '.btn-primary:hover{background:var(--cs-accent-hover);}',
+      '.btn-primary:hover:not(:disabled){background:var(--cs-accent-hover);}',
       '.btn-secondary{background:var(--cs-bg);color:var(--cs-text-secondary);border:1px solid var(--cs-border);}',
-      '.btn-secondary:hover{border-color:var(--cs-accent);color:var(--cs-accent);background:var(--cs-accent-soft);}',
+      '.btn-secondary:hover:not(:disabled){border-color:var(--cs-accent);color:var(--cs-accent);background:var(--cs-accent-soft);}',
       '.btn-format{background:var(--cs-bg);border:1px solid var(--cs-border);color:var(--cs-text-secondary);border-radius:7px;padding:5px 11px;font-size:12px;font-weight:500;}',
-      '.btn-format:hover{border-color:var(--cs-accent);background:var(--cs-accent-soft);color:var(--cs-accent);}',
+      '.btn-format:hover:not(:disabled){border-color:var(--cs-accent);background:var(--cs-accent-soft);color:var(--cs-accent);}',
+      '.btn:disabled,.btn-format:disabled{opacity:0.55;cursor:not-allowed;}',
+      '.btn-format.is-success{border-color:var(--cs-success);color:var(--cs-success);}',
       '.btn-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;}',
       '.btn-label{display:inline;}',
       '.code-list,.table-list{padding:14px 16px;display:flex;flex-direction:column;gap:14px;overflow:auto;max-height:58vh;}',
@@ -1292,9 +1294,59 @@ window.ChatSavorCore = (function() {
     copyStatus.className = 'copy-status';
     copyStatus.setAttribute('role', 'status');
 
+    function cooldownBtn(button, durationMs) {
+      if (!button) return;
+      if (button._csResetTimer) clearTimeout(button._csResetTimer);
+      button.disabled = true;
+      button.dataset.csCooling = '1';
+      button.classList.add('is-success');
+      button._csResetTimer = setTimeout(function() {
+        button._csResetTimer = null;
+        delete button.dataset.csCooling;
+        button.classList.remove('is-success');
+        button.disabled = false;
+      }, durationMs || 1200);
+    }
+
+    function flashBtnSuccess(button, label, durationMs) {
+      if (!button) return;
+      var orig = button.dataset.csOrigLabel || button.textContent;
+      button.dataset.csOrigLabel = orig;
+      if (button._csResetTimer) clearTimeout(button._csResetTimer);
+      button.disabled = true;
+      button.dataset.csCooling = '1';
+      setBtnLabel(button, label || '✓ 已导出');
+      button.classList.add('is-success');
+      button._csResetTimer = setTimeout(function() {
+        button._csResetTimer = null;
+        delete button.dataset.csCooling;
+        button.classList.remove('is-success');
+        setBtnLabel(button, orig);
+        button.disabled = false;
+      }, durationMs || 1200);
+    }
+
+    function resetBtnState(button) {
+      if (!button) return;
+      if (button._csResetTimer) { clearTimeout(button._csResetTimer); button._csResetTimer = null; }
+      delete button.dataset.csCooling;
+      button.classList.remove('is-success');
+      if (button.dataset.csOrigLabel) setBtnLabel(button, button.dataset.csOrigLabel);
+      button.disabled = false;
+    }
+
     function runWithModules(moduleKeys, button, actionLabel, action) {
       if (button && button.disabled) return;
-      if (button) button.disabled = true;
+      var origLabel = button ? button.textContent : '';
+      var loadingLabel = '生成中…';
+      if (button) {
+        if (button._csResetTimer) { clearTimeout(button._csResetTimer); button._csResetTimer = null; }
+        delete button.dataset.csCooling;
+        button.classList.remove('is-success');
+        button.disabled = true;
+        setBtnLabel(button, loadingLabel);
+      }
+      copyStatus.textContent = '正在准备' + actionLabel + '…';
       ensureModules(moduleKeys).then(function(loaded) {
         if (!loaded.ok) {
           var failure = new Error(loaded.error || 'INJECT_FAILED');
@@ -1306,7 +1358,11 @@ window.ChatSavorCore = (function() {
         copyStatus.textContent = error && error.moduleResult
           ? moduleErrorText(error.moduleResult)
           : actionLabel + '失败：' + String(error && error.message || error);
-      }).then(function() { if (button) button.disabled = false; });
+      }).then(function() {
+        if (!button) return;
+        if (button.textContent === loadingLabel) setBtnLabel(button, origLabel);
+        if (button.dataset.csCooling !== '1') button.disabled = false;
+      });
     }
 
     function ankiPairsFromMarkdown(source) {
@@ -1459,18 +1515,25 @@ window.ChatSavorCore = (function() {
     footer.className = 'modal-footer';
     footer.addEventListener('click', function() { if (editTimer) commitEditor(); }, true);
 
-    var btnMd = makeBtn('.md', 'btn btn-format', function() { downloadText(markdown, 'md', 'text/markdown'); });
+    var btnMd = makeBtn('.md', 'btn btn-format', function() {
+      if (btnMd.disabled) return;
+      downloadText(markdown, 'md', 'text/markdown');
+      copyStatus.textContent = '✅ 已触发 Markdown (.md) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+      cooldownBtn(btnMd, 1200);
+    });
     var btnPdf = makeBtn('.pdf', 'btn btn-format', function() {
-      var original = btnPdf.textContent;
+      if (btnPdf.disabled) return;
+      btnPdf.dataset.csOrigLabel = btnPdf.dataset.csOrigLabel || btnPdf.textContent;
       btnPdf.disabled = true;
+      btnPdf.classList.remove('is-success');
       setBtnLabel(btnPdf, '正在生成 PDF…');
+      copyStatus.textContent = '正在生成 PDF…';
       var prepared = exportPlain(markdown, 'pdf');
       Promise.resolve(downloadPdf(markdown, prepared)).then(function() {
-        btnPdf.disabled = false;
-        setBtnLabel(btnPdf, original);
+        copyStatus.textContent = '✅ 已提交 PDF 生成，请留意新打开的预览页或保存弹窗。';
+        resetBtnState(btnPdf);
       }).catch(function(error) {
-        btnPdf.disabled = false;
-        setBtnLabel(btnPdf, original);
+        resetBtnState(btnPdf);
         copyStatus.textContent = 'PDF 生成失败：' + (error && error.message || error);
       });
     });
@@ -1485,12 +1548,14 @@ window.ChatSavorCore = (function() {
           return Promise.resolve(docxApi.buildAsync(prepared.text)).then(function(blob) {
             if (!blob || blob.size === 0) throw new Error('结果为空，请重试。');
             saveBlob(blob, filename);
-            copyStatus.textContent = '✅ 已生成 Word（图片已嵌入为高清 PNG）。';
+            copyStatus.textContent = '✅ 已生成 Word（图片已嵌入为高清 PNG），请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+            cooldownBtn(btnDocx, 1200);
           });
         }
         var blob = docxApi.build(prepared.text);
         saveBlob(blob, filename);
-        copyStatus.textContent = '✅ 已生成 Word (.docx)。';
+        copyStatus.textContent = '✅ 已生成 Word (.docx)，请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+        cooldownBtn(btnDocx, 1200);
       });
     });
     var btnTex = makeBtn('.tex', 'btn btn-format', function() {
@@ -1500,30 +1565,43 @@ window.ChatSavorCore = (function() {
         if (!latexApi || typeof latexApi.build !== 'function') throw new Error('LaTeX 导出模块注入后仍不可用。');
         var tex = latexApi.build(prepared.text, prepared.meta || {});
         downloadBlob(tex, prepared.filename, 'application/x-tex');
-        copyStatus.textContent = '✅ 已导出 LaTeX (.tex)。';
+        copyStatus.textContent = '✅ 已导出 LaTeX (.tex)，请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+        cooldownBtn(btnTex, 1200);
       });
     });
     var btnHtml = makeBtn('.html', 'btn btn-format', function() {
+      if (btnHtml.disabled) return;
       var prepared = exportPlain(markdown, 'html');
       var body = window.ChatSavorMarkdown ? window.ChatSavorMarkdown.render(prepared.text) : '<pre>' + escapeHtml(prepared.text) + '</pre>';
       downloadBlob(singleFileHtml(body, prepared.meta && prepared.meta.title || 'AI Response'), prepared.filename, 'text/html');
+      copyStatus.textContent = '✅ 已触发 HTML (.html) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+      cooldownBtn(btnHtml, 1200);
     });
     var btnZip = makeBtn('.zip (离线含图)', 'btn btn-format', function() {
       var pkg = window.ChatSavorAssets;
       if (!pkg || typeof pkg.buildMarkdownZip !== 'function') { copyStatus.textContent = '离线打包模块尚未加载。'; return; }
       if (btnZip.disabled) return;
+      btnZip.dataset.csOrigLabel = btnZip.dataset.csOrigLabel || btnZip.textContent;
       btnZip.disabled = true;
+      btnZip.classList.remove('is-success');
+      setBtnLabel(btnZip, '正在打包…');
       var meta = metaApi();
       var pageMeta = meta ? meta.getPageMeta(null, markdown) : {};
       copyStatus.textContent = '正在打包离线资源…';
+      var ok = false;
       pkg.buildMarkdownZip(markdown, pageMeta, frontmatterEnabled()).then(function(result) {
         if (!result.blob || result.blob.size === 0) { copyStatus.textContent = '打包失败：生成结果为空，请重试。'; return; }
         saveBlob(result.blob, result.filename);
         saveHistory(markdown, pageMeta);
+        ok = true;
         copyStatus.textContent = '✅ 已打包：' + result.stats.fetched + ' 张图片内联，' +
-          (result.stats.failed ? result.stats.failed + ' 张外链失败保留原地址' : '无失败项');
+          (result.stats.failed ? result.stats.failed + ' 张外链失败保留原地址' : '无失败项') +
+          '；请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
       }).catch(function(error) { copyStatus.textContent = '打包失败：' + (error && error.message || error); })
-        .then(function() { btnZip.disabled = false; });
+        .then(function() {
+          if (ok) flashBtnSuccess(btnZip, '✓ 已打包', 1200);
+          else resetBtnState(btnZip);
+        });
     });
 
     var btnCopy = makeBtn('复制 Markdown', 'btn btn-primary', function() {
