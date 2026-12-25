@@ -1397,7 +1397,20 @@
     exportAnkiBtn.type = 'button';
     exportAnkiBtn.title = '高亮导出为 Cloze Anki 闪卡';
     exportAnkiBtn.hidden = true;
-    append(defaultActions, topBtn, bottomBtn, selectAllBtn, workbenchBtn, exportDigestBtn, exportAnkiBtn);
+    var exportStarredBtn = el('button', 'mm-export-starred', '导出星标');
+    exportStarredBtn.type = 'button';
+    exportStarredBtn.title = '仅导出当前对话已标记星标的轮次';
+    exportStarredBtn.addEventListener('click', function () {
+      try {
+        if (window.ChatSavorBridge && typeof window.ChatSavorBridge.handle === 'function') {
+          var res = window.ChatSavorBridge.handle('EXPORT_STARRED');
+          if (res && res.ok === false) showToast(res.error || '当前没有星标轮次');
+        }
+      } catch (err) {
+        showToast(String(err && err.message || err));
+      }
+    });
+    append(defaultActions, topBtn, bottomBtn, selectAllBtn, workbenchBtn, exportStarredBtn, exportDigestBtn, exportAnkiBtn);
 
     var batchBar = el('div', 'mm-batch-bar');
     batchBar.hidden = true;

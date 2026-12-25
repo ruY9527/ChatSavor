@@ -604,6 +604,21 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       }
       var mapped = COMMAND_MAP[command];
       if (!mapped) return;
+      if (command === 'convert-latest' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+        chrome.storage.local.get('prefs', function(res) {
+          var parsed = {};
+          try { parsed = typeof res.prefs === 'string' ? (JSON.parse(res.prefs || '{}') || {}) : (res.prefs || {}); } catch (ignored) {}
+          var action = parsed.quickHotkeyAction || 'preview';
+          activeTab().then(function(tab) {
+            if (!tab) return null;
+            if (action === 'basket') return captureTabToBasket(tab.id, 'latest');
+            if (action === 'clean-copy') return dispatchCommand(tab.id, 'LATEST_CLEAN_COPY', { force: false });
+            if (action === 'save-vault') return dispatchCommand(tab.id, 'LATEST_SAVE_VAULT', { force: false });
+            return dispatchCommand(tab.id, 'LATEST', { force: false });
+          }).catch(function(error) { console.warn('[ChatSavor] shortcut failed:', String(error && error.message || error)); });
+        });
+        return;
+      }
       activeTab().then(function(tab) {
         if (!tab) return null;
         return dispatchCommand(tab.id, mapped, { force: mapped === 'OPEN_MULTI_QA' });

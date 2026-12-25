@@ -78,6 +78,7 @@ const PLATFORM_CASES = [
   ['metaso', 'metaso.cn', '<div class="answer-card"><div class="metaso-markdown">Metaso reply</div></div>'],
   ['yiyan', 'yiyan.baidu.com', '<div class="answer-item"><div class="custom-html">Yiyan reply</div></div>'],
   ['zhida', 'zhida.zhihu.com', '<div class="AnswerItem"><div class="AnswerContent"><div class="markdown-body">Zhida reply</div></div></div>'],
+  ['ima', 'ima.qq.com', '<div class="answer-item"><div class="answer"><div class="markdown-body">IMA reply</div></div></div>'],
 ];
 
 for (const [id, host, html] of PLATFORM_CASES) {

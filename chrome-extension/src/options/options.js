@@ -1453,6 +1453,44 @@
         if ($('autoRulesStatus')) $('autoRulesStatus').textContent = '试跑完成：共检查 ' + res.totalRecords + ' 条历史，命中 ' + res.hitCount + ' 条。';
       });
     });
+
+    if ($('quickHotkeyAction')) $('quickHotkeyAction').value = prefs.quickHotkeyAction || 'preview';
+    if ($('saveQuickHotkey')) $('saveQuickHotkey').addEventListener('click', function() {
+      prefs.quickHotkeyAction = ($('quickHotkeyAction') && $('quickHotkeyAction').value) || 'preview';
+      chrome.storage.local.set({ prefs: prefs }, function() {
+        if ($('autoRulesStatus')) $('autoRulesStatus').textContent = '已保存 Alt+Shift+S 快捷动作：' + prefs.quickHotkeyAction;
+      });
+    });
+
+    if ($('ragSearchBtn')) $('ragSearchBtn').addEventListener('click', function() {
+      var rag = globalThis.ChatSavorLocalRag;
+      var box = $('ragSearchResults');
+      var q = ($('ragSearchInput') && $('ragSearchInput').value || '').trim();
+      if (!rag || !box) return;
+      if (!q) { box.textContent = '请输入关键词或自然语言问题。'; return; }
+      var db = globalThis.ChatSavorHistoryDB;
+      var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
+      Promise.resolve(loader).then(function(records) {
+        var prog = rag.summarizeReadProgress(records || []);
+        if ($('readProgressBadge')) $('readProgressBadge').textContent = '已掌握 ' + prog.mastered + ' / ' + prog.total + ' (' + prog.percent + '%)';
+        var hits = rag.searchBm25(q, records || [], { limit: 5 });
+        box.innerHTML = '';
+        if (!hits.length) { box.textContent = '未命中相关历史记录。'; return; }
+        hits.forEach(function(h) {
+          var card = document.createElement('div');
+          card.style.cssText = 'border:1px solid var(--cs-border);border-radius:8px;padding:6px 10px;margin-bottom:6px;background:var(--cs-surface,#f8fafc);';
+          var title = document.createElement('div');
+          title.style.cssText = 'font-weight:600;color:var(--cs-text);';
+          title.textContent = h.title + ' · ' + h.platform + ' (BM25 ' + h.score + ')';
+          var snip = document.createElement('div');
+          snip.style.cssText = 'margin-top:2px;color:var(--cs-muted);';
+          snip.textContent = h.snippet;
+          card.appendChild(title);
+          card.appendChild(snip);
+          box.appendChild(card);
+        });
+      });
+    });
   }
 
   loadPrefs();

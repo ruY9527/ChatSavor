@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatSavor",
   "default_locale": "zh_CN",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus", "sidePanel"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
@@ -42,7 +42,9 @@
     "https://yiyan.baidu.com/*",
     "https://*.yiyan.baidu.com/*",
     "https://zhida.zhihu.com/*",
-    "https://*.zhida.zhihu.com/*"
+    "https://*.zhida.zhihu.com/*",
+    "https://ima.qq.com/*",
+    "https://*.ima.qq.com/*"
   ],
   "options_page": "src/options/options.html",
   "side_panel": {
@@ -115,7 +117,9 @@
         "https://yiyan.baidu.com/*",
         "https://*.yiyan.baidu.com/*",
         "https://zhida.zhihu.com/*",
-        "https://*.zhida.zhihu.com/*"
+        "https://*.zhida.zhihu.com/*",
+        "https://ima.qq.com/*",
+        "https://*.ima.qq.com/*"
       ],
       "js": [
         "src/content/dom.js",
@@ -140,6 +144,7 @@
         "src/lib/knowledge-graph.js",
         "src/lib/local-ai.js",
         "src/lib/clean-copy.js",
+        "src/lib/local-rag.js",
         "src/lib/platform-health.js",
         "src/lib/dev-hub.js",
         "src/lib/i18n.js",
@@ -180,7 +185,8 @@
         "src/content/platforms/openwebui.js",
         "src/content/platforms/metaso.js",
         "src/content/platforms/yiyan.js",
-        "src/content/platforms/zhida.js"
+        "src/content/platforms/zhida.js",
+        "src/content/platforms/ima.js"
       ],
       "run_at": "document_idle",
       "all_frames": true,

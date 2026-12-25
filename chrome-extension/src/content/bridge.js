@@ -2,7 +2,7 @@
 (function() {
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
-  var SCRIPT_VERSION = '3.2.0';
+  var SCRIPT_VERSION = '3.3.0';
   if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true && window.ChatSavorBridge.supportsBasket === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
@@ -267,6 +267,25 @@
       if (!mdParts.length) throw new Error('星标轮次内容为空。');
       window.ChatSavorCore.showPreviewModal(mdParts.join('\n\n---\n\n'), { mode: 'starred', platformId: adapter.platform });
       return { ok: true, starredCount: mdParts.length, status: status() };
+    }
+    if (command === 'LATEST_CLEAN_COPY' || command === 'LATEST_SAVE_VAULT') {
+      if (!adapter || typeof adapter.getResponses !== 'function') throw new Error('当前页面不支持快捷提取最新回复。');
+      var resps = adapter.getResponses();
+      if (!resps.length) throw new Error('暂时没有识别到 AI 回复。');
+      var latestEl = resps[resps.length - 1];
+      var extracted = window.ChatSavorCore.extractMarkdown(latestEl);
+      var rawLatest = (extracted && extracted.markdown) || '';
+      if (!rawLatest) throw new Error('最新回复内容为空。');
+      if (command === 'LATEST_CLEAN_COPY') {
+        var cleanApi = window.ChatSavorCleanCopy;
+        var outText = cleanApi ? cleanApi.cleanAndFormat(rawLatest, { target: 'plain', stripFluff: true }).text : rawLatest;
+        if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.copyText === 'function') {
+          window.ChatSavorMarkdown.copyText(outText);
+        }
+        return { ok: true, action: 'clean-copy', length: outText.length, status: status() };
+      }
+      window.ChatSavorCore.showPreviewModal(rawLatest, { mode: 'single', platformId: adapter.platform, autoSaveVault: true });
+      return { ok: true, action: 'save-vault', status: status() };
     }
     if (command === 'START_RULE_PICKER') {
       if (!window.ChatSavorRulePicker) throw new Error('规则拾取器尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');
