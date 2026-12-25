@@ -68,7 +68,7 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ## 4. 支持的平台
 
-内置 **15 个专用适配器** + Poe 内置通用规则 + 可视化自定义站点拾取器：
+内置 **20 个专用适配器** + Poe 内置通用规则 + 可视化自定义站点拾取器：
 
 | 类别 | 平台 |
 |---|---|
@@ -441,14 +441,14 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ```bash
 npm ci                       # 安装开发依赖
-npm test                     # 609 项全量单元测试（node --test + jsdom）
+npm test                     # 620 项全量单元测试（node --test + jsdom）
 npm run check:version        # 校验 package/manifest/bridge/文档/官网版本一致
 npm run sync:version         # 以 package.json 为准同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
 npm run vendor:math          # 同步打包 KaTeX 及许可证
 ```
 
-浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **609/609 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
+浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **620/620 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
 
 ---
 

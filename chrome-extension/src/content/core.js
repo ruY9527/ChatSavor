@@ -233,8 +233,8 @@ window.ChatSavorCore = (function() {
     var pageMeta = meta ? meta.getPageMeta(null, markdown) : null;
     var text = meta ? meta.withFrontmatter(markdown, pageMeta, frontmatterEnabled()) : markdown;
     var filename = meta ? meta.buildFilename(pageMeta, ext) : 'ai-response.' + ext;
-    saveHistory(markdown, pageMeta);
     downloadBlob(text, filename, mimeType);
+    setTimeout(function() { saveHistory(markdown, pageMeta); }, 0);
     return { text: text, filename: filename };
   }
 
@@ -622,6 +622,9 @@ window.ChatSavorCore = (function() {
       '.btn-success{background:#10b981;color:#fff}',
       '.compatibility,.copy-status{font-size:12px;line-height:1.6;color:#555;padding:8px 20px;margin:0;background:#f8f9ff}',
       '.copy-status:empty{display:none}',
+      '.copy-status.is-info{color:var(--cs-accent);background:var(--cs-accent-soft);}',
+      '.copy-status.is-success{color:var(--cs-success);background:rgba(5,150,105,0.08);}',
+      '.copy-status.is-error{color:var(--cs-danger);background:rgba(220,38,38,0.08);}',
       '.chatsavor-math{max-width:100%}',
       'div.chatsavor-math{margin:12px 0;padding:8px 0;text-align:center;overflow-x:auto;overflow-y:hidden}',
       '.math-error{color:#b45309;white-space:pre-wrap;font-family:Consolas,monospace}',
@@ -1294,6 +1297,14 @@ window.ChatSavorCore = (function() {
     copyStatus.className = 'copy-status';
     copyStatus.setAttribute('role', 'status');
 
+    function setStatus(text, kind) {
+      copyStatus.classList.remove('is-info', 'is-success', 'is-error');
+      if (kind === 'info' || kind === 'success' || kind === 'error') {
+        copyStatus.classList.add('is-' + kind);
+      }
+      copyStatus.textContent = text;
+    }
+
     function cooldownBtn(button, durationMs) {
       if (!button) return;
       if (button._csResetTimer) clearTimeout(button._csResetTimer);
@@ -1346,7 +1357,7 @@ window.ChatSavorCore = (function() {
         button.disabled = true;
         setBtnLabel(button, loadingLabel);
       }
-      copyStatus.textContent = '正在准备' + actionLabel + '…';
+      setStatus('正在准备' + actionLabel + '…', 'info');
       ensureModules(moduleKeys).then(function(loaded) {
         if (!loaded.ok) {
           var failure = new Error(loaded.error || 'INJECT_FAILED');
@@ -1355,9 +1366,9 @@ window.ChatSavorCore = (function() {
         }
         return action();
       }).catch(function(error) {
-        copyStatus.textContent = error && error.moduleResult
+        setStatus(error && error.moduleResult
           ? moduleErrorText(error.moduleResult)
-          : actionLabel + '失败：' + String(error && error.message || error);
+          : actionLabel + '失败：' + String(error && error.message || error), 'error');
       }).then(function() {
         if (!button) return;
         if (button.textContent === loadingLabel) setBtnLabel(button, origLabel);
@@ -1518,7 +1529,7 @@ window.ChatSavorCore = (function() {
     var btnMd = makeBtn('.md', 'btn btn-format', function() {
       if (btnMd.disabled) return;
       downloadText(markdown, 'md', 'text/markdown');
-      copyStatus.textContent = '✅ 已触发 Markdown (.md) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+      setStatus('✅ 已触发 Markdown (.md) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。', 'success');
       cooldownBtn(btnMd, 1200);
     });
     var btnPdf = makeBtn('.pdf', 'btn btn-format', function() {
@@ -1527,14 +1538,14 @@ window.ChatSavorCore = (function() {
       btnPdf.disabled = true;
       btnPdf.classList.remove('is-success');
       setBtnLabel(btnPdf, '正在生成 PDF…');
-      copyStatus.textContent = '正在生成 PDF…';
+      setStatus('正在生成 PDF…', 'info');
       var prepared = exportPlain(markdown, 'pdf');
       Promise.resolve(downloadPdf(markdown, prepared)).then(function() {
-        copyStatus.textContent = '✅ 已提交 PDF 生成，请留意新打开的预览页或保存弹窗。';
+        setStatus('✅ 已提交 PDF 生成，请留意新打开的预览页或保存弹窗。', 'success');
         resetBtnState(btnPdf);
       }).catch(function(error) {
         resetBtnState(btnPdf);
-        copyStatus.textContent = 'PDF 生成失败：' + (error && error.message || error);
+        setStatus('PDF 生成失败：' + (error && error.message || error), 'error');
       });
     });
     var btnDocx = makeBtn('.docx', 'btn btn-format', function() {
@@ -1574,12 +1585,12 @@ window.ChatSavorCore = (function() {
       var prepared = exportPlain(markdown, 'html');
       var body = window.ChatSavorMarkdown ? window.ChatSavorMarkdown.render(prepared.text) : '<pre>' + escapeHtml(prepared.text) + '</pre>';
       downloadBlob(singleFileHtml(body, prepared.meta && prepared.meta.title || 'AI Response'), prepared.filename, 'text/html');
-      copyStatus.textContent = '✅ 已触发 HTML (.html) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
+      setStatus('✅ 已触发 HTML (.html) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。', 'success');
       cooldownBtn(btnHtml, 1200);
     });
     var btnZip = makeBtn('.zip (离线含图)', 'btn btn-format', function() {
       var pkg = window.ChatSavorAssets;
-      if (!pkg || typeof pkg.buildMarkdownZip !== 'function') { copyStatus.textContent = '离线打包模块尚未加载。'; return; }
+      if (!pkg || typeof pkg.buildMarkdownZip !== 'function') { setStatus('离线打包模块尚未加载。', 'error'); return; }
       if (btnZip.disabled) return;
       btnZip.dataset.csOrigLabel = btnZip.dataset.csOrigLabel || btnZip.textContent;
       btnZip.disabled = true;
@@ -1587,17 +1598,17 @@ window.ChatSavorCore = (function() {
       setBtnLabel(btnZip, '正在打包…');
       var meta = metaApi();
       var pageMeta = meta ? meta.getPageMeta(null, markdown) : {};
-      copyStatus.textContent = '正在打包离线资源…';
+      setStatus('正在打包离线资源…', 'info');
       var ok = false;
       pkg.buildMarkdownZip(markdown, pageMeta, frontmatterEnabled()).then(function(result) {
-        if (!result.blob || result.blob.size === 0) { copyStatus.textContent = '打包失败：生成结果为空，请重试。'; return; }
+        if (!result.blob || result.blob.size === 0) { setStatus('打包失败：生成结果为空，请重试。', 'error'); return; }
         saveBlob(result.blob, result.filename);
-        saveHistory(markdown, pageMeta);
+        setTimeout(function() { saveHistory(markdown, pageMeta); }, 0);
         ok = true;
-        copyStatus.textContent = '✅ 已打包：' + result.stats.fetched + ' 张图片内联，' +
+        setStatus('✅ 已打包：' + result.stats.fetched + ' 张图片内联，' +
           (result.stats.failed ? result.stats.failed + ' 张外链失败保留原地址' : '无失败项') +
-          '；请留意浏览器保存弹窗（系统弹框可能略有延迟）。';
-      }).catch(function(error) { copyStatus.textContent = '打包失败：' + (error && error.message || error); })
+          '；请留意浏览器保存弹窗（系统弹框可能略有延迟）。', 'success');
+      }).catch(function(error) { setStatus('打包失败：' + (error && error.message || error), 'error'); })
         .then(function() {
           if (ok) flashBtnSuccess(btnZip, '✓ 已打包', 1200);
           else resetBtnState(btnZip);
