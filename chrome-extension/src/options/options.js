@@ -576,7 +576,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionAddTag', 'collectionReadStatus', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionAddTag', 'collectionReadStatus', 'collectionDelete', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -716,6 +716,7 @@
     var filter = currentFilter(query);
     var contentType = $('historyContentType') ? $('historyContentType').value : '';
     var codeLang = $('historyCodeLang') ? $('historyCodeLang').value : '';
+    var readStatusFilter = $('ragReadStatusFilter') ? $('ragReadStatusFilter').value : '';
     var ls = globalThis.ChatSavorLocalSearch;
     // When inverted index is loaded, fetch platform/tag/starred records and apply fast faceted search.
     var fetchFilter = ls ? Object.assign({}, filter, { query: '' }) : filter;
@@ -727,6 +728,12 @@
         if (filter.query || contentType || codeLang) {
           records = idx.search(filter.query, { contentType: contentType, codeLang: codeLang }).map(function(hit) { return hit.record; });
         }
+      }
+      if (readStatusFilter) {
+        records = (records || []).filter(function(item) {
+          var st = item && item.readStatus ? item.readStatus : 'unread';
+          return st === readStatusFilter;
+        });
       }
       currentRecords = records;
       platformOptions(rawRecords);
@@ -960,6 +967,7 @@
   if ($('historyCodeLang')) $('historyCodeLang').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyTag')) $('historyTag').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyStarred')) $('historyStarred').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('ragReadStatusFilter')) $('ragReadStatusFilter').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('dedupeHistory')) $('dedupeHistory').addEventListener('click', function() {
     var ls = globalThis.ChatSavorLocalSearch;
     if (!ls || typeof ls.findDuplicates !== 'function') return;
@@ -1055,6 +1063,35 @@
       });
       renderHistory($('historySearch') ? $('historySearch').value : '');
       message(count ? ('已全选当前筛选结果（' + count + ' 条）。') : '当前没有可勾选的记录。');
+    });
+  });
+  var deleteArmTimer = null;
+  var deleteArmed = false;
+  if ($('collectionDelete')) $('collectionDelete').addEventListener('click', function() {
+    var btn = $('collectionDelete');
+    var ids = Object.keys(selectedIds);
+    if (!ids.length) { message('请先勾选至少一条记录。'); return; }
+    if (!deleteArmed) {
+      deleteArmed = true;
+      btn.textContent = '确认删除 ' + ids.length + ' 条？';
+      if (deleteArmTimer) clearTimeout(deleteArmTimer);
+      deleteArmTimer = setTimeout(function() {
+        deleteArmed = false;
+        btn.textContent = '批量删除';
+      }, 4000);
+      return;
+    }
+    deleteArmed = false;
+    if (deleteArmTimer) { clearTimeout(deleteArmTimer); deleteArmTimer = null; }
+    btn.textContent = '批量删除';
+    persistRecords(function(api2) {
+      return ids.reduce(function(p, id) {
+        return p.then(function() { return api2.deleteRecord(id); });
+      }, Promise.resolve());
+    }, function() {
+      ids.forEach(function(id) { delete selectedIds[id]; });
+      renderHistory($('historySearch') ? $('historySearch').value : '');
+      message('已批量删除 ' + ids.length + ' 条记录。');
     });
   });
   if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
