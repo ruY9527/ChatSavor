@@ -1,12 +1,49 @@
 # ChatSavor
 
-AI 对话内容提取与转换工具 Chrome 扩展插件（Manifest V3，零构建，100% 本地离线运行）。
+AI 对话内容提取、转换与知识沉淀浏览器扩展（Manifest V3，零构建，100% 本地离线运行，支持 Chrome / Edge / Firefox）。
 
-把 ChatGPT、Claude、DeepSeek、NotebookLM、Open WebUI 等 15 个 AI 平台的回复，高保真导出为 Markdown / Word(.docx) / PDF / LaTeX(.tex) / 单文件 HTML / 离线含图 ZIP / EPUB 3.0 / 原生可编辑 PowerPoint(.pptx) / 离线幻灯片 / Logseq 大纲 / 公众号无损排版 / 知乎·掘金·CSDN 分发与 X Thread / Anki `.tsv` / 离线学习周报·月报 / 工程文档（`ADR`/`ISSUE`/`PR_SUMMARY`/`CONTEXT`）与 `.patch` Diff / 结构化 JSON / 高清长图卡片，内置 Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、每日回顾、跨平台上下文接力、离线 `.chatsavor.json` 生态包、团队脱敏合规审计及 Chrome / Edge / Firefox 三端发布打包。
+当前版本：**v3.15.0** · 支持平台：**20 个专用适配器 + 通用拾取** · 测试基线：**613/613 通过** · [📚 历史版本与功能归档](./plan/archive/README.md)
 
-单条回复与最新回复支持可选的 **「包含提问（Include Question）」**：自动配对用户提问，以问题卡片、章节标题或极简引用呈现，完整保留问答上下文；默认关闭。多问答工作台支持逐条勾选、元信息筛选、Shift 区间选择与批量直写本地库。
+---
 
-当前版本：**v3.15.0** · 测试基线：**609/609 通过**（0 fail / 0 skipped）
+## 界面预览
+
+| 初始使用界面 | 导出工作台 |
+| :---: | :---: |
+| ![初始使用界面](./images/01_初始使用界面.png) | ![功能使用界面](./images/02_功能使用界面.png) |
+
+| 整体使用界面 | 跨平台接力 |
+| :---: | :---: |
+| ![整体使用界面](./images/03_整体使用界面.png) | ![跨平台使用](./images/04_跨平台使用.png) |
+
+| 长图卡片分割 | 侧边栏知识篮与对比 | 每轮对话大纲（Minimap） |
+| :---: | :---: | :---: |
+| ![支持分割卡片图像](./images/05_支持分割卡片图像.png) | ![侧边框使用界面](./images/06_侧边框使用界面.png) | ![每轮对话大纲](./images/07_每轮对话大纲.png) |
+
+---
+
+## 目前全部功能
+
+- **多平台覆盖（20 平台专用适配 + 通用兜底）**：ChatGPT、Claude、DeepSeek、Gemini、Kimi、豆包、通义千问（`www.qianwen.com`）、Qwen、智谱清言、腾讯元宝、秘塔 AI、文心一言、知乎直答、ima.copilot、纳米 AI 搜索、Perplexity、Grok、AI Studio、NotebookLM、Open WebUI 等，并内置可视化站点规则拾取器与一键「采样结构」诊断工具。
+- **多种提取方式**：单条回复、最新回复、整场对话、页内多选、多问答批量工作台、划词兜底、仅导出 Minimap 星标轮次，支持可选「包含提问」（`callout` / `heading` / `quote`）与增量续导。
+- **全格式本地导出**：
+  - 文档与笔记：`.md`、`.pdf`（双栏学术封面 / 水印 / 页脚）、`.docx`（原生可编辑 OMML 公式 + 嵌入图片）、`.tex`、`.html`、`.zip`（离线含图）、`.epub`、`.logseq.md`；
+  - 演示与自媒体：`.pptx`（16:9 原生可编辑）、`.slides.html`（离线幻灯片）、高清长图卡片（自动切片）、微信公众号无损内联排版、知乎 / 掘金 / CSDN 分发与 X Thread、口播稿 `.md`、SRT / WebVTT 字幕；
+  - 开发者与科研：`.json`、`.jsonl`、`.csv`（Excel 友好 UTF-8 BOM）、`.patch` Diff、`CONTEXT/ADR/ISSUE/PR_SUMMARY` 工程文档、BibTeX `.bib`、去重 `.ris`、公式预检、Anki `.tsv` 闪卡。
+- **跨平台上下文接力（Handoff）**：支持 14 个目标平台；自动清洗装饰性 logo 与多余空行、按脱敏策略处理敏感信息、会话令牌防竞态与 SSO 跳转保护，并提供 **`📎 上传图片`** 按钮将公网图片注入目标输入框。
+- **伴随式 Side Panel 与页内增强**：
+  - **Chat Minimap**：页内悬浮对话导航大纲，支持星标与一键导出星标轮次；
+  - **划词高亮批注**：三色高亮、批注与精华导出（支持直接转 Anki Cloze）；
+  - **Side Panel 知识篮**：一键抓取当前窗口全部 AI 标签页、跨模型横向对比、引用交叉核验、每日回顾；
+  - **去水纯净复制**：去除 AI 寒暄与结尾套话（严格保护代码块），内置 Notion / 飞书文档 / 语雀复制预设。
+- **离线知识库与自动化**：
+  - IndexedDB 本地历史库、中文二元分词 + 英文词干倒排索引、纯本地 BM25 自然语言检索、平台 / 标签 / 代码语言 / 星标 / 消化状态多维筛选与排序（最新 / 最早 / 字数 / 标题）；
+  - 单条可点击消化状态徽章、总体掌握度进度条、全选 / 反选 / 批量加去标签 / 批量改状态 / 二段式安全批量删除、已选字数与预计阅读时长统计；
+  - 演进时间线、长对话自动分章、双向回链索引与纯原生 SVG 知识图谱、周报 / 月报摘要、MOC 索引生成与全量备份恢复；
+  - 声明式 `.chatsavor.json` 生态包与自动化规则引擎、可选本地 Ollama / LM Studio 接入（默认关闭、仅限本机回环地址）。
+- **隐私、安全与多端发布**：本地正则脱敏与团队合规规则、脱敏审计摘要 `.audit.md`、零外部请求 / 零账号 / 零遥测、中英双语（i18n），支持一键打包 Chrome / Edge / Firefox 三端 MV3 发布包。
+
+> 📌 想了解每个版本的演进明细与设计文档？请查看 **[版本与功能归档（`plan/archive/`）](./plan/archive/README.md)**。
 
 ---
 
@@ -14,169 +51,36 @@ AI 对话内容提取与转换工具 Chrome 扩展插件（Manifest V3，零构�
 
 ```
 ChatSavor/
-├── README.md                 # 项目说明（含完整使用指南）
+├── README.md                 # 项目说明（含界面预览、全量功能与使用指南）
 ├── USER_USE.md               # 详细使用指南（独立文件，内容同步嵌入 README）
-├── .gitignore                # Git 忽略配置
-├── plan/                     # 重构、BUG 修复与功能升级执行规范
-│   ├── ChatSavor重构与功能扩展计划.md
-│   ├── ChatSavor_BUG修复清单.md
-│   ├── ChatSavor_豆包修复与PDF水印方案.md
-│   ├── ChatSavor_PDF排版与ChatGPT图表交互修复方案.md
-│   ├── ChatSavor_学术公式与离线长图导出升级方案.md
-│   ├── ChatSavor_长图卡片清晰度与比例修复方案.md
-│   ├── ChatSavor_全局UI视觉与交互体验升级方案.md
-│   ├── ChatSavor_Word导出图片公式与排版深度修复方案.md
-│   ├── ChatSavor_提问纳入与问答排版方案.md
-│   ├── ChatSavor_六大能力扩展与生态升级方案.md
-│   ├── ChatSavor_v2.1.0_质感跃升与工作流闭环方案.md
-│   ├── ChatSavor_v2.2.0_智能知识库与平台深化方案.md
-│   ├── ChatSavor_v2.4.0_工程收口与跨浏览器开放生态方案.md
-│   ├── ChatSavor_v2.5.0_开发者工程工作流与稳定性增强方案.md
-│   ├── ChatSavor_v2.6.0_分发工坊与记忆闭环方案.md
-│   └── ChatSavor_v3.0.0_跨浏览器与全生态工作台方案.md
-├── chrome-extension/         # Chrome 扩展主目录
-│   ├── manifest.json         # MV3 配置（15 平台匹配 + 命令/右键菜单 + 中英 i18n + 可选外链图权限）
+├── images/                   # 界面截图资源（01–07）
+├── plan/                     # 版本规划与归档入口
+│   └── archive/              # 历史版本迭代规划、专题设计与修复方案归档（含索引）
+├── chrome-extension/         # 扩展主目录（零构建 MV3）
+│   ├── manifest.json         # MV3 配置（20 平台匹配 + 快捷键/右键菜单 + i18n）
 │   ├── _locales/             # 中英双语资源（zh_CN / en）
-│   ├── package.json          # NPM 脚本与开发依赖
-│   ├── scripts/              # 版本同步 / 公式库打包 / 商店发布包打包脚本（pack-release.cjs）
-│   ├── assets/               # 扩展图标（16/48/128 PNG + SVG 源）
-│   ├── tests/                # node:test + jsdom 回归测试（609 项）
-│   └── src/
-│       ├── background.js     # Service Worker（打印页、外链图抓取、本地库写盘、标签页恢复、快捷键与右键菜单）
-│       ├── connection.js     # 多 Frame 探测与连接逻辑
-│       ├── content/          # 内容脚本（平台基类、桥接、Markdown 引擎、偏好存储、导出调度、通用扫描器）
-│       │   ├── prefs-store.js           # 跨源偏好缓存与同步
-│       │   ├── export-runner.js         # HTML / PDF / DOCX / Blob 导出调度
-│       │   ├── scroll-collector.js      # 虚拟滚动长对话分段采集助手
-│       │   ├── chat-minimap.js          # 页内悬浮对话导航大纲
-│       │   ├── highlighter.js           # 划词高亮批注与精华导出
-│       │   ├── handoff-receiver.js      # 跨平台上下文接力接收预填
-│       │   ├── structured-extractor.js  # 代码块 / 表格提取与 JSON-L 导出
-│       │   ├── rule-picker.js           # 可视化站点规则拾取器
-│       │   └── platforms/               # 15 个平台专用适配器（含 NotebookLM / Open WebUI）
-│       ├── lib/              # 离线库（zip / omml / docx-builder / pptx-builder / wechat-formatter / latex-builder / card-image / epub-builder / slides-builder / handoff-builder / basket-store / compare-report-builder / minimap-store / highlight-store / history-db / local-search / research-enhancer / logseq-builder / redactor / eco-pack / browser-compat / lazy-loader / dev-hub / social-formatter / anki-builder / digest-report / platform-health / template-engine / export-presets / syntax-highlight / incremental-tracker / i18n / katex / marked / turndown / pdf / fs-vault）
-│       ├── sidepanel/        # 伴随式知识篮与多模型横向对比侧边栏
-│       ├── popup/            # 扩展弹窗（状态灯 + 快捷操作 + 匿名健康诊断 + 规则拾取）
-│       ├── options/          # 设置、模板、多本地库、生态包（.chatsavor.json）与离线知识库
-│       └── export/           # 打印页与本地库授权写入页
+│   ├── scripts/              # 版本同步 / 公式库打包 / 三端发布打包脚本
+│   ├── assets/               # 扩展图标（PNG + SVG）
+│   ├── tests/                # node:test + jsdom 回归测试（613 项）
+│   └── src/                  # background / content / lib / sidepanel / popup / options / export
+└── docs/                     # 展示站静态页
 ```
 
 ## 目录说明
 
 | 目录/文件 | 说明 |
 |-----------|------|
-| `plan/` | 产品需求、重构与修复执行规范 |
-| `chrome-extension/` | Chrome 扩展全部代码 |
+| `images/` | README 界面预览截图 |
+| `plan/archive/` | 各版本功能归档、重构设计与修复方案（[查看索引](./plan/archive/README.md)） |
+| `chrome-extension/` | Chrome / Edge / Firefox 扩展全部源码 |
 | `chrome-extension/src/content/` | Content Script，注入 AI 聊天页执行 |
 | `chrome-extension/src/lib/` | 零依赖离线库，无构建工具直接引用 |
 | `chrome-extension/src/popup/` | 工具栏弹窗 UI |
-| `chrome-extension/src/options/` | 设置、模板、多本地库与离线知识库中心 |
-| `chrome-extension/src/export/` | PDF 打印工作台与本地库授权页 |
-| `chrome-extension/tests/` | JSDOM 真行为回归测试 |
+| `chrome-extension/src/options/` | 设置、模板、多本地库、生态包与离线知识库中心 |
+| `chrome-extension/src/sidepanel/` | 伴随式知识篮与多模型横向对比侧边栏 |
+| `chrome-extension/src/export/` | PDF 打印工作台与本地库授权写入页 |
+| `chrome-extension/tests/` | JSDOM 与单元回归测试 |
 
-## 核心特性
-
-- **v3.15.0 新增：历史列表多维度排序与已选字数/阅读时长统计**：
-  - 筛选栏新增 `#historySort`（最新优先 / 最早优先 / 字数最多 / 标题序）；
-  - 合集栏实时显示 `已勾选 N 条 · X 字（约 Y 分钟）`，方便导出口播稿/EPUB/合集前评估体量。
-- **v3.14.0 新增：Excel 友好 CSV 导出与一键反选**：
-  - 合集操作栏新增 `#collectionCsv`（RFC 4180 转义 + UTF-8 BOM，Excel 双击打开无中文乱码）；
-  - 新增 `#collectionInvert`（反选当前筛选结果），与「全选当前」「清空勾选」构成完整选择工具组。
-- **v3.13.0 新增：JSONL 语料导出与批量移除标签**：
-  - 合集操作栏新增 `#collectionJsonl`（导出 `.jsonl`，每行一条结构化记录，便于 RAG / 评测集 / 脚本处理）；
-  - 新增 `#collectionRemoveTag`（基于内置 `openInlinePrompt`，无原生弹窗），支持批量移除指定标签。
-- **v3.12.0 新增（600 项测试里程碑）：消化状态联动筛选与安全批量删除**：
-  - `#ragReadStatusFilter` 切换时实时过滤主历史列表，总体掌握度徽章保持全量统计；
-  - 合集栏新增 `#collectionDelete` 二段式安全确认按钮（无原生 `window.confirm()`），4 秒自动复原防误删。
-- **v3.11.0 新增：单条可点击消化状态徽章、进度常显与批量加标签**：
-  - 每条历史卡片展示可点击的 `.history-status-badge`（待读 → 消化中 → 已掌握循环切换），`renderHistory()` 自动刷新 `#readProgressBadge`；
-  - 合集栏新增 `#collectionAddTag`（基于内置 `openInlinePrompt`，无原生弹窗），支持批量追加并去重合并标签。
-- **v3.10.0 新增：知识库批量消化状态标记与合集 Anki/RIS 导出**：
-  - 合集操作栏新增 `#collectionReadStatus` 下拉，可批量标记为「待读 / 消化中 / 已掌握」并实时刷新掌握度徽章；
-  - 新增 `#collectionAnki`（合并导出单一 Anki `.tsv` 牌组）与 `#collectionRis`（跨记录去重导出单一 `.ris` 文献文件）。
-- **v3.9.0 新增：知识库单条全格式再导出与批量全选**：
-  - 单条记录 `再导出…` 下拉菜单补齐口播稿 `.md`、SRT 字幕、VTT 字幕、Anki 闪卡 `.tsv`、文献引用 `.ris`；
-  - 合集操作栏新增「全选当前」按钮（`#collectionSelectAll`），一键勾选筛选结果并联动导出。
-- **v3.8.0 新增：知识库合集口播稿、SRT/WebVTT 字幕与章节目录导出**：
-  - `script-builder.js` 新增 `formatVttTime` 与 `toVttSubtitles`（标准 `WEBVTT` 格式）；
-  - 设置页知识库 `#historyCollectionBar` 新增「按章节 `.md`」「口播稿 `.md`」「SRT 字幕」「VTT 字幕」四个一键导出按钮，直接打通 `chapter-splitter.js` 与 `script-builder.js` 全链路闭环。
-- **v3.7.0 新增：口播稿/SRT 字幕导出与双向回链面板 UI**：
-  - `src/lib/script-builder.js`：纯本地将多轮对话转换为双人口播稿（Markdown）与按语速生成时间轴的标准 `.srt` 字幕/提词文件
-  - 设置中心知识库新增 **`回链总览`** 按钮，直接展示全部笔记的出链与反向引用汇总（闭环 v3.6.0 `buildBacklinksIndex`）
-- **v3.6.0 新增：长对话话题自动分章与双向引用回链索引**：
-  - `src/lib/chapter-splitter.js`：纯本地启发式检测显式话题切换词与词频相似度骤降，自动将长对话划分为带目录的逻辑章节
-  - `knowledge-graph.js` 新增 `buildBacklinksIndex()`：扫描全部历史笔记中的 `[[...]]` 双链（跳过代码块），生成 `outgoing` 出链与 `incoming` 反向引用索引
-- **v3.5.0 新增：对话演进时间线、消化状态筛选与规则分享 UI**：
-  - `src/lib/timeline-diff.js`：按主题串联历史对话并计算相邻版本行级增删要点，生成演进时间线 Markdown
-  - 设置中心知识库接入 `readStatus` 消化状态筛选（`待读` / `消化中` / `已掌握`）与 **`演进时间线`** 按钮
-  - 设置中心生态包规则明细为自定义站点规则新增 **`分享`** 按钮，一键导出 `.chatsavor.json` 单条规则包
-- **v3.4.0 新增：20 平台里程碑（纳米 AI 搜索）、品牌矢量 Logo 统一与规则热分享**：
-  - 新增第 20 个平台专用适配器：**纳米 AI 搜索（`n.cn`）**（多模型聚合，完美搭配 Side Panel 横向对比）
-  - 重绘 `chrome-extension/assets/icon.svg` 与 `docs/assets/icon.svg`，与新版 Nano Banana 图标视觉完全一致
-  - `rule-picker.js` 新增 `exportRuleAsPack()`，可将单条站点规则一键导出为标准 `.chatsavor.json` 片段用于社区热分享
-- **v3.3.0 新增：万能快捷键、Minimap 导出星标、纯本地 BM25 检索与 ima.copilot 适配（19 平台）**：
-  - 自定义 `Alt+Shift+S` 快捷动作（`打开预览` / `直接纯净复制` / `静默写入本地库` / `收入知识篮`）
-  - Chat Minimap 底栏直达 **`导出星标`** 按钮，一键触发 `EXPORT_STARRED`
-  - `src/lib/local-rag.js`：纯本地 BM25 自然语言检索 + 命中片段高亮 + 知识消化进度（`unread` / `learning` / `mastered`），已接入设置中心知识库
-  - 新增腾讯 **ima.copilot（`ima.qq.com`）** 专用适配器（18 → 19 平台）
-- **v3.2.0 新增：黄金四件套高频实用增强**：
-  - `src/lib/clean-copy.js`：**去水纯净复制**（自动剔除 AI 开头寒暄、结尾追问套话与多余空行，严格保护代码块）+ **Notion / 飞书文档 / 语雀** 笔记软件复制适配预设（已接入工作台）
-  - **仅导出 Minimap 星标轮次**（`EXPORT_STARRED`）：边聊边标星，一键汇总导出精华稿
-  - **一键抓取全部 AI 标签页进知识篮**（`CHATSAVOR_BASKET_CAPTURE_ALL`）：Side Panel 新增「抓全部」按钮，批量收集当前窗口所有受支持 AI 标签页最新回复
-- **v3.1.0 新增：v3.0 全链路 UI 闭环、国内平台扩容（18 平台）与 E2E 冒烟骨架**：
-  - 新增 3 个国内平台专用适配器：**秘塔 AI 搜索**（`metaso.cn`）、**文心一言**（`yiyan.baidu.com`）、**知乎直答**（`zhida.zhihu.com`），均含 `stopSelectors` 与最小夹具测试
-  - `auto-rules.js` 接入设置中心（载入示例/启停/删除/试跑命中）与工作台命中提示；`scholar-tools.js` 接入工作台（公式预检、`.ris`）与 Side Panel（引用交叉核验）
-  - `local-ai.js` 接入工作台（`AI 标题`，仅开启时显示且走脱敏）与 Side Panel（`AI 裁判`，不覆盖手写结论）；`knowledge-graph.js` 接入工作台 `双链建议` 与图谱平台筛选
-  - 新增独立 Playwright 冒烟脚本 `chrome-extension/tests/e2e/smoke-playwright.cjs`（不拖慢 `npm test`）
-- **v3.0.0 新增：本地智能引擎、离线知识网络、声明式自动化规则与学术核验工具**：
-  - `src/lib/auto-rules.js`：纯声明式导出自动化规则引擎（`when/then`、`priority` 降序合并、OR 动作语义、历史记录试跑 `simulateRules`、与 `.chatsavor.json` 生态包互通，内置示例默认关闭）
-  - `src/lib/knowledge-graph.js`：相关历史推荐（`findRelatedNotes`）、非破坏性双链建议（`suggestWikilinks`）、纯原生 SVG 离线知识图谱（`renderGraphSvg`，零第三方图库，已接入设置中心预览）
-  - `src/lib/local-ai.js`：严格 Opt-In（默认关闭、零网络请求）本地 AI 引擎，适配本机 Ollama / LM Studio / Chrome Prompt API，仅允许 `127.0.0.1` / `localhost` / `[::1]`，断连超时静默降级；支持智能标题、三句话摘要+标签、TL;DR 行动项与多模型对比裁判
-  - `src/lib/scholar-tools.js`：导出前公式预检器（`preflightMath`）、Zotero/EndNote 兼容 `.ris` / `CSL-JSON` 引用导出、多模型引用交叉核验矩阵（共识/孤立来源）
-- **v2.8.0 新增：界面减负、生态包规则可视化管理与稳定性收口**：
-  - Side Panel 窄栏导出区瘦身：主栏保留 4 个高频按钮（`复制报告` / `.md` / `长图` / `存本地库`），其余低频导出与分发收进「更多导出与分发 ▾」折叠区
-  - 设置中心新增「已生效的生态包规则明细」面板，支持逐条查看与删除团队脱敏合规规则及自定义站点规则
-  - 移除全部原生 `window.prompt()`（改用页内无阻塞输入条）、统一 6 个浮动宿主 `z-index` 层级、补齐 6 个平台适配器 `stopSelectors` 防提前注入
-  - 新增 `www.qianwen.com` 真实 DOM 适配、一键「采样结构」诊断工具、新版 Nano Banana Logo 与弹窗 2×2 底部重排
-- **v2.7.0 新增：全链路 UI 闭环、按需注入瘦身与真实点击门禁**：
-  - 工作台紧邻公众号入口接入 `知乎 / 掘金 / CSDN / X Thread`；Thread 面板提供总条数、`weight/280` 徽标、超长代码块橙色提醒、单条与全部复制，Side Panel 同步提供分发入口
-  - Anki Basic / Cloze `.tsv` 打通单条 / 整场 / 多问答筛选 / 划词高亮精华；设置中心新增 7/30 天周报与月报，Side Panel 新增本地「每日回顾」随机回顾、换一批、复制与入篮
-  - `lazy-loader.js` + 后台白名单真正启用，11 个重型/低频导出器迁出常驻列表（当前 **55 个核心常驻脚本**），并发去重、成功缓存、失败重试与中文 `copyStatus` 降级提示
-  - 多问答选中条目共含至少 2 段代码时支持「打包最新代码工程 (.zip)」；新增 `v27-ui-wiring.test.cjs` 真实 DOM 点击与 Blob 内容回归
-- **v2.6.0：多平台分发、Anki 与离线学习报告基础库**：
-  - `src/lib/social-formatter.js`：知乎 / 掘金 / CSDN 排版适配（外链脚注、标题降级、主题元数据）+ X / Twitter Thread 280 加权字符自动拆条与 `1/N` 编号
-  - `src/lib/anki-builder.js`：将 Q&A 或划词高亮批注导出为 Anki 可导入 `.tsv`（Basic 问答卡 / Cloze 完形填空卡、LaTeX 定界符自动转换且跳过代码块）
-  - `src/lib/digest-report.js`：基于本地历史记录纯离线聚合周报/月报（平台分布、高频主题词、常用代码语言、星标精选）
-- **v2.5.0 新增：开发者工程 Hub & 平台适配匿名健康诊断（已接入 UI）**：
-  - `src/lib/dev-hub.js`：接入工作台「代码」标签页——实时 **Token 构成徽标**、多轮代码演进合并与目录树、检测到修订变化时显示 **「导出变更 .patch」**、以及 **`CONTEXT.md` / `ADR.md` / `ISSUE.md` / `PR_SUMMARY.md`** 一键导出
-  - `src/lib/platform-health.js`：接入弹窗「复制诊断」（`report.health`），输出匿名健康评级、统计数量与排查建议（零正文/URL 查询泄漏）
-- **v2.4.0 新增：跨浏览器能力抽象与三端打包、离线 `.chatsavor.json` 生态包与脱敏合规审计（已接入 UI）**：
-  - `src/lib/browser-compat.js` 统一封装 Chrome/Edge/Firefox 能力检测与 `File System Access API` 降级策略，`npm run pack:release -- --target=all` 一键输出 Chrome / Edge / Firefox 三端 MV3 发布包
-  - `src/lib/eco-pack.js` 声明式 `.chatsavor.json` 离线生态包（站点规则 / 模板 / 主题 / 团队脱敏策略），严格 Schema 校验与防 ReDoS，内置 4 套开箱即用预设包；已接入设置中心导入/导出与一键应用
-  - `src/lib/redactor.js` 的 `policyRules` 团队合规规则已接入 `core.js` 全导出链路；工作台新增 **「脱敏审计 .md」** 按钮（仅输出规则名与命中次数，零敏感原文泄漏）
-  - `src/lib/lazy-loader.js` 与 `background.js` `CHATSAVOR_INJECT_MODULES` 白名单按需注入基础设施
-- **v2.3.0 新增：公众号无损排版复制 & 原生可编辑 `.pptx` & 跨平台上下文接力**：
-  - 微信公众号一键无损排版复制（3 套主题、全量 CSS 内联、代码高亮 token 内联、公式兼容、外链转文末脚注）
-  - 纯本地原生可编辑 PowerPoint（`.pptx`，16:9 OOXML、封面/章节拆页/溢出续页、原生表格、代码块、图片嵌入、3 套主题）
-  - 跨平台上下文接力（4 种打包策略、Token 估算、强制脱敏、一次性会话令牌跨标签页预填输入框、绝不自动发送、10 大平台适配）
-- **页内对话导航大纲（Chat Minimap）& 划词高亮批注 & Side Panel 伴随式知识篮**：支持 Rail/Drawer/多选直出、三色划词高亮与精华导出、跨标签页多模型横向对比与专题合集
-- **15 平台专用适配器**（含 NotebookLM、Open WebUI/LobeChat）+ Poe 内置通用规则 + 可视化自定义站点拾取器
-- **离线代码语法高亮 & Mermaid/Canvas 保真**：零依赖多语言词法高亮（预览/长图/PDF/HTML/幻灯片）、Mermaid 源码/SVG 无损捕获、Claude Artifact / Gemini Canvas 侧边栏联动提取
-- **工作台闭环与增量续导**：工作台就地切换导出预设与多本地库 Profile、胶囊快捷动作自定义、长对话增量续导（`仅新增` 芯片）、知识库行内编辑与多格式再导出
-- **离线知识库 2.0**：本地中文二元分词 + 英文词干倒排索引、按代码语言/公式/图片多维筛选、Obsidian `[[双链]]` MOC 主题索引自动生成、重复快照一键清理与行级 Diff
-- **Deep Research 增强 & Logseq 大纲导出**：一键插入自动目录（TOC）、BibTeX / APA / IEEE 学术引用导出、虚拟滚动分段采集助手、Logseq 原生块级缩进大纲（`.logseq.md`）
-- **长图 & PDF 主题工坊**：自定义长图字体/字号/圆角/渐变与 JSON 主题包导入导出；PDF 打印页支持双栏学术排版、三档页边距与学术封面页
-- **中英双语（i18n）与商店打包**：内置 `_locales/{zh_CN,en}` 双语界面与 `npm run pack:release` 一键纯净发布包
-- **六种提取方式**：单条回复、最新回复、整场对话、页内多选、多问答批量、划词兜底（含右键菜单与全局快捷键）
-- **提问与回答一起保存**：单条 / 最新回复可选包含对应用户提问，支持 `callout` / `heading` / `quote` 三种排版；实时开关、编辑保护与长提问预览折叠
-- **高保真公式**：LaTeX 源码还原 + Word 原生可编辑公式（OMML）+ 单条复制
-- **多格式导出**：`.md` / `.pdf`（矢量水印 + 三模式页脚 + 双栏学术封面）/ `.docx`（原生 OMML + 图片嵌入）/ `.pptx`（16:9 原生可编辑）/ `.tex`（Overleaf）/ `.html` / `.zip`（离线含图）/ `.epub`（EPUB 3.0）/ `.slides.html`（离线幻灯片）/ `.logseq.md`（块级大纲）/ `.patch`（统一 Diff）/ `CONTEXT/ADR/ISSUE/PR` 工程文档 / `.audit.md`（脱敏审计）/ `.json` / `.jsonl` / 微信公众号无损排版 / 3 主题高清长图
-- **模板化知识库**：文件名与 Frontmatter 模板（Obsidian / Logseq / Hugo / 自定义）、Daily Note 追加、多本地库 Profile、三套导出预设
-- **结构化提取**：代码块按语言推断文件名并整包 ZIP、表格导出 CSV / TSV，标签页实时计数
-- **离线知识库**：IndexedDB 历史库（自动迁移与降级回退）、关键词 / 平台 / 星标 / 标签筛选、跨对话合集导出、全量备份恢复
-- **隐私脱敏**：本地正则脱敏引擎，密钥 / 邮箱 / 手机号 / IP / 身份证 / 自定义词，可逆开关与命中徽标
-- **现代 UI**：页内双联胶囊、两层导出工作台、浅/深色自适应、宽屏模式、快捷键
-- **隐私安全**：全链路净化 XSS 与严格 XHTML 序列化、诊断脱敏、零外部请求
 
 ## 安装
 
