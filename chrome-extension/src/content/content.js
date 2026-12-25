@@ -40,6 +40,7 @@
     if (host === 'yiyan.baidu.com' || host.slice(-16) === '.yiyan.baidu.com') return 'yiyan';
     if (host === 'zhida.zhihu.com' || host.slice(-16) === '.zhida.zhihu.com') return 'zhida';
     if (host === 'ima.qq.com' || host.slice(-11) === '.ima.qq.com') return 'ima';
+    if (host === 'n.cn' || host.slice(-5) === '.n.cn') return 'nami';
     return null;
   }
 

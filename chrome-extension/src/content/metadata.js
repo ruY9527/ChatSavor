@@ -6,7 +6,7 @@
   var PLATFORM_NAMES = {
     chatgpt: 'ChatGPT', deepseek: 'DeepSeek', gemini: 'Gemini', doubao: 'Doubao',
     kimi: 'Kimi', chatglm: 'ChatGLM', tongyi: 'Tongyi', qwen: 'Qwen',
-    metaso: '秘塔 AI 搜索', yiyan: '文心一言', zhida: '知乎直答', ima: 'ima.copilot',
+    metaso: '秘塔 AI 搜索', yiyan: '文心一言', zhida: '知乎直答', ima: 'ima.copilot', nami: '纳米 AI 搜索',
     yuanbao: 'Yuanbao', grok: 'Grok', claude: 'Claude', perplexity: 'Perplexity',
     poe: 'Poe', aistudio: 'AIStudio', generic: 'AI',
   };
@@ -49,6 +49,7 @@
     if (host === 'yiyan.baidu.com' || host.slice(-16) === '.yiyan.baidu.com') return 'yiyan';
     if (host === 'zhida.zhihu.com' || host.slice(-16) === '.zhida.zhihu.com') return 'zhida';
     if (host === 'ima.qq.com' || host.slice(-11) === '.ima.qq.com') return 'ima';
+    if (host === 'n.cn' || host.slice(-5) === '.n.cn') return 'nami';
     return null;
   }
 

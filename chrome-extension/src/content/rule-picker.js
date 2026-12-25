@@ -558,10 +558,43 @@
     return { open: true, mode: 'inspect', hostPattern: state.hostPattern };
   }
 
+  function exportRuleAsPack(rule) {
+    var r = rule || {};
+    var host = String(r.hostPattern || (typeof location !== 'undefined' && location.hostname) || '').trim();
+    var responseSelector = String(r.responseSelector || '').trim();
+    if (!host || !responseSelector) return { ok: false, error: '缺少 hostPattern 或 responseSelector', json: '' };
+    var cleanRule = {
+      name: String(r.name || host).slice(0, 60),
+      hostPattern: host,
+      responseSelector: responseSelector
+    };
+    if (r.userSelector) cleanRule.userSelector = String(r.userSelector);
+    if (r.turnSelector) cleanRule.turnSelector = String(r.turnSelector);
+    var pack = {
+      format: 'chatsavor-eco-pack',
+      schemaVersion: 1,
+      name: '站点规则_' + host,
+      description: '由 ChatSavor 规则拾取器导出的单条站点适配规则',
+      author: 'community',
+      version: '1.0.0',
+      siteRules: [cleanRule],
+      cardThemes: [],
+      redactionRules: [],
+      autoRules: []
+    };
+    return {
+      ok: true,
+      filename: ('chatsavor_rule_' + host.replace(/[^a-zA-Z0-9.\-]/g, '_')) + '.chatsavor.json',
+      pack: pack,
+      json: JSON.stringify(pack, null, 2)
+    };
+  }
+
   var api = {
     open: open,
     openInspectMode: openInspectMode,
     captureDomStructure: captureDomStructure,
+    exportRuleAsPack: exportRuleAsPack,
     close: close,
     isOpen: function () { return !!active; },
     generateGeneralSelector: generateGeneralSelector,

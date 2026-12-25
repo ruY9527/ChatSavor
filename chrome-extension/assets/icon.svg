@@ -1,11 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="ChatSavor">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#667eea"/>
-      <stop offset="100%" style="stop-color:#764ba2"/>
+    <linearGradient id="cs-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
     </linearGradient>
+    <linearGradient id="cs-cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <filter id="cs-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#1E1B4B" flood-opacity="0.28"/>
+    </filter>
   </defs>
-  <rect width="128" height="128" rx="24" fill="url(#grad)"/>
-  <path d="M64 24 L64 80 M64 80 L40 60 M64 80 L88 60" stroke="white" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 88 v12 a8 8 0 0 0 8 8 h48 a8 8 0 0 0 8 -8 v-12" stroke="white" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <rect width="128" height="128" rx="28" fill="url(#cs-bg)"/>
+  <g filter="url(#cs-shadow)">
+    <path d="M36 36h56a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H58l-16 12v-12h-6a12 12 0 0 1-12-12V48a12 12 0 0 1 12-12z" fill="#F8FAFC"/>
+  </g>
+  <path d="M74 36h18v34l-9-7-9 7V36z" fill="url(#cs-cyan)"/>
+  <path d="M74 36a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6H74z" fill="#22D3EE"/>
+  <path d="M48 53l3.2 8.8L60 65l-8.8 3.2L48 77l-3.2-8.8L36 65l8.8-3.2L48 53z" fill="url(#cs-cyan)"/>
 </svg>

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatSavor",
   "default_locale": "zh_CN",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus", "sidePanel"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
@@ -44,7 +44,9 @@
     "https://zhida.zhihu.com/*",
     "https://*.zhida.zhihu.com/*",
     "https://ima.qq.com/*",
-    "https://*.ima.qq.com/*"
+    "https://*.ima.qq.com/*",
+    "https://n.cn/*",
+    "https://*.n.cn/*"
   ],
   "options_page": "src/options/options.html",
   "side_panel": {
@@ -119,7 +121,9 @@
         "https://zhida.zhihu.com/*",
         "https://*.zhida.zhihu.com/*",
         "https://ima.qq.com/*",
-        "https://*.ima.qq.com/*"
+        "https://*.ima.qq.com/*",
+        "https://n.cn/*",
+        "https://*.n.cn/*"
       ],
       "js": [
         "src/content/dom.js",
@@ -186,7 +190,8 @@
         "src/content/platforms/metaso.js",
         "src/content/platforms/yiyan.js",
         "src/content/platforms/zhida.js",
-        "src/content/platforms/ima.js"
+        "src/content/platforms/ima.js",
+        "src/content/platforms/nami.js"
       ],
       "run_at": "document_idle",
       "all_frames": true,
