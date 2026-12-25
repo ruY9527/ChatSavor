@@ -6,7 +6,7 @@ AI 对话内容提取与转换工具 Chrome 扩展插件（Manifest V3，零构�
 
 单条回复与最新回复支持可选的 **「包含提问（Include Question）」**：自动配对用户提问，以问题卡片、章节标题或极简引用呈现，完整保留问答上下文；默认关闭。多问答工作台支持逐条勾选、元信息筛选、Shift 区间选择与批量直写本地库。
 
-当前版本：**v3.0.0** · 测试基线：**558/558 通过**（0 fail / 0 skipped）
+当前版本：**v3.1.0** · 测试基线：**564/564 通过**（0 fail / 0 skipped）
 
 ---
 
@@ -40,7 +40,7 @@ ChatSavor/
 │   ├── package.json          # NPM 脚本与开发依赖
 │   ├── scripts/              # 版本同步 / 公式库打包 / 商店发布包打包脚本（pack-release.cjs）
 │   ├── assets/               # 扩展图标（16/48/128 PNG + SVG 源）
-│   ├── tests/                # node:test + jsdom 回归测试（558 项）
+│   ├── tests/                # node:test + jsdom 回归测试（564 项）
 │   └── src/
 │       ├── background.js     # Service Worker（打印页、外链图抓取、本地库写盘、标签页恢复、快捷键与右键菜单）
 │       ├── connection.js     # 多 Frame 探测与连接逻辑
@@ -76,6 +76,11 @@ ChatSavor/
 
 ## 核心特性
 
+- **v3.1.0 新增：v3.0 全链路 UI 闭环、国内平台扩容（18 平台）与 E2E 冒烟骨架**：
+  - 新增 3 个国内平台专用适配器：**秘塔 AI 搜索**（`metaso.cn`）、**文心一言**（`yiyan.baidu.com`）、**知乎直答**（`zhida.zhihu.com`），均含 `stopSelectors` 与最小夹具测试
+  - `auto-rules.js` 接入设置中心（载入示例/启停/删除/试跑命中）与工作台命中提示；`scholar-tools.js` 接入工作台（公式预检、`.ris`）与 Side Panel（引用交叉核验）
+  - `local-ai.js` 接入工作台（`AI 标题`，仅开启时显示且走脱敏）与 Side Panel（`AI 裁判`，不覆盖手写结论）；`knowledge-graph.js` 接入工作台 `双链建议` 与图谱平台筛选
+  - 新增独立 Playwright 冒烟脚本 `chrome-extension/tests/e2e/smoke-playwright.cjs`（不拖慢 `npm test`）
 - **v3.0.0 新增：本地智能引擎、离线知识网络、声明式自动化规则与学术核验工具**：
   - `src/lib/auto-rules.js`：纯声明式导出自动化规则引擎（`when/then`、`priority` 降序合并、OR 动作语义、历史记录试跑 `simulateRules`、与 `.chatsavor.json` 生态包互通，内置示例默认关闭）
   - `src/lib/knowledge-graph.js`：相关历史推荐（`findRelatedNotes`）、非破坏性双链建议（`suggestWikilinks`）、纯原生 SVG 离线知识图谱（`renderGraphSvg`，零第三方图库，已接入设置中心预览）
@@ -139,7 +144,7 @@ ChatSavor/
 ```bash
 cd chrome-extension
 npm ci
-npm test                  # 558 项全量回归
+npm test                  # 564 项全量回归
 npm run check:version     # 版本一致性校验（含 README / USER_USE / docs 官网）
 npm run sync:version      # 同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
@@ -159,7 +164,7 @@ npm run vendor:math       # 同步公式库
 <!-- USER_USE_EMBED_START -->
 # ChatSavor 使用指南（USER_USE.md）
 
-> 适用版本：v3.0.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
+> 适用版本：v3.1.0 · 零构建 Manifest V3 扩展 · 100% 本地离线运行，不依赖任何外部 CDN 或联网 API。
 
 本指南覆盖从安装、日常使用到全部导出格式、多平台分发与 X Thread、Anki 闪卡、离线周报/月报与每日回顾、多问答工作台、Chat Minimap、划词高亮精华、Side Panel 伴随式知识篮与多模型横向对比、公众号无损排版、原生 PPTX、跨平台上下文接力、模板与本地库、离线生态包（`.chatsavor.json`）、隐私脱敏审计与故障排查的完整操作流程。
 
@@ -600,14 +605,14 @@ ChatSavor 是一款把 AI 对话内容高质量导出为 Markdown、Word、PDF�
 
 ```bash
 npm ci                       # 安装开发依赖
-npm test                     # 558 项全量单元测试（node --test + jsdom）
+npm test                     # 564 项全量单元测试（node --test + jsdom）
 npm run check:version        # 校验 package/manifest/bridge/文档/官网版本一致
 npm run sync:version         # 以 package.json 为准同步版本号
 npm run pack:release -- --target=all  # 生成 Chrome / Edge / Firefox 三端纯净发布包
 npm run vendor:math          # 同步打包 KaTeX 及许可证
 ```
 
-浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **558/558 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
+浏览器加载扩展**不需要**这些开发依赖。当前测试基线为 **564/564 通过**（0 fail / 0 skipped）。在仓库根目录可执行 `npm --prefix chrome-extension test`；各阶段专项测试位于 `chrome-extension/tests/`：`multi-qa-ext.test.cjs`（多问答增强）、`templates-and-vault.test.cjs`（模板与本地库）、`structured-and-picker.test.cjs`（结构化提取与规则拾取）、`epub-slides-card.test.cjs`（EPUB / 幻灯片 / 长图）、`history-kb.test.cjs`（离线知识库）、`redactor-and-shortcuts.test.cjs`（脱敏与快捷键）、`v27-ui-wiring.test.cjs`（真实 DOM 点击、分发 / Thread / Anki / 报告预览、懒加载幂等与失败降级）。
 
 ---
 

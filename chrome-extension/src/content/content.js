@@ -36,6 +36,9 @@
     if (host === 'perplexity.ai' || host.slice(-14) === '.perplexity.ai') return 'perplexity';
     if (host === 'aistudio.google.com' || host.slice(-20) === '.aistudio.google.com') return 'aistudio';
     if (host === 'notebooklm.google.com') return 'notebooklm';
+    if (host === 'metaso.cn' || host.slice(-10) === '.metaso.cn') return 'metaso';
+    if (host === 'yiyan.baidu.com' || host.slice(-16) === '.yiyan.baidu.com') return 'yiyan';
+    if (host === 'zhida.zhihu.com' || host.slice(-16) === '.zhida.zhihu.com') return 'zhida';
     return null;
   }
 

@@ -1123,6 +1123,44 @@
     });
     return Promise.all([loadPrefs(), store.loadState()]).then(function (results) {
       uiState.storeState = results[1];
+      var aiBtn = $('sp-ai-judge');
+      var localAiCfg = uiState.prefs && uiState.prefs.localAi;
+      if (aiBtn) aiBtn.hidden = !(localAiCfg && localAiCfg.enabled === true);
+      var crossBtn = $('sp-citation-crosscheck');
+      var crossReport = $('sp-citation-report');
+      if (crossBtn && !crossBtn.dataset.bound) {
+        crossBtn.dataset.bound = '1';
+        crossBtn.addEventListener('click', function () {
+          var scholar = globalThis.ChatSavorScholar;
+          var b = activeBasket();
+          if (!scholar || !b || !b.items.length || !crossReport) return;
+          var check = scholar.crossCheckCitations(b.items);
+          crossReport.hidden = false;
+          crossReport.textContent = '共去重 ' + check.totalUniqueUrls + ' 条引用：共识来源 ' + check.consensus.length + ' 条 / 孤立来源 ' + check.isolated.length + ' 条。';
+        });
+      }
+      if (aiBtn && !aiBtn.dataset.bound) {
+        aiBtn.dataset.bound = '1';
+        aiBtn.addEventListener('click', function () {
+          var ai = globalThis.ChatSavorLocalAI;
+          var b = activeBasket();
+          var ta = $('sp-overall-conclusion');
+          if (!ai || !b || !b.items.length || !ta) return;
+          if (ta.value && ta.value.trim()) {
+            showToast('结论框已有手写内容，请先清空后再使用 AI 对比裁判。', 'error');
+            return;
+          }
+          showToast('正在调用本机 AI 归纳共识与分歧…');
+          ai.judgeCompare(b.items, uiState.prefs && uiState.prefs.localAi).then(function (res) {
+            if (res && res.ok && res.markdown) {
+              ta.value = res.markdown;
+              showToast('✅ 已生成 AI 对比裁判摘要。');
+            } else {
+              showToast('本地 AI 未连通（已降级）：' + ((res && res.error) || '请检查本机服务'), 'error');
+            }
+          });
+        });
+      }
       render();
       return uiState.storeState;
     });

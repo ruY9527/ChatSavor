@@ -136,7 +136,14 @@
 
       <!-- Overall conclusion -->
       <section id="sp-conclusion-panel" class="sp-card sp-conclusion-card" hidden>
-        <label class="sp-label" for="sp-overall-conclusion" id="sp-conclusion-label">综合评审结论</label>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <label class="sp-label" for="sp-overall-conclusion" id="sp-conclusion-label" style="margin:0;">综合评审结论</label>
+          <div style="display:flex;gap:6px;">
+            <button id="sp-citation-crosscheck" class="sp-mini-btn" type="button">引用核验</button>
+            <button id="sp-ai-judge" class="sp-mini-btn" type="button" hidden>AI 裁判</button>
+          </div>
+        </div>
+        <div id="sp-citation-report" style="font-size:11.5px;color:var(--sp-muted);margin-bottom:6px;" hidden></div>
         <textarea id="sp-overall-conclusion" class="sp-textarea" rows="3" placeholder="写下你的最终结论、选型建议或专题导语（将自动写入导出报告）..."></textarea>
       </section>
     </main>
@@ -205,6 +212,8 @@
   <script src="../content/export-runner.js"></script>
   <script src="../lib/basket-store.js"></script>
   <script src="../lib/compare-report-builder.js"></script>
+  <script src="../lib/scholar-tools.js"></script>
+  <script src="../lib/local-ai.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

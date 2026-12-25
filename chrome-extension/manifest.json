@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatSavor",
   "default_locale": "zh_CN",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus", "sidePanel"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
@@ -36,7 +36,13 @@
     "https://*.perplexity.ai/*",
     "https://poe.com/*",
     "https://aistudio.google.com/*",
-    "https://notebooklm.google.com/*"
+    "https://notebooklm.google.com/*",
+    "https://metaso.cn/*",
+    "https://*.metaso.cn/*",
+    "https://yiyan.baidu.com/*",
+    "https://*.yiyan.baidu.com/*",
+    "https://zhida.zhihu.com/*",
+    "https://*.zhida.zhihu.com/*"
   ],
   "options_page": "src/options/options.html",
   "side_panel": {
@@ -103,7 +109,13 @@
         "https://*.perplexity.ai/*",
         "https://poe.com/*",
         "https://aistudio.google.com/*",
-        "https://notebooklm.google.com/*"
+        "https://notebooklm.google.com/*",
+        "https://metaso.cn/*",
+        "https://*.metaso.cn/*",
+        "https://yiyan.baidu.com/*",
+        "https://*.yiyan.baidu.com/*",
+        "https://zhida.zhihu.com/*",
+        "https://*.zhida.zhihu.com/*"
       ],
       "js": [
         "src/content/dom.js",
@@ -123,6 +135,10 @@
         "src/lib/redactor.js",
         "src/lib/browser-compat.js",
         "src/lib/eco-pack.js",
+        "src/lib/auto-rules.js",
+        "src/lib/scholar-tools.js",
+        "src/lib/knowledge-graph.js",
+        "src/lib/local-ai.js",
         "src/lib/platform-health.js",
         "src/lib/dev-hub.js",
         "src/lib/i18n.js",
@@ -160,7 +176,10 @@
         "src/content/platforms/perplexity.js",
         "src/content/platforms/aistudio.js",
         "src/content/platforms/notebooklm.js",
-        "src/content/platforms/openwebui.js"
+        "src/content/platforms/openwebui.js",
+        "src/content/platforms/metaso.js",
+        "src/content/platforms/yiyan.js",
+        "src/content/platforms/zhida.js"
       ],
       "run_at": "document_idle",
       "all_frames": true,

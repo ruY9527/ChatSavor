@@ -75,6 +75,9 @@ const PLATFORM_CASES = [
   ['claude', 'claude.ai', '<div class="font-claude-message">Claude reply text</div>'],
   ['perplexity', 'perplexity.ai', '<div class="answer-markdown markdown-body">Perplexity reply with <a href="https://source.example">source</a></div>'],
   ['aistudio', 'aistudio.google.com', '<ms-chat-turn><div class="model-response markdown">AI Studio reply</div></ms-chat-turn>'],
+  ['metaso', 'metaso.cn', '<div class="answer-card"><div class="metaso-markdown">Metaso reply</div></div>'],
+  ['yiyan', 'yiyan.baidu.com', '<div class="answer-item"><div class="custom-html">Yiyan reply</div></div>'],
+  ['zhida', 'zhida.zhihu.com', '<div class="AnswerItem"><div class="AnswerContent"><div class="markdown-body">Zhida reply</div></div></div>'],
 ];
 
 for (const [id, host, html] of PLATFORM_CASES) {

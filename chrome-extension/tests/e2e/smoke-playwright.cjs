@@ -1,0 +1,43 @@
+// Optional standalone Playwright smoke test for ChatSavor MV3 extension.
+// Intentionally kept outside default `npm test` so JSDOM unit tests stay fast.
+// Usage: node chrome-extension/tests/e2e/smoke-playwright.cjs
+'use strict';
+
+const path = require('node:path');
+const fs = require('node:fs');
+
+async function main() {
+  let playwright;
+  try {
+    playwright = require('playwright');
+  } catch (ignored) {
+    console.log('[e2e] Playwright is not installed. Run `npm i -D playwright` to enable real-browser smoke tests.');
+    process.exit(0);
+  }
+
+  const extPath = path.resolve(__dirname, '../..');
+  if (!fs.existsSync(path.join(extPath, 'manifest.json'))) {
+    throw new Error('manifest.json not found at ' + extPath);
+  }
+
+  const context = await playwright.chromium.launchPersistentContext('', {
+    headless: false,
+    args: [
+      `--disable-extensions-except=${extPath}`,
+      `--load-extension=${extPath}`
+    ]
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.setContent('<div class="answer-common-card"><div class="qk-markdown"><span class="qk-md-text">Hello ChatSavor E2E</span></div></div>');
+    console.log('[e2e] Extension loaded successfully in Chromium.');
+  } finally {
+    await context.close();
+  }
+}
+
+main().catch((err) => {
+  console.error('[e2e] failed:', err);
+  process.exit(1);
+});

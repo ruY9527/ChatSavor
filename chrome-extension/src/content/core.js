@@ -1996,6 +1996,72 @@ window.ChatSavorCore = (function() {
       });
       researchDock.appendChild(ankiModeSel);
       researchDock.appendChild(btnAnki);
+
+      var scholarApi = window.ChatSavorScholar || null;
+      if (scholarApi) {
+        var btnPreflight = makeBtn('公式预检', 'btn btn-format', function() {
+          var check = scholarApi.preflightMath(effectiveMd());
+          if (check.ok && !check.warnCount) {
+            copyStatus.textContent = '✅ 公式预检通过：未发现未闭合定界符或高风险宏。';
+          } else {
+            var first = check.issues[0];
+            copyStatus.textContent = '⚠️ 公式预检发现 ' + check.errorCount + ' 个错误 / ' + check.warnCount + ' 个提示（首条第 ' + (first ? first.line : '?') + ' 行：' + (first ? first.message : '') + '）。';
+          }
+        });
+        var btnRis = makeBtn('.ris', 'btn btn-format', function() {
+          var cites = scholarApi.extractCitationsFromText(effectiveMd());
+          if (!cites.length) { copyStatus.textContent = '未检测到可导出的参考链接。'; return; }
+          var meta = metaApi().getPageMeta(options.platformId, effectiveMd());
+          var base = metaApi().buildFilename(meta, 'ris').replace(/\.ris$/i, '');
+          saveBlob(new Blob([scholarApi.exportRis(cites)], { type: 'application/x-research-info-systems;charset=utf-8' }), base + '.ris');
+          copyStatus.textContent = '✅ 已导出 ' + cites.length + ' 条 RIS 引用。';
+        });
+        researchDock.appendChild(btnPreflight);
+        researchDock.appendChild(btnRis);
+      }
+
+      var autoRulesApi = window.ChatSavorAutoRules || null;
+      if (autoRulesApi && Array.isArray(cachedPrefs.autoRules) && cachedPrefs.autoRules.length) {
+        var matchedAuto = autoRulesApi.matchRules({
+          platform: options.platformId || '',
+          markdown: markdown
+        }, cachedPrefs.autoRules);
+        if (matchedAuto.length) {
+          copyStatus.textContent = '已匹配自动化规则：' + matchedAuto.map(function(r) { return r.name; }).join('、');
+        }
+      }
+
+      var localAiApi = window.ChatSavorLocalAI || null;
+      var localAiCfg = cachedPrefs && cachedPrefs.localAi;
+      if (localAiApi && localAiCfg && localAiCfg.enabled === true) {
+        var btnAiTitle = makeBtn('AI 标题', 'btn btn-secondary', function() {
+          copyStatus.textContent = '正在调用本机 AI 生成标题…';
+          localAiApi.suggestTitle(effectiveMd(), localAiCfg).then(function(res) {
+            if (res && res.ok && res.title) {
+              copyStatus.textContent = '✅ 建议标题：' + res.title;
+            } else {
+              copyStatus.textContent = '⚠️ 本地 AI 未连通（已安全降级）：' + ((res && res.error) || '请检查本机服务');
+            }
+          });
+        });
+        researchDock.appendChild(btnAiTitle);
+      }
+
+      var kgApi = window.ChatSavorKnowledgeGraph || null;
+      if (kgApi && typeof kgApi.suggestWikilinks === 'function') {
+        var btnWiki = makeBtn('双链建议', 'btn btn-format', function() {
+          var db = window.ChatSavorHistoryDB;
+          var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
+          Promise.resolve(loader).then(function(records) {
+            var list = kgApi.suggestWikilinks(effectiveMd(), records || []);
+            if (!list.length) copyStatus.textContent = '未找到可关联的历史笔记双链建议。';
+            else copyStatus.textContent = '🔗 建议双链：' + list.map(function(x) { return x.wikilink; }).join('、');
+          }).catch(function() {
+            copyStatus.textContent = '双链扫描失败，请稍后重试。';
+          });
+        });
+        researchDock.appendChild(btnWiki);
+      }
     }
 
     modal.appendChild(header); modal.appendChild(tabs);

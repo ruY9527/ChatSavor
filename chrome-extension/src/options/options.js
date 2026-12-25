@@ -1378,13 +1378,79 @@
       var kg = globalThis.ChatSavorKnowledgeGraph;
       var view = $('knowledgeGraphView');
       if (!kg || !view) return;
+      var filterPlatform = ($('knowledgeGraphPlatform') && $('knowledgeGraphPlatform').value || '').trim();
       var db = globalThis.ChatSavorHistoryDB;
       var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
       Promise.resolve(loader).then(function(records) {
-        var data = kg.buildGraphData(records || [], { maxNodes: 80 });
+        var data = kg.buildGraphData(records || [], { maxNodes: 80, platform: filterPlatform });
         view.innerHTML = kg.renderGraphSvg(data, { width: 680, height: 360 });
+        if ($('knowledgeGraphMeta')) $('knowledgeGraphMeta').textContent = '节点 ' + data.nodes.length + ' · 关系 ' + data.edges.length;
       }).catch(function(err) {
         view.textContent = '图谱生成失败：' + String(err && err.message || err);
+      });
+    });
+
+    function renderAutoRulesList() {
+      var listEl = $('autoRulesList');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      var rules = Array.isArray(prefs.autoRules) ? prefs.autoRules : [];
+      if (!rules.length) {
+        listEl.textContent = '暂无自动化规则（可点击上方载入默认关闭的示例规则）。';
+        return;
+      }
+      rules.forEach(function(rule, idx) {
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid var(--cs-border);border-radius:6px;margin-bottom:4px;';
+        var label = document.createElement('label');
+        label.style.cssText = 'display:inline-flex;align-items:center;gap:6px;color:var(--cs-text);';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = rule && rule.enabled === true;
+        cb.addEventListener('change', function() {
+          prefs.autoRules[idx].enabled = cb.checked;
+          chrome.storage.local.set({ prefs: prefs });
+        });
+        var span = document.createElement('span');
+        span.textContent = (rule && rule.name) || ('规则 #' + (idx + 1));
+        label.appendChild(cb);
+        label.appendChild(span);
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn secondary';
+        del.style.cssText = 'padding:2px 8px;font-size:11px;';
+        del.textContent = '删除';
+        del.addEventListener('click', function() {
+          prefs.autoRules.splice(idx, 1);
+          chrome.storage.local.set({ prefs: prefs }, renderAutoRulesList);
+        });
+        row.appendChild(label);
+        row.appendChild(del);
+        listEl.appendChild(row);
+      });
+    }
+    renderAutoRulesList();
+    if ($('loadExampleAutoRules')) $('loadExampleAutoRules').addEventListener('click', function() {
+      var api = globalThis.ChatSavorAutoRules;
+      if (!api) return;
+      var existing = Array.isArray(prefs.autoRules) ? prefs.autoRules : [];
+      var seen = {};
+      existing.forEach(function(r) { if (r && r.id) seen[r.id] = true; });
+      api.listExampleRules().forEach(function(r) { if (!seen[r.id]) existing.push(r); });
+      prefs.autoRules = existing;
+      chrome.storage.local.set({ prefs: prefs }, function() {
+        renderAutoRulesList();
+        if ($('autoRulesStatus')) $('autoRulesStatus').textContent = '已载入示例规则（默认关闭，勾选后生效）。';
+      });
+    });
+    if ($('simulateAutoRules')) $('simulateAutoRules').addEventListener('click', function() {
+      var api = globalThis.ChatSavorAutoRules;
+      var db = globalThis.ChatSavorHistoryDB;
+      if (!api) return;
+      var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
+      Promise.resolve(loader).then(function(records) {
+        var res = api.simulateRules(records || [], Array.isArray(prefs.autoRules) ? prefs.autoRules : []);
+        if ($('autoRulesStatus')) $('autoRulesStatus').textContent = '试跑完成：共检查 ' + res.totalRecords + ' 条历史，命中 ' + res.hitCount + ' 条。';
       });
     });
   }
