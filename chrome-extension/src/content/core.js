@@ -699,8 +699,21 @@ window.ChatSavorCore = (function() {
       '.structured-card th{background:var(--cs-surface-2);font-weight:600;}',
       '.structured-scroll{overflow:auto;max-height:280px;}',
       '.structured-tip{padding:6px 12px;font-size:11.5px;color:var(--cs-muted);border-top:1px dashed var(--cs-border);}',
-      '.structured-dock{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 28px 0;}',
-      '.structured-dock .dock-label{margin-right:2px;}',
+      '.structured-dock{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;border-top:1px dashed var(--cs-border);background:var(--cs-surface);}',
+      '.structured-dock .dock-label,.research-dock .dock-label{min-width:66px;text-align:right;margin-right:4px;flex-shrink:0;}',
+      '.research-dock{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;border-top:1px dashed var(--cs-border);background:var(--cs-surface);}',
+      '.cs-more-tools{background:var(--cs-surface);border-top:1px solid var(--cs-border);flex-shrink:0;}',
+      '.cs-more-tools>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:8px 20px;font-size:12px;font-weight:500;color:var(--cs-muted);cursor:pointer;user-select:none;transition:background 140ms ease,color 140ms ease;}',
+      '.cs-more-tools>summary::-webkit-details-marker{display:none;}',
+      '.cs-more-tools>summary:hover{background:var(--cs-surface-2);color:var(--cs-text);}',
+      '.cs-more-tools>summary::after{content:"展开 ▾";font-size:11.5px;color:var(--cs-muted);}',
+      '.cs-more-tools[open]>summary::after{content:"收起 ▴";}',
+      '.cs-more-tools[open]>summary{color:var(--cs-text-secondary);background:var(--cs-surface-2);}',
+      '.cs-more-tools-body{display:flex;flex-direction:column;gap:0;padding-bottom:6px;background:var(--cs-surface);max-height:190px;overflow-y:auto;}',
+      '.cs-tool-pair{display:inline-flex;align-items:center;background:var(--cs-bg);border:1px solid var(--cs-border);border-radius:8px;padding:1px;gap:1px;}',
+      '.cs-tool-pair select{border:none !important;background:transparent !important;padding:4px 6px !important;font-size:12px;color:var(--cs-text-secondary);outline:none;cursor:pointer;}',
+      '.cs-tool-pair button{border:none !important;border-left:1px solid var(--cs-border) !important;border-radius:0 6px 6px 0 !important;padding:4px 9px !important;background:transparent !important;}',
+      '.cs-tool-pair button:hover{background:var(--cs-accent-soft) !important;color:var(--cs-accent) !important;}',
       '.cs-thread-preview{margin:0 20px 10px;border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-surface);overflow:hidden;}',
       '.cs-thread-preview[hidden]{display:none;}.cs-thread-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--cs-border);color:var(--cs-text-secondary);}',
       '.cs-thread-head strong{margin-right:auto;font-size:12.5px;}.cs-thread-list{max-height:280px;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;}',
@@ -1815,8 +1828,11 @@ window.ChatSavorCore = (function() {
           });
         });
       });
-      structuredDock.appendChild(wechatThemeSel);
-      structuredDock.appendChild(btnWechat);
+      var wechatPair = document.createElement('span');
+      wechatPair.className = 'cs-tool-pair';
+      wechatPair.appendChild(wechatThemeSel);
+      wechatPair.appendChild(btnWechat);
+      structuredDock.appendChild(wechatPair);
 
       var socialPlatformSel = document.createElement('select');
       socialPlatformSel.className = 'btn btn-format social-platform-select';
@@ -1847,8 +1863,11 @@ window.ChatSavorCore = (function() {
           });
         });
       });
-      structuredDock.appendChild(socialPlatformSel);
-      structuredDock.appendChild(btnSocial);
+      var socialPair = document.createElement('span');
+      socialPair.className = 'cs-tool-pair';
+      socialPair.appendChild(socialPlatformSel);
+      socialPair.appendChild(btnSocial);
+      structuredDock.appendChild(socialPair);
     }
 
     var researchApi = window.ChatSavorResearch || null;
@@ -1859,7 +1878,6 @@ window.ChatSavorCore = (function() {
     {
       researchDock = document.createElement('div');
       researchDock.className = 'research-dock';
-      researchDock.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 20px;background:var(--cs-surface);border-top:1px solid var(--cs-border);';
       var dockLabelResearch = document.createElement('span');
       dockLabelResearch.className = 'dock-label';
       dockLabelResearch.setAttribute('aria-hidden', 'true');
@@ -1938,8 +1956,11 @@ window.ChatSavorCore = (function() {
             }
           });
         });
-        researchDock.appendChild(handoffTargetSel);
-        researchDock.appendChild(btnHandoff);
+        var handoffPair = document.createElement('span');
+        handoffPair.className = 'cs-tool-pair';
+        handoffPair.appendChild(handoffTargetSel);
+        handoffPair.appendChild(btnHandoff);
+        researchDock.appendChild(handoffPair);
       }
       var rApiForAudit = redactorApi();
       if (rApiForAudit && typeof rApiForAudit.buildAuditSummary === 'function') {
@@ -1994,8 +2015,11 @@ window.ChatSavorCore = (function() {
           copyStatus.textContent = '✅ 已导出 ' + built.count + ' 张 Anki ' + (built.mode === 'cloze' ? 'Cloze' : 'Basic') + ' 闪卡。';
         });
       });
-      researchDock.appendChild(ankiModeSel);
-      researchDock.appendChild(btnAnki);
+      var ankiPair = document.createElement('span');
+      ankiPair.className = 'cs-tool-pair';
+      ankiPair.appendChild(ankiModeSel);
+      ankiPair.appendChild(btnAnki);
+      researchDock.appendChild(ankiPair);
 
       var scholarApi = window.ChatSavorScholar || null;
       if (scholarApi) {
@@ -2080,17 +2104,31 @@ window.ChatSavorCore = (function() {
           copyWithFeedback(btnCleanCopy, function() { return window.ChatSavorMarkdown.copyText(res.text); });
           copyStatus.textContent = '✅ 已按「' + notePresetSel.value + '」预设纯净复制（去除 ' + res.removedLines + ' 行套话）。';
         });
-        researchDock.appendChild(notePresetSel);
-        researchDock.appendChild(btnCleanCopy);
+        var cleanCopyPair = document.createElement('span');
+        cleanCopyPair.className = 'cs-tool-pair';
+        cleanCopyPair.appendChild(notePresetSel);
+        cleanCopyPair.appendChild(btnCleanCopy);
+        researchDock.appendChild(cleanCopyPair);
       }
     }
 
     modal.appendChild(header); modal.appendChild(tabs);
     if (formulas.length || unconverted) modal.appendChild(compatibility);
     modal.appendChild(body); modal.appendChild(threadPanel); modal.appendChild(copyStatus);
-    if (structuredApi) modal.appendChild(structuredDock);
-    if (researchDock) modal.appendChild(researchDock);
     modal.appendChild(footer);
+    if (structuredApi || researchDock) {
+      var moreTools = document.createElement('details');
+      moreTools.className = 'cs-more-tools';
+      var moreSummary = document.createElement('summary');
+      moreSummary.textContent = '更多导出与工具（公众号 · 分发 · 电子书 · PPT · Anki · 学术引用 · 纯净复制）';
+      var moreBody = document.createElement('div');
+      moreBody.className = 'cs-more-tools-body';
+      if (structuredApi) moreBody.appendChild(structuredDock);
+      if (researchDock) moreBody.appendChild(researchDock);
+      moreTools.appendChild(moreSummary);
+      moreTools.appendChild(moreBody);
+      modal.appendChild(moreTools);
+    }
     overlay.appendChild(modal); shadow.appendChild(overlay);
 
     var closeModal = function() {
