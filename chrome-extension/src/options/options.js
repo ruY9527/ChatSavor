@@ -575,7 +575,18 @@
   function updateCollectionBar(count) {
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
-    if (label) label.textContent = '已勾选 ' + selected + ' 条';
+    if (label) {
+      if (selected > 0) {
+        var pickedNow = collectSelection(currentRecords);
+        var totalChars = pickedNow.reduce(function(sum, item) {
+          return sum + String(item && item.markdown || '').length;
+        }, 0);
+        var mins = totalChars > 0 ? Math.max(1, Math.round(totalChars / 400)) : 0;
+        label.textContent = '已勾选 ' + selected + ' 条 · ' + totalChars + ' 字' + (mins ? '（约 ' + mins + ' 分钟）' : '');
+      } else {
+        label.textContent = '已勾选 0 条';
+      }
+    }
     ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionJsonl', 'collectionCsv', 'collectionAddTag', 'collectionRemoveTag', 'collectionReadStatus', 'collectionDelete', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
@@ -777,6 +788,13 @@
           return st === readStatusFilter;
         });
       }
+      var sortMode = $('historySort') ? $('historySort').value : 'newest';
+      records = (records || []).slice().sort(function(a, b) {
+        if (sortMode === 'oldest') return String(a.time || '').localeCompare(String(b.time || ''));
+        if (sortMode === 'longest') return String(b.markdown || '').length - String(a.markdown || '').length;
+        if (sortMode === 'title') return String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN');
+        return String(b.time || '').localeCompare(String(a.time || ''));
+      });
       currentRecords = records;
       platformOptions(rawRecords);
       if (globalThis.ChatSavorLocalRag && $('readProgressBadge')) {
@@ -1007,6 +1025,7 @@
   if ($('historyPlatform')) $('historyPlatform').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyContentType')) $('historyContentType').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyCodeLang')) $('historyCodeLang').addEventListener('change', function() { renderHistory($('historySearch').value); });
+  if ($('historySort')) $('historySort').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('historyTag')) $('historyTag').addEventListener('input', function() { renderHistory($('historySearch').value); });
   if ($('historyStarred')) $('historyStarred').addEventListener('change', function() { renderHistory($('historySearch').value); });
   if ($('ragReadStatusFilter')) $('ragReadStatusFilter').addEventListener('change', function() { renderHistory($('historySearch').value); });

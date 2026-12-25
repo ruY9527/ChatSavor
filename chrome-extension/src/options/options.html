@@ -352,6 +352,12 @@
         <select id="historyPlatform"><option value="">全部平台</option></select>
         <select id="historyContentType"><option value="">全部内容</option><option value="code">含代码</option><option value="math">含公式</option><option value="image">含图片</option></select>
         <select id="historyCodeLang"><option value="">全部代码语言</option></select>
+        <select id="historySort" aria-label="排序方式" style="max-width:130px;">
+          <option value="newest">最新优先</option>
+          <option value="oldest">最早优先</option>
+          <option value="longest">字数最多</option>
+          <option value="title">标题序</option>
+        </select>
         <input type="text" id="historyTag" placeholder="按标签过滤">
         <label class="history-toggle"><input type="checkbox" id="historyStarred"> 仅看星标</label>
         <button id="dedupeHistory" class="btn secondary">清理重复快照</button>

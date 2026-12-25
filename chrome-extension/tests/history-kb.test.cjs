@@ -440,7 +440,7 @@ test('P5-D4 options collection bar activates on selection and exports .md/.zip',
   assert.equal(checks.length, 3);
   checks[0].checked = true; checks[0].dispatchEvent(new w.Event('change'));
   checks[1].checked = true; checks[1].dispatchEvent(new w.Event('change'));
-  assert.equal(document.getElementById('historySelectedCount').textContent, '已勾选 2 条');
+  assert.match(document.getElementById('historySelectedCount').textContent, /^已勾选 2 条 · \d+ 字（约 \d+ 分钟）$/);
   assert.equal(document.getElementById('collectionMd').disabled, false);
   document.getElementById('collectionMd').click();
   await flush(18);
