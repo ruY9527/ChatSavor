@@ -168,7 +168,13 @@
     '.cs-cmd-list{max-height:260px;overflow-y:auto;padding:6px;}',
     '.cs-cmd-item{display:flex;align-items:center;justify-content:space-between;width:100%;border:none;background:transparent;color:var(--cs-text-secondary);padding:8px 10px;border-radius:7px;font-size:12.5px;text-align:left;cursor:pointer;}',
     '.cs-cmd-item.is-active,.cs-cmd-item:hover{background:var(--cs-accent-soft);color:var(--cs-accent);}',
+    '.cs-cmd-tag{font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--cs-surface-2);color:var(--cs-muted);margin-left:8px;flex:none;}',
     '.cs-cmd-empty{padding:14px;text-align:center;font-size:12px;color:var(--cs-muted);}',
+    '.cmd-trigger-btn{height:26px;padding:0 7px;border-radius:7px;border:1px solid var(--cs-border);background:var(--cs-bg);color:var(--cs-muted);font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:3px;transition:all 140ms ease;}',
+    '.cmd-trigger-btn:hover{border-color:var(--cs-accent);color:var(--cs-accent);background:var(--cs-accent-soft);}',
+    '.preflight-badge{margin-left:auto;font-size:11px;color:var(--cs-muted);padding:2px 8px;border-radius:999px;background:var(--cs-bg);border:1px solid var(--cs-border);font-variant-numeric:tabular-nums;white-space:nowrap;}',
+    '.preflight-badge.is-warn{color:#b45309;border-color:#f59e0b;background:#fef3c7;cursor:pointer;}',
+    '.modal.dark .preflight-badge.is-warn{color:#fbbf24;border-color:#f59e0b;background:rgba(245,158,11,0.16);}',
   ].join('\n');
 
   function getModalCss() {

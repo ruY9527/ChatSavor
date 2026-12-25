@@ -100,15 +100,26 @@
     };
   }
 
-  function openCommandPalette(modalEl) {
+  function openCommandPalette(modalEl, options) {
     if (!modalEl) return null;
+    options = options || {};
     var existing = modalEl.querySelector('.cs-cmd-overlay');
     if (existing) { existing.remove(); return null; }
 
+    var recentLabels = Array.isArray(options.recentLabels) ? options.recentLabels : [];
+    var onRun = typeof options.onRun === 'function' ? options.onRun : null;
+    var recentTag = (window.ChatSavorI18n && window.ChatSavorI18n.getLang() === 'en') ? 'Recent' : '最近';
+
     var buttons = Array.from(modalEl.querySelectorAll('.modal-footer button, .structured-dock button, .research-dock button'))
       .filter(function(btn) { return !btn.disabled && btn.textContent && btn.textContent.trim(); });
-    var commands = buttons.map(function(btn) {
-      return { label: btn.textContent.trim().replace(/\s+/g, ' '), el: btn };
+    var rawCommands = buttons.map(function(btn) {
+      var label = btn.textContent.trim().replace(/\s+/g, ' ');
+      return { label: label, el: btn, recentIndex: recentLabels.indexOf(label) };
+    });
+    var commands = rawCommands.slice().sort(function(a, b) {
+      var ar = a.recentIndex >= 0 ? a.recentIndex : 999;
+      var br = b.recentIndex >= 0 ? b.recentIndex : 999;
+      return ar - br;
     });
 
     var wrap = document.createElement('div');
@@ -132,6 +143,12 @@
     var activeIdx = 0;
 
     function close() { wrap.remove(); }
+    function execute(cmd) {
+      if (!cmd) return;
+      if (onRun) { try { onRun(cmd.label); } catch (ignored) {} }
+      close();
+      cmd.el.click();
+    }
     function render() {
       list.innerHTML = '';
       if (!filtered.length) {
@@ -147,8 +164,16 @@
         var item = document.createElement('button');
         item.type = 'button';
         item.className = 'cs-cmd-item' + (i === activeIdx ? ' is-active' : '');
-        item.textContent = cmd.label;
-        item.addEventListener('click', function() { close(); cmd.el.click(); });
+        var nameSpan = document.createElement('span');
+        nameSpan.textContent = cmd.label;
+        item.appendChild(nameSpan);
+        if (cmd.recentIndex >= 0) {
+          var tag = document.createElement('span');
+          tag.className = 'cs-cmd-tag';
+          tag.textContent = recentTag;
+          item.appendChild(tag);
+        }
+        item.addEventListener('click', function() { execute(cmd); });
         list.appendChild(item);
       });
     }
@@ -165,9 +190,7 @@
       else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx--; render(); }
       else if (e.key === 'Enter' && filtered[activeIdx]) {
         e.preventDefault();
-        var target = filtered[activeIdx];
-        close();
-        target.el.click();
+        execute(filtered[activeIdx]);
       }
     });
     wrap.addEventListener('click', function(e) { if (e.target === wrap) close(); });

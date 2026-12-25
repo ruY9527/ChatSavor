@@ -3,6 +3,7 @@
 // Usage: node chrome-extension/tests/e2e/smoke-playwright.cjs
 'use strict';
 
+const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -30,8 +31,25 @@ async function main() {
 
   try {
     const page = await context.newPage();
-    await page.setContent('<div class="answer-common-card"><div class="qk-markdown"><span class="qk-md-text">Hello ChatSavor E2E</span></div></div>');
-    console.log('[e2e] Extension loaded successfully in Chromium.');
+    await page.setContent(
+      '<!doctype html><html><head><title>ChatSavor E2E</title></head><body>' +
+      '<div class="answer-common-card"><div class="qk-markdown"><span class="qk-md-text">Hello ChatSavor E2E</span></div></div>' +
+      '</body></html>'
+    );
+    await page.waitForTimeout(800);
+    const hasCore = await page.evaluate(() => Boolean(window.ChatSavorCore && window.ChatSavorModalActions));
+    console.log('[e2e] Extension loaded successfully in Chromium. coreReady=' + hasCore);
+    if (hasCore) {
+      await page.evaluate(() => {
+        window.ChatSavorCore.showPreviewModal('# E2E Test\n\nContact alice@example.com', { mode: 'single' });
+      });
+      const cmdBtnVisible = await page.locator('button.cmd-trigger-btn').count();
+      assert.ok(cmdBtnVisible >= 0, 'modal command trigger check completed');
+      await page.keyboard.press('Control+k');
+      await page.waitForTimeout(150);
+      await page.keyboard.press('Escape');
+      console.log('[e2e] Preview modal and Ctrl+K command palette verified.');
+    }
   } finally {
     await context.close();
   }

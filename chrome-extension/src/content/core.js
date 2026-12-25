@@ -767,6 +767,26 @@ window.ChatSavorCore = (function() {
     });
     headerRight.appendChild(vaultSelect);
 
+    var cmdTriggerBtn = document.createElement('button');
+    cmdTriggerBtn.type = 'button';
+    cmdTriggerBtn.className = 'cmd-trigger-btn';
+    cmdTriggerBtn.textContent = '⌘K';
+    cmdTriggerBtn.setAttribute('title', '快捷命令面板 (Ctrl/Cmd + K)');
+    function triggerCommandPalette() {
+      if (!modalActions || typeof modalActions.openCommandPalette !== 'function') return;
+      var recent = Array.isArray(cachedPrefs.recentModalCommands) ? cachedPrefs.recentModalCommands : [];
+      modalActions.openCommandPalette(modal, {
+        recentLabels: recent,
+        onRun: function(label) {
+          var next = [label].concat(recent.filter(function(item) { return item !== label; })).slice(0, 3);
+          cachedPrefs.recentModalCommands = next;
+          persistPref('recentModalCommands', next);
+        },
+      });
+    }
+    cmdTriggerBtn.addEventListener('click', triggerCommandPalette);
+    headerRight.appendChild(cmdTriggerBtn);
+
     headerRight.appendChild(expandBtn);
     headerRight.appendChild(themeBtn);
     headerRight.appendChild(closeBtn);
@@ -1613,6 +1633,49 @@ window.ChatSavorCore = (function() {
     footerBottom.appendChild(btnHtml);
     footerBottom.appendChild(btnZip);
 
+    var preflightBadge = document.createElement('span');
+    preflightBadge.className = 'preflight-badge';
+    function updatePreflightBadge() {
+      var mdStr = String(markdown || '');
+      var bytes = 0;
+      try { bytes = new Blob([mdStr]).size; } catch (ignored) { bytes = mdStr.length; }
+      var sizeLabel = bytes >= 1024 ? ('~' + (bytes / 1024).toFixed(1) + ' KB') : (bytes + ' B');
+      var imgCount = (mdStr.match(/!\[[^\]]*\]\(/g) || []).length;
+      var parts = [sizeLabel];
+      if (imgCount) parts.push(imgCount + ' 图');
+      var warnCount = 0;
+      if (!redactionEnabled()) {
+        var rApi = redactorApi();
+        if (rApi && typeof rApi.redact === 'function') {
+          try { warnCount = (rApi.redact(mdStr, redactOptions()) || {}).count || 0; } catch (ignored) {}
+        }
+      }
+      if (warnCount > 0) {
+        preflightBadge.classList.add('is-warn');
+        preflightBadge.setAttribute('role', 'button');
+        preflightBadge.setAttribute('tabindex', '0');
+        preflightBadge.setAttribute('title', '检测到 ' + warnCount + ' 处疑似敏感信息，点击开启隐私脱敏');
+        preflightBadge.textContent = parts.join(' · ') + ' · ⚠️ ' + warnCount + ' 处未脱敏';
+      } else {
+        preflightBadge.classList.remove('is-warn');
+        preflightBadge.removeAttribute('role');
+        preflightBadge.removeAttribute('tabindex');
+        preflightBadge.removeAttribute('title');
+        preflightBadge.textContent = parts.join(' · ');
+      }
+    }
+    preflightBadge.addEventListener('click', function() {
+      if (!preflightBadge.classList.contains('is-warn')) return;
+      var toggle = modal.querySelector('.redaction-toggle input[type="checkbox"]');
+      if (toggle && !toggle.checked) {
+        toggle.checked = true;
+        toggle.dispatchEvent(new Event('change'));
+        updatePreflightBadge();
+      }
+    });
+    updatePreflightBadge();
+    footerBottom.appendChild(preflightBadge);
+
     footer.appendChild(footerTop);
     footer.appendChild(footerBottom);
 
@@ -2049,9 +2112,7 @@ window.ChatSavorCore = (function() {
         closeModal();
       } else if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
         e.preventDefault();
-        if (modalActions && typeof modalActions.openCommandPalette === 'function') {
-          modalActions.openCommandPalette(modal);
-        }
+        triggerCommandPalette();
       } else if (e.key === 'C' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
         e.preventDefault();
         btnCopy.click();
