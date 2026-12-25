@@ -1209,7 +1209,7 @@
     if (!container) return;
     container.innerHTML = '';
     var policyRules = Array.isArray(prefs.redactionPolicyRules) ? prefs.redactionPolicyRules : [];
-    function appendSection(title, items, onDelete) {
+    function appendSection(title, items, onDelete, onShare) {
       var head = document.createElement('div');
       head.style.cssText = 'font-weight:600;color:var(--cs-text);margin:8px 0 4px;';
       head.textContent = title + ' (' + items.length + ')';
@@ -1227,14 +1227,26 @@
         var label = document.createElement('span');
         label.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cs-text);';
         label.textContent = (item && (item.name || item.hostPattern)) || ('规则 #' + (idx + 1));
+        var actionsWrap = document.createElement('div');
+        actionsWrap.style.cssText = 'display:flex;gap:4px;flex:none;';
+        if (onShare) {
+          var shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.className = 'btn secondary';
+          shareBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+          shareBtn.textContent = '分享';
+          shareBtn.addEventListener('click', function() { onShare(item); });
+          actionsWrap.appendChild(shareBtn);
+        }
         var del = document.createElement('button');
         del.type = 'button';
         del.className = 'btn secondary';
         del.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
         del.textContent = '删除';
         del.addEventListener('click', function() { onDelete(idx); });
+        actionsWrap.appendChild(del);
         row.appendChild(label);
-        row.appendChild(del);
+        row.appendChild(actionsWrap);
         container.appendChild(row);
       });
     }
@@ -1257,6 +1269,23 @@
             renderEcoPackRules();
             setEcoStatus('已移除站点规则。', false);
           });
+        }, function(item) {
+          var ecoApi = globalThis.ChatSavorEcoPack;
+          if (!ecoApi || !item) return;
+          var built = ecoApi.exportPack({
+            name: '站点规则_' + (item.hostPattern || 'custom'),
+            description: '导出的单条站点适配规则',
+            siteRules: [item]
+          });
+          if (!built.ok) { setEcoStatus('分享导出失败：' + built.errors.join('；'), true); return; }
+          var blob = new Blob([built.json], { type: 'application/json;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = built.filename;
+          a.click();
+          setTimeout(function() { try { URL.revokeObjectURL(url); } catch (ignored) {} }, 1000);
+          setEcoStatus('已导出分享包：' + built.filename, false);
         });
       });
     } catch (ignored) {}
@@ -1462,6 +1491,23 @@
       });
     });
 
+    if ($('buildTimelineBtn')) $('buildTimelineBtn').addEventListener('click', function() {
+      var tlApi = globalThis.ChatSavorTimeline;
+      var box = $('ragSearchResults');
+      var topic = ($('ragSearchInput') && $('ragSearchInput').value || '').trim();
+      if (!tlApi || !box) return;
+      var db = globalThis.ChatSavorHistoryDB;
+      var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
+      Promise.resolve(loader).then(function(records) {
+        var tl = tlApi.buildEvolutionTimeline(topic, records || [], { limit: 12 });
+        box.innerHTML = '';
+        var pre = document.createElement('pre');
+        pre.style.cssText = 'white-space:pre-wrap;word-break:break-word;margin:0;padding:8px 10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-surface,#f8fafc);color:var(--cs-text);max-height:240px;overflow:auto;';
+        pre.textContent = tlApi.formatTimelineMarkdown(tl);
+        box.appendChild(pre);
+      });
+    });
+
     if ($('ragSearchBtn')) $('ragSearchBtn').addEventListener('click', function() {
       var rag = globalThis.ChatSavorLocalRag;
       var box = $('ragSearchResults');
@@ -1473,7 +1519,8 @@
       Promise.resolve(loader).then(function(records) {
         var prog = rag.summarizeReadProgress(records || []);
         if ($('readProgressBadge')) $('readProgressBadge').textContent = '已掌握 ' + prog.mastered + ' / ' + prog.total + ' (' + prog.percent + '%)';
-        var hits = rag.searchBm25(q, records || [], { limit: 5 });
+        var statusFilter = ($('ragReadStatusFilter') && $('ragReadStatusFilter').value) || '';
+        var hits = rag.searchBm25(q, records || [], { limit: 5, readStatus: statusFilter });
         box.innerHTML = '';
         if (!hits.length) { box.textContent = '未命中相关历史记录。'; return; }
         hits.forEach(function(h) {
