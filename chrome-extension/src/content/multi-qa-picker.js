@@ -430,7 +430,7 @@
     // The shared DOM traverser already prunes this UI marker, including its shadow
     // tree. Reuse that exclusion contract without modifying any shared scanner.
     state.host = el('div', 'ai-saver-multiqa-host ai-saver-launcher-host');
-    state.host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:auto;';
+    state.host.style.cssText = 'position:fixed;inset:0;z-index:2147483642;pointer-events:auto;';
     var shadow = state.host.attachShadow({ mode: 'open' });
     shadow.appendChild(el('style', '', css));
     var overlay = el('div', 'overlay');

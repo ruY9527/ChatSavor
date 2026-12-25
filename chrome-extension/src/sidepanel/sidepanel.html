@@ -164,16 +164,21 @@
       <div class="sp-export-btns">
         <button id="sp-export-copy" class="sp-exp-btn sp-exp-primary" data-i18n="sidepanelExportCopy">📋 复制报告</button>
         <button id="sp-export-md" class="sp-exp-btn">.md</button>
-        <button id="sp-export-docx" class="sp-exp-btn">.docx</button>
-        <button id="sp-export-pptx" class="sp-exp-btn">.pptx</button>
-        <button id="sp-export-wechat" class="sp-exp-btn">公众号</button>
-        <select id="sp-social-platform" class="sp-select sp-social-select" aria-label="分发平台"><option value="zhihu">知乎</option><option value="juejin">掘金</option><option value="csdn">CSDN</option><option value="x">X Thread</option></select>
-        <button id="sp-export-social" class="sp-exp-btn">分发</button>
-        <button id="sp-export-pdf" class="sp-exp-btn">PDF</button>
-        <button id="sp-export-slides" class="sp-exp-btn">幻灯片</button>
         <button id="sp-export-card" class="sp-exp-btn">长图</button>
         <button id="sp-export-vault" class="sp-exp-btn" data-i18n="sidepanelExportVault">存本地库</button>
       </div>
+      <details id="sp-more-exports" class="sp-more-exports">
+        <summary>更多导出与分发 ▾</summary>
+        <div class="sp-export-btns sp-more-exports-grid">
+          <button id="sp-export-docx" class="sp-exp-btn">.docx</button>
+          <button id="sp-export-pptx" class="sp-exp-btn">.pptx</button>
+          <button id="sp-export-wechat" class="sp-exp-btn">公众号</button>
+          <button id="sp-export-pdf" class="sp-exp-btn">PDF</button>
+          <button id="sp-export-slides" class="sp-exp-btn">幻灯片</button>
+          <select id="sp-social-platform" class="sp-select sp-social-select" aria-label="分发平台"><option value="zhihu">知乎</option><option value="juejin">掘金</option><option value="csdn">CSDN</option><option value="x">X Thread</option></select>
+          <button id="sp-export-social" class="sp-exp-btn">分发</button>
+        </div>
+      </details>
     </footer>
   </div>
 

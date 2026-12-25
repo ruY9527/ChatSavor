@@ -15,6 +15,7 @@
     ],
     turnSelectors: ['[data-role="assistant"]', '[class*="assistant-message"]', '.response-message-content'],
     userSelector: USER_SELECTOR,
+    stopSelectors: ['[data-testid="stop-button"]', '[class*="stop-button"]', 'button[aria-label*="Stop"]', 'button[aria-label*="停止"]'],
     minTextLength: 2,
     isLikelyResponse: function (el) {
       if (el.querySelector(USER_SELECTOR)) return false;

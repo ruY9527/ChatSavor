@@ -564,13 +564,13 @@ window.ChatSavorCore = (function() {
 
     var host = document.createElement('div');
     host.className = 'ai-saver-modal-host';
-    host.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:auto;';
+    host.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:2147483640;pointer-events:auto;';
     var shadow = host.attachShadow({ mode: 'open' });
 
     var style = document.createElement('style');
     style.textContent = [
       ':host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif}',
-      '.overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:2147483647}',
+      '.overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:2147483640}',
       '.modal{background:#fff;border-radius:12px;width:720px;max-width:90vw;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}',
       '.modal-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;flex-shrink:0}',
       '.modal-header h2{font-size:15px;font-weight:600;margin:0}',

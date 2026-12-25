@@ -608,7 +608,7 @@
     var host = document.createElement('div');
     host.className = POPOVER_CLASS;
     host.setAttribute('data-role', role);
-    host.style.cssText = 'position:fixed;z-index:2147483645;left:0;top:0;pointer-events:auto;';
+    host.style.cssText = 'position:fixed;z-index:2147483635;left:0;top:0;pointer-events:auto;';
     var shadow = host.attachShadow({ mode: 'open' });
     var style = document.createElement('style');
     style.textContent = POPOVER_CSS;

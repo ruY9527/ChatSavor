@@ -1469,7 +1469,7 @@
     if (host) return false;
     Array.from(document.querySelectorAll('.' + HOST_CLASS)).forEach(function (node) { node.remove(); });
     host = el('div', HOST_CLASS);
-    host.style.cssText = 'position:fixed;z-index:2147483640;right:0;top:50%;transform:translateY(-50%);pointer-events:none;width:max-content;max-width:calc(100vw - 8px);';
+    host.style.cssText = 'position:fixed;z-index:2147483630;right:0;top:50%;transform:translateY(-50%);pointer-events:none;width:max-content;max-width:calc(100vw - 8px);';
     shadow = host.attachShadow({ mode: 'open' });
     refs = buildSkeleton();
     (document.body || document.documentElement).appendChild(host);

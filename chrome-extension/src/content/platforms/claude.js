@@ -15,6 +15,7 @@
     ],
     turnSelectors: ['.font-claude-message', '[data-role="assistant"]', '[class*="assistant"]'],
     userSelector: USER_SELECTOR,
+    stopSelectors: ['[data-testid="stop-button"]', 'button[aria-label*="Stop" i]'],
     streamingSelector: '[data-is-streaming="true"]',
     minTextLength: 2,
     extractReply: function (el, ctx) {

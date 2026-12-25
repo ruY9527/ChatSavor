@@ -32,6 +32,7 @@
       '.chat-page [data-role="assistant"]',
     ],
     userSelector: '.is-self, .segment-user, .chat-content-item-user, [data-role="user"], [data-testid*="user"]',
+    stopSelectors: ['[data-testid="stop-button"]', '[class*="stop-btn"]', 'button[aria-label*="停止"]'],
     extractThinking: function (el) {
       var scope = el.closest('.chat-content-item-assistant') || el;
       var node = scope.querySelector ? scope.querySelector('[class*="thinking"], [class*="reasoning"], .ds-thinking-content') : null;

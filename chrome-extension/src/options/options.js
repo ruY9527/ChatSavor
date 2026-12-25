@@ -1084,17 +1084,68 @@
     }).catch(function(error) { message('新增失败：' + (error && error.message || error)); });
   });
 
+  function openInlinePrompt(title, defaultValue, onConfirm) {
+    var existing = document.getElementById('cs-inline-prompt-overlay');
+    if (existing) existing.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'cs-inline-prompt-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var box = document.createElement('div');
+    box.style.cssText = 'width:100%;max-width:360px;background:var(--cs-surface,#fff);color:var(--cs-text,#0f172a);border:1px solid var(--cs-border,#e2e8f0);border-radius:12px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.22);';
+    var heading = document.createElement('div');
+    heading.style.cssText = 'font-size:14px;font-weight:600;margin-bottom:10px;';
+    heading.textContent = title;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.value = defaultValue || '';
+    input.style.cssText = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--cs-border,#cbd5e1);border-radius:8px;font-size:13px;background:var(--cs-bg,#fff);color:var(--cs-text,#0f172a);margin-bottom:12px;';
+    var actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn secondary';
+    cancelBtn.textContent = '取消';
+    var okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'btn';
+    okBtn.textContent = '确定';
+    function cleanup() { overlay.remove(); }
+    function submit() {
+      var val = (input.value || '').trim();
+      if (!val) { input.focus(); return; }
+      cleanup();
+      onConfirm(val);
+    }
+    cancelBtn.addEventListener('click', cleanup);
+    okBtn.addEventListener('click', submit);
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); cleanup(); }
+    });
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) cleanup(); });
+    actions.appendChild(cancelBtn);
+    actions.appendChild(okBtn);
+    box.appendChild(heading);
+    box.appendChild(input);
+    box.appendChild(actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    input.focus();
+    input.select();
+  }
+
   if ($('savePreset')) $('savePreset').addEventListener('click', function() {
     var presets = globalThis.ChatSavorPresets;
     if (!presets) { message('预设模块未加载。'); return; }
-    var name = window.prompt('为当前偏好命名（例如「我的周报模板」）', '自定义预设 ' + new Date().toISOString().slice(0, 10));
-    if (!name) return;
-    var current = Object.assign({}, prefs, collectTemplatePrefs());
-    var profile = { id: 'custom_' + Date.now(), name: name, description: '自定义导出预设', prefs: presets.presetPatch({ prefs: current }) };
-    Promise.resolve(presets.listProfiles()).then(function(list) {
-      var custom = (list || []).filter(function(x) { return !x.builtin; });
-      custom.push(profile);
-      presets.saveCustomProfiles(custom, function() { renderPresets(); message('已保存预设：' + name); });
+    var defaultName = '自定义预设 ' + new Date().toISOString().slice(0, 10);
+    openInlinePrompt('为当前偏好命名（例如「我的周报模板」）', defaultName, function(name) {
+      var current = Object.assign({}, prefs, collectTemplatePrefs());
+      var profile = { id: 'custom_' + Date.now(), name: name, description: '自定义导出预设', prefs: presets.presetPatch({ prefs: current }) };
+      Promise.resolve(presets.listProfiles()).then(function(list) {
+        var custom = (list || []).filter(function(x) { return !x.builtin; });
+        custom.push(profile);
+        presets.saveCustomProfiles(custom, function() { renderPresets(); message('已保存预设：' + name); });
+      });
     });
   });
 
@@ -1137,6 +1188,7 @@
           writes.customRules = merged;
           chrome.storage.local.set(writes, function() {
             loadPrefs();
+            renderEcoPackRules();
             setEcoStatus('已应用生态包「' + pack.name + '」', false);
             message('已应用生态包：' + pack.name);
           });
@@ -1146,9 +1198,68 @@
     }
     chrome.storage.local.set(writes, function() {
       loadPrefs();
+      renderEcoPackRules();
       setEcoStatus('已应用生态包「' + pack.name + '」', false);
       message('已应用生态包：' + pack.name);
     });
+  }
+
+  function renderEcoPackRules() {
+    var container = $('ecoPackRulesView');
+    if (!container) return;
+    container.innerHTML = '';
+    var policyRules = Array.isArray(prefs.redactionPolicyRules) ? prefs.redactionPolicyRules : [];
+    function appendSection(title, items, onDelete) {
+      var head = document.createElement('div');
+      head.style.cssText = 'font-weight:600;color:var(--cs-text);margin:8px 0 4px;';
+      head.textContent = title + ' (' + items.length + ')';
+      container.appendChild(head);
+      if (!items.length) {
+        var empty = document.createElement('div');
+        empty.style.cssText = 'font-size:12px;color:var(--cs-muted);padding:2px 0 4px;';
+        empty.textContent = '暂无规则';
+        container.appendChild(empty);
+        return;
+      }
+      items.forEach(function(item, idx) {
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 8px;border:1px solid var(--cs-border);border-radius:6px;margin-bottom:4px;background:var(--cs-surface,#f8fafc);';
+        var label = document.createElement('span');
+        label.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cs-text);';
+        label.textContent = (item && (item.name || item.hostPattern)) || ('规则 #' + (idx + 1));
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn secondary';
+        del.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+        del.textContent = '删除';
+        del.addEventListener('click', function() { onDelete(idx); });
+        row.appendChild(label);
+        row.appendChild(del);
+        container.appendChild(row);
+      });
+    }
+    appendSection('团队脱敏合规规则', policyRules, function(idx) {
+      var next = policyRules.slice();
+      next.splice(idx, 1);
+      prefs.redactionPolicyRules = next;
+      chrome.storage.local.set({ prefs: prefs }, function() {
+        renderEcoPackRules();
+        setEcoStatus('已移除脱敏合规规则。', false);
+      });
+    });
+    try {
+      chrome.storage.local.get(['customRules'], function(res) {
+        var siteRules = Array.isArray(res && res.customRules) ? res.customRules : [];
+        appendSection('自定义站点规则', siteRules, function(idx) {
+          var next = siteRules.slice();
+          next.splice(idx, 1);
+          chrome.storage.local.set({ customRules: next }, function() {
+            renderEcoPackRules();
+            setEcoStatus('已移除站点规则。', false);
+          });
+        });
+      });
+    } catch (ignored) {}
   }
 
   function initEcoPackAndCompat() {
@@ -1157,6 +1268,7 @@
     if (compat && hintEl) {
       hintEl.textContent = compat.getVaultCapabilityHint();
     }
+    renderEcoPackRules();
     var eco = globalThis.ChatSavorEcoPack;
     var sel = $('ecoPackPreset');
     if (eco && sel) {
@@ -1217,5 +1329,5 @@
   loadPrefs();
   renderHistory('');
   initEcoPackAndCompat();
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject };
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
 })();

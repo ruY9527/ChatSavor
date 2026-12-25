@@ -15,6 +15,7 @@
     ],
     turnSelectors: ['[class*="answer"]', '[class*="Answer"]', '[data-role="assistant"]'],
     userSelector: '[data-role="user"], [data-message-author-role="user"], [class*="user-message"], [class*="question"]',
+    stopSelectors: ['[data-testid="stop-button"]', 'button[aria-label*="Stop"]', 'button[aria-label*="stop"]'],
     minTextLength: 2,
     isLikelyResponse: function (el) {
       if (el.querySelector('.ai-saver-host')) return false;

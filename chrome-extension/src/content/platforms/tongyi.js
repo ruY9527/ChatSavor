@@ -22,6 +22,7 @@
     ],
     turnSelectors: ['.answer-common-card', '[class*="message-card"]', '[data-role="assistant"]', '[class*="answerItem"]', '[class*="assistant"]'],
     userSelector: USER_SELECTOR,
+    stopSelectors: ['[data-testid="stop-button"]', '[class*="stopBtn"]', 'button[aria-label*="停止"]'],
     minTextLength: 2,
     isLikelyResponse: function (el) {
       if (el.querySelector(USER_SELECTOR)) return false;

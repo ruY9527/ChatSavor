@@ -897,17 +897,68 @@
       });
     }
 
+    function openInlinePrompt(title, defaultValue, onConfirm) {
+      var existing = document.getElementById('sp-inline-prompt-overlay');
+      if (existing) existing.remove();
+      var overlay = document.createElement('div');
+      overlay.id = 'sp-inline-prompt-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+      var box = document.createElement('div');
+      box.style.cssText = 'width:100%;max-width:300px;background:var(--sp-bg,#fff);color:var(--sp-text,#0f172a);border:1px solid var(--sp-border,#e2e8f0);border-radius:10px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);';
+      var heading = document.createElement('div');
+      heading.style.cssText = 'font-size:13px;font-weight:600;margin-bottom:8px;';
+      heading.textContent = title;
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.value = defaultValue || '';
+      input.style.cssText = 'width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--sp-border,#cbd5e1);border-radius:7px;font-size:12.5px;background:var(--sp-surface,#fff);color:var(--sp-text,#0f172a);margin-bottom:10px;';
+      var actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;';
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'sp-mini-btn';
+      cancelBtn.textContent = '取消';
+      var okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'sp-exp-btn sp-exp-primary';
+      okBtn.style.cssText = 'padding:4px 12px;font-size:12px;';
+      okBtn.textContent = '确定';
+      function cleanup() { overlay.remove(); }
+      function submit() {
+        var val = (input.value || '').trim();
+        if (!val) { input.focus(); return; }
+        cleanup();
+        onConfirm(val);
+      }
+      cancelBtn.addEventListener('click', cleanup);
+      okBtn.addEventListener('click', submit);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); submit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); cleanup(); }
+      });
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) cleanup(); });
+      actions.appendChild(cancelBtn);
+      actions.appendChild(okBtn);
+      box.appendChild(heading);
+      box.appendChild(input);
+      box.appendChild(actions);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+      input.focus();
+      input.select();
+    }
+
     var newBtn = $('sp-basket-new');
     if (newBtn) {
       newBtn.addEventListener('click', function () {
-        var name = typeof window.prompt === 'function' ? window.prompt('请输入新知识篮名称：', '新对比专题') : '新对比专题';
-        if (name === null) return;
-        store.createBasket(name).then(function (r) {
-          if (!r.ok) { showToast(r.error, 'error'); return; }
-          uiState.storeState = r.state;
-          uiState.platformFilter = '';
-          render();
-          showToast('✅ 已创建知识篮「' + r.basket.name + '」');
+        openInlinePrompt('请输入新知识篮名称', '新对比专题', function (name) {
+          store.createBasket(name).then(function (r) {
+            if (!r.ok) { showToast(r.error, 'error'); return; }
+            uiState.storeState = r.state;
+            uiState.platformFilter = '';
+            render();
+            showToast('✅ 已创建知识篮「' + r.basket.name + '」');
+          });
         });
       });
     }
@@ -917,12 +968,12 @@
       renameBtn.addEventListener('click', function () {
         var b = activeBasket();
         if (!b) return;
-        var next = typeof window.prompt === 'function' ? window.prompt('重命名当前知识篮：', b.name) : b.name;
-        if (!next || !next.trim()) return;
-        store.renameBasket(b.id, next.trim()).then(function (r) {
-          if (!r.ok) { showToast(r.error, 'error'); return; }
-          uiState.storeState = r.state;
-          render();
+        openInlinePrompt('重命名当前知识篮', b.name, function (next) {
+          store.renameBasket(b.id, next).then(function (r) {
+            if (!r.ok) { showToast(r.error, 'error'); return; }
+            uiState.storeState = r.state;
+            render();
+          });
         });
       });
     }

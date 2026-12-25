@@ -96,7 +96,7 @@
       var bar = document.createElement('div');
       bar.id = 'cs-handoff-toast';
       bar.setAttribute('role', 'status');
-      bar.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0f172a;color:#f8fafc;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.28);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:90vw;';
+      bar.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483644;display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0f172a;color:#f8fafc;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.28);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:90vw;';
       var span = document.createElement('span');
       span.textContent = message;
       bar.appendChild(span);
