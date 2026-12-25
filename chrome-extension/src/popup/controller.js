@@ -182,10 +182,19 @@
   document.getElementById('copy-diagnostics').addEventListener('click', function() {
     run(async function() {
       try { await command('STATUS'); } catch (error) { lastError = cleanError(error); }
+      var isHttpTab = Boolean(tab && /^https?:\/\//.test(tab.url || ''));
       var host = null;
-      try { host = new URL(tab.url).hostname; } catch (ignored) {}
+      if (isHttpTab) {
+        try { host = new URL(tab.url).hostname; } catch (ignored) {}
+      }
       var report = { extensionVersion: manifest.version, host: host, page: lastStatus || null, frames: lastFrames, connectionError: lastError || null };
-      if (window.ChatSavorPlatformHealth && typeof window.ChatSavorPlatformHealth.inspect === 'function') {
+      if (!isHttpTab) {
+        report.health = {
+          status: 'unsupported-page',
+          host: null,
+          recommendation: '当前标签页不是 AI 对话网页（可能是浏览器设置页或扩展页），请先切换到 ChatGPT / Claude / DeepSeek / 千问等网页后再复制诊断。'
+        };
+      } else if (window.ChatSavorPlatformHealth && typeof window.ChatSavorPlatformHealth.inspect === 'function') {
         var pageInfo = lastStatus || {};
         report.health = window.ChatSavorPlatformHealth.inspect({
           url: host ? ('https://' + host + '/') : '',

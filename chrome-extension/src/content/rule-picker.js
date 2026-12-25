@@ -222,9 +222,11 @@
     if (!active) return;
     var state = active;
     active = null;
+    if (state.closeTimer) { clearTimeout(state.closeTimer); state.closeTimer = null; }
     document.removeEventListener('mousemove', state.onMove, true);
     document.removeEventListener('click', state.onClick, true);
     document.removeEventListener('keydown', state.onKey, true);
+    if (state.onScroll) document.removeEventListener('scroll', state.onScroll, true);
     try { state.host.remove(); } catch (ignored) {}
     if (state.onClose) { try { state.onClose(); } catch (ignored) {} }
     return state.result || null;
@@ -487,9 +489,9 @@
     shadow.appendChild(box);
     shadow.appendChild(panel);
 
-    var state = { host: host, mask: box, box: box, statusEl: statusEl, onClose: opts.onClose || null, hostPattern: location.hostname || '' };
+    var state = { host: host, mask: box, box: box, statusEl: statusEl, onClose: opts.onClose || null, hostPattern: location.hostname || '', captured: false, closeTimer: null };
     state.onMove = function (event) {
-      if (!active) return;
+      if (!active || state.captured) return;
       var path = event.composedPath ? event.composedPath() : [];
       if (path.indexOf(host) !== -1) return;
       var target = path.length ? path[0] : event.target;
@@ -508,25 +510,32 @@
       box.style.width = Math.max(0, rect.width) + 'px';
       box.style.height = Math.max(0, rect.height) + 'px';
     };
-    state.onClick = function (event) {
+    state.onScroll = function () {
       if (!active) return;
+      box.style.display = 'none';
+    };
+    state.onClick = function (event) {
+      if (!active || state.captured) return;
       var path = event.composedPath ? event.composedPath() : [];
       if (path.indexOf(host) !== -1) return;
       var target = path.length ? path[0] : event.target;
       if (!target || target === host) return;
       event.preventDefault();
       event.stopPropagation();
+      state.captured = true;
       var snapshot = captureDomStructure(target, 8);
       var json = JSON.stringify(snapshot, null, 2);
       var copyPromise = (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function')
         ? navigator.clipboard.writeText(json).then(function () { return true; }).catch(function () { return false; })
         : Promise.resolve(false);
       copyPromise.then(function (ok) {
+        if (!active || active !== state) return;
         statusEl.textContent = ok
           ? '已复制匿名 DOM 结构 JSON（不含正文），可直接发给开发者修复！'
-          : '采样完成但剪贴板写入失败，请按 F12 查看 Console 输出。';
-        if (!ok) console.log('[ChatSavor DOM Structure]', json);
-        setTimeout(close, ok ? 1600 : 2500);
+          : '采样完成但剪贴板写入失败，请重试或改用页面「站点规则拾取」。';
+        state.closeTimer = setTimeout(function () {
+          if (active === state) close();
+        }, ok ? 1600 : 2500);
       });
     };
     state.onKey = function (event) {
@@ -544,6 +553,7 @@
     document.addEventListener('mousemove', state.onMove, true);
     document.addEventListener('click', state.onClick, true);
     document.addEventListener('keydown', state.onKey, true);
+    document.addEventListener('scroll', state.onScroll, true);
     active = state;
     return { open: true, mode: 'inspect', hostPattern: state.hostPattern };
   }

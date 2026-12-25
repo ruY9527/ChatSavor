@@ -578,17 +578,23 @@ test('P3-F7 popup exposes the rule picker entry without disturbing the action gr
 test('P3-F8 inspect mode handles mousemove, copies anonymized DOM JSON and cleans up on Escape', async t => {
   const p = pickerPage(t, '<div class="answer-common-card"><div class="qk-markdown"><span class="qk-md-text">机密聊天正文不应该被采样</span></div></div>');
   let copied = '';
+  let writeCount = 0;
   Object.defineProperty(p.w.navigator, 'clipboard', {
     configurable: true,
-    value: { writeText: async text => { copied = text; } },
+    value: { writeText: async text => { writeCount += 1; copied = text; } },
   });
   const opened = p.picker.openInspectMode();
   assert.equal(opened.open, true);
   assert.equal(opened.mode, 'inspect');
   const target = p.document.querySelector('.qk-md-text');
   target.dispatchEvent(new p.w.MouseEvent('mousemove', { bubbles: true }));
+  const box = p.document.querySelector('.ai-saver-rulepicker-host').shadowRoot.querySelector('.cs-rp-box');
+  p.document.dispatchEvent(new p.w.Event('scroll', { bubbles: true }));
+  assert.equal(box.style.display, 'none', 'scroll hides fixed highlight box');
+  target.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
   target.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writeCount, 1, 'duplicate clicks during auto-close are ignored');
   const parsed = JSON.parse(copied);
   assert.equal(parsed.chain[0].tag, 'span');
   assert.equal(parsed.chain[1].className, 'qk-markdown');
