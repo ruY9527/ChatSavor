@@ -576,7 +576,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -589,12 +589,51 @@
     return Object.keys(selectedIds).map(function(id) { return byId[id]; }).filter(Boolean);
   }
 
+  function recordsToTurns(records) {
+    var turns = [];
+    (records || []).forEach(function(item) {
+      if (!item) return;
+      if (item.title) turns.push({ role: 'user', markdown: String(item.title) });
+      turns.push({ role: 'assistant', markdown: String(item.markdown || '') });
+    });
+    return turns;
+  }
+
   function exportCollection(kind) {
     fetchRecords(currentFilter(''), function(records) {
       var picked = collectSelection(records);
       if (!picked.length) { message('请先勾选至少一条记录。'); return; }
       var api2 = historyApi();
       var stamp = new Date().toISOString().slice(0, 10);
+      if (kind === 'chapter-md') {
+        var cs = globalThis.ChatSavorChapters;
+        if (!cs || typeof cs.splitIntoChapters !== 'function') { message('章节切分模块未加载。'); return; }
+        var chapters = cs.splitIntoChapters(recordsToTurns(picked));
+        var chapterMd = cs.renderChapteredMarkdown(chapters);
+        downloadBlob(new Blob([chapterMd], { type: 'text/markdown;charset=utf-8' }), 'ChatSavor_章节合集_' + stamp + '.md');
+        message('已按 ' + chapters.length + ' 个章节导出（.md）。');
+        return;
+      }
+      if (kind === 'podcast') {
+        var sb = globalThis.ChatSavorScriptBuilder;
+        if (!sb || typeof sb.toPodcastScript !== 'function') { message('口播稿模块未加载。'); return; }
+        var scriptMd = sb.toPodcastScript(recordsToTurns(picked));
+        downloadBlob(new Blob([scriptMd], { type: 'text/markdown;charset=utf-8' }), 'ChatSavor_口播稿_' + stamp + '.md');
+        message('已导出 ' + picked.length + ' 条记录为口播稿（.md）。');
+        return;
+      }
+      if (kind === 'srt' || kind === 'vtt') {
+        var sbSub = globalThis.ChatSavorScriptBuilder;
+        if (!sbSub || typeof sbSub.toSrtSubtitles !== 'function') { message('字幕模块未加载。'); return; }
+        var joined = picked.map(function(item) { return (item.title ? item.title + '。' : '') + (item.markdown || ''); }).join('\n\n');
+        var isVtt = kind === 'vtt' && typeof sbSub.toVttSubtitles === 'function';
+        var subText = isVtt ? sbSub.toVttSubtitles(joined) : sbSub.toSrtSubtitles(joined);
+        var ext = isVtt ? '.vtt' : '.srt';
+        var mime = isVtt ? 'text/vtt;charset=utf-8' : 'text/plain;charset=utf-8';
+        downloadBlob(new Blob([subText], { type: mime }), 'ChatSavor_字幕_' + stamp + ext);
+        message('已导出 ' + ext.toUpperCase().slice(1) + ' 字幕文件。');
+        return;
+      }
       if (kind === 'md') {
         var md = api2 && api2.composeCollectionMarkdown ? api2.composeCollectionMarkdown(picked) : picked.map(function(item) { return '# ' + item.title + '\n\n' + item.markdown; }).join('\n\n---\n\n');
         downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), 'ChatSavor_合集_' + stamp + '.md');
@@ -883,10 +922,14 @@
     else save('history', [], finish);
   });
   if ($('collectionMd')) $('collectionMd').addEventListener('click', function() { exportCollection('md'); });
+  if ($('collectionChapterMd')) $('collectionChapterMd').addEventListener('click', function() { exportCollection('chapter-md'); });
   if ($('collectionHtml')) $('collectionHtml').addEventListener('click', function() { exportCollection('html'); });
   if ($('collectionEpub')) $('collectionEpub').addEventListener('click', function() { exportCollection('epub'); });
   if ($('collectionZip')) $('collectionZip').addEventListener('click', function() { exportCollection('zip'); });
   if ($('collectionMoc')) $('collectionMoc').addEventListener('click', function() { exportCollection('moc'); });
+  if ($('collectionPodcast')) $('collectionPodcast').addEventListener('click', function() { exportCollection('podcast'); });
+  if ($('collectionSrt')) $('collectionSrt').addEventListener('click', function() { exportCollection('srt'); });
+  if ($('collectionVtt')) $('collectionVtt').addEventListener('click', function() { exportCollection('vtt'); });
   if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
 
   // ---------- 全量备份 / 恢复 ----------

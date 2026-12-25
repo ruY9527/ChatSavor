@@ -87,10 +87,28 @@
     return blocks.join('\n\n');
   }
 
+  function formatVttTime(totalSeconds) {
+    return formatSrtTime(totalSeconds).replace(',', '.');
+  }
+
+  function toVttSubtitles(text, options) {
+    var srt = toSrtSubtitles(text, options);
+    if (!srt) return 'WEBVTT';
+    var cues = srt.split('\n\n').map(function (block) {
+      var lines = block.split('\n');
+      if (lines.length < 2) return block;
+      var timeLine = lines[1].replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+      return [timeLine].concat(lines.slice(2)).join('\n');
+    });
+    return 'WEBVTT\n\n' + cues.join('\n\n');
+  }
+
   root.ChatSavorScriptBuilder = {
     stripMarkdownForSpeech: stripMarkdownForSpeech,
     formatSrtTime: formatSrtTime,
+    formatVttTime: formatVttTime,
     toPodcastScript: toPodcastScript,
-    toSrtSubtitles: toSrtSubtitles
+    toSrtSubtitles: toSrtSubtitles,
+    toVttSubtitles: toVttSubtitles
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
