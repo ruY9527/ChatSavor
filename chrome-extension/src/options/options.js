@@ -576,7 +576,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionReadStatus', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionAddTag', 'collectionReadStatus', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -730,6 +730,10 @@
       }
       currentRecords = records;
       platformOptions(rawRecords);
+      if (globalThis.ChatSavorLocalRag && $('readProgressBadge')) {
+        var progNow = globalThis.ChatSavorLocalRag.summarizeReadProgress(rawRecords || []);
+        $('readProgressBadge').textContent = '已掌握 ' + progNow.mastered + ' / ' + progNow.total + ' (' + progNow.percent + '%)';
+      }
       var container = $('historyList');
       if (!container) return;
       container.innerHTML = '';
@@ -771,13 +775,29 @@
         var platformBadge = document.createElement('span');
         platformBadge.className = 'platform-badge';
         platformBadge.textContent = item.platform || 'AI';
+        var statusOrder = ['unread', 'learning', 'mastered'];
+        var statusLabels = { unread: '待读', learning: '消化中', mastered: '已掌握' };
+        var curStatus = statusLabels[item.readStatus] ? item.readStatus : 'unread';
+        var statusBadge = document.createElement('button');
+        statusBadge.type = 'button';
+        statusBadge.className = 'secondary history-status-badge';
+        statusBadge.dataset.status = curStatus;
+        statusBadge.title = '点击切换消化状态（待读 → 消化中 → 已掌握）';
+        statusBadge.style.cssText = 'font-size:11px;padding:1px 7px;border-radius:999px;line-height:1.5;cursor:pointer;';
+        statusBadge.textContent = statusLabels[curStatus];
+        statusBadge.addEventListener('click', function() {
+          var nextStatus = statusOrder[(statusOrder.indexOf(curStatus) + 1) % statusOrder.length];
+          persistRecords(function(api2) { return api2.updateRecord(item.id, { readStatus: nextStatus }); }, function() {
+            renderHistory(filter.query);
+          });
+        });
         var titleEl = document.createElement('strong');
         titleEl.className = 'history-title';
         titleEl.textContent = item.title || 'AI Response';
         var metaEl = document.createElement('span');
         metaEl.className = 'history-meta';
         metaEl.textContent = (item.time || '') + ' · ' + String((item.markdown || '').length) + ' 字';
-        head.appendChild(pick); head.appendChild(star); head.appendChild(platformBadge); head.appendChild(titleEl); head.appendChild(metaEl);
+        head.appendChild(pick); head.appendChild(star); head.appendChild(platformBadge); head.appendChild(statusBadge); head.appendChild(titleEl); head.appendChild(metaEl);
         var pre = document.createElement('pre');
         pre.textContent = item.markdown || '';
         box.appendChild(head); box.appendChild(pre);
@@ -974,6 +994,34 @@
   if ($('collectionVtt')) $('collectionVtt').addEventListener('click', function() { exportCollection('vtt'); });
   if ($('collectionAnki')) $('collectionAnki').addEventListener('click', function() { exportCollection('anki'); });
   if ($('collectionRis')) $('collectionRis').addEventListener('click', function() { exportCollection('ris'); });
+  if ($('collectionAddTag')) $('collectionAddTag').addEventListener('click', function() {
+    fetchRecords(currentFilter(''), function(records) {
+      var picked = collectSelection(records);
+      if (!picked.length) { message('请先勾选至少一条记录。'); return; }
+      openInlinePrompt('为勾选的 ' + picked.length + ' 条记录追加标签（逗号分隔）：', '', function(raw) {
+        var added = String(raw || '').split(/[,，]/).map(function(t) { return t.trim(); }).filter(Boolean);
+        if (!added.length) return;
+        persistRecords(function(api2) {
+          return picked.reduce(function(p, item) {
+            return p.then(function() {
+              var merged = [];
+              var seen = {};
+              (item.tags || []).concat(added).forEach(function(tag) {
+                var k = String(tag || '').trim();
+                if (!k || seen[k]) return;
+                seen[k] = true;
+                merged.push(k);
+              });
+              return api2.updateRecord(item.id, { tags: merged });
+            });
+          }, Promise.resolve());
+        }, function() {
+          renderHistory($('historySearch') ? $('historySearch').value : '');
+          message('已为 ' + picked.length + ' 条记录追加标签：' + added.join('、'));
+        });
+      });
+    });
+  });
   if ($('collectionReadStatus')) $('collectionReadStatus').addEventListener('change', function() {
     var status = $('collectionReadStatus').value;
     $('collectionReadStatus').value = '';

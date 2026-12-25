@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatSavor",
   "default_locale": "zh_CN",
-  "version": "3.10.0",
+  "version": "3.11.0",
   "description": "Extract and save AI responses as Markdown, PDF, or Word with real-time preview",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus", "sidePanel"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
