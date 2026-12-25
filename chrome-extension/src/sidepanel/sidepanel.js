@@ -1161,6 +1161,26 @@
           });
         });
       }
+      var captureAllBtn = $('sp-capture-all-tabs');
+      if (captureAllBtn && !captureAllBtn.dataset.bound) {
+        captureAllBtn.dataset.bound = '1';
+        captureAllBtn.addEventListener('click', function () {
+          var b = activeBasket();
+          if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) return;
+          showToast('正在扫描并抓取当前窗口全部 AI 标签页…');
+          chrome.runtime.sendMessage({ type: 'CHATSAVOR_BASKET_CAPTURE_ALL', basketId: b && b.id }, function (res) {
+            if (!res || !res.ok) {
+              showToast('批量抓取失败：' + ((res && res.error) || '请重试'), 'error');
+              return;
+            }
+            store.loadState().then(function (nextState) {
+              uiState.storeState = nextState;
+              render();
+              showToast('✅ 已抓取 ' + (res.capturedCount || 0) + ' 个标签页（跳过 ' + (res.skippedCount || 0) + ' 个）。');
+            });
+          });
+        });
+      }
       render();
       return uiState.storeState;
     });

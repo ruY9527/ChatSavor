@@ -2,7 +2,7 @@
 (function() {
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
-  var SCRIPT_VERSION = '3.1.0';
+  var SCRIPT_VERSION = '3.2.0';
   if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true && window.ChatSavorBridge.supportsBasket === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
@@ -239,6 +239,34 @@
       window.ChatSavorCore.showPreviewModal(markdown, { mode: 'digest', highlights: highlightRecords });
       var summary = typeof window.ChatSavorHighlighter.getSummary === 'function' ? window.ChatSavorHighlighter.getSummary() : { count: 0 };
       return { ok: true, digest: true, markdown: markdown, highlightCount: summary.count || 0, status: status() };
+    }
+    if (command === 'EXPORT_STARRED') {
+      if (!adapter || typeof adapter.getTurns !== 'function') throw new Error('当前页面不支持星标轮次导出。');
+      var allTurns = adapter.getTurns();
+      if (!allTurns.length) throw new Error('暂时没有识别到可导出的对话轮次。');
+      var mmStore = window.ChatSavorMinimapStore;
+      var convState = (mmStore && typeof mmStore.loadSync === 'function') ? mmStore.loadSync() : null;
+      var starredList = (convState && Array.isArray(convState.starred)) ? convState.starred : [];
+      var starredSet = new Set(starredList.map(String));
+      var assistantIdx = 0;
+      var chosen = allTurns.filter(function(turn, idx) {
+        if (starredSet.has(String(idx))) return true;
+        if (turn && turn.role === 'assistant') {
+          var hit = starredSet.has(String(assistantIdx));
+          assistantIdx += 1;
+          return hit;
+        }
+        return false;
+      });
+      if (!chosen.length) throw new Error('当前对话尚未标记星标轮次，请在右侧对话大纲（Minimap）点星后再试。');
+      var mdParts = chosen.map(function(turn) {
+        var roleLabel = turn.role === 'user' ? '### 👤 User\n\n' : '### 🤖 Assistant\n\n';
+        var raw = (window.ChatSavorCore && turn.element) ? (window.ChatSavorCore.extractMarkdown(turn.element).markdown || '') : '';
+        return raw ? (roleLabel + raw) : '';
+      }).filter(Boolean);
+      if (!mdParts.length) throw new Error('星标轮次内容为空。');
+      window.ChatSavorCore.showPreviewModal(mdParts.join('\n\n---\n\n'), { mode: 'starred', platformId: adapter.platform });
+      return { ok: true, starredCount: mdParts.length, status: status() };
     }
     if (command === 'START_RULE_PICKER') {
       if (!window.ChatSavorRulePicker) throw new Error('规则拾取器尚未加载，请在扩展弹窗中点击“重连并显示按钮”。');

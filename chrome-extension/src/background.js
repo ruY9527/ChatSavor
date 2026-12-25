@@ -342,6 +342,28 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       });
       return true;
     }
+    if (message && message.type === 'CHATSAVOR_BASKET_CAPTURE_ALL') {
+      (async function() {
+        var tabs = await chrome.tabs.query({ currentWindow: true });
+        var captured = 0;
+        var skipped = 0;
+        for (var i = 0; i < (tabs || []).length; i++) {
+          var t = tabs[i];
+          if (!t || !t.id || !/^https?:\/\//.test(t.url || '')) { skipped += 1; continue; }
+          try {
+            var res = await captureTabToBasket(t.id, 'latest', message.basketId);
+            if (res && res.ok) captured += 1;
+            else skipped += 1;
+          } catch (ignored) {
+            skipped += 1;
+          }
+        }
+        return { ok: true, capturedCount: captured, skippedCount: skipped };
+      })().then(sendResponse).catch(function(err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+      });
+      return true;
+    }
     if (message && message.type === 'CHATSAVOR_OPEN_SIDEPANEL') {
       openSidePanelForWindow(message.windowId, message.tabId).then(function(res) {
         sendResponse(res);

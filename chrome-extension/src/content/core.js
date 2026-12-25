@@ -2062,6 +2062,27 @@ window.ChatSavorCore = (function() {
         });
         researchDock.appendChild(btnWiki);
       }
+
+      var cleanCopyApi = window.ChatSavorCleanCopy || null;
+      if (cleanCopyApi) {
+        var notePresetSel = document.createElement('select');
+        notePresetSel.className = 'btn btn-format';
+        notePresetSel.setAttribute('aria-label', '笔记软件复制预设');
+        notePresetSel.style.cssText = 'padding:3px 6px;font-size:12px;';
+        [['plain', '纯净去水'], ['notion', 'Notion'], ['feishu', '飞书文档'], ['yuque', '语雀']].forEach(function(pair) {
+          var opt = document.createElement('option');
+          opt.value = pair[0];
+          opt.textContent = pair[1];
+          notePresetSel.appendChild(opt);
+        });
+        var btnCleanCopy = makeBtn('纯净复制', 'btn btn-secondary', function() {
+          var res = cleanCopyApi.cleanAndFormat(effectiveMd(), { target: notePresetSel.value || 'plain', stripFluff: true });
+          copyWithFeedback(btnCleanCopy, function() { return window.ChatSavorMarkdown.copyText(res.text); });
+          copyStatus.textContent = '✅ 已按「' + notePresetSel.value + '」预设纯净复制（去除 ' + res.removedLines + ' 行套话）。';
+        });
+        researchDock.appendChild(notePresetSel);
+        researchDock.appendChild(btnCleanCopy);
+      }
     }
 
     modal.appendChild(header); modal.appendChild(tabs);
