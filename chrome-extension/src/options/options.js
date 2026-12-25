@@ -841,7 +841,7 @@
         var reexport = document.createElement('select');
         reexport.className = 'history-reexport';
         reexport.setAttribute('aria-label', '再导出格式');
-        [['', '再导出…'], ['html', '离线 .html'], ['epub', '电子书 .epub'], ['slides', '幻灯片 .slides.html'], ['pptx', '演示文稿 .pptx'], ['wechat', '复制公众号排版']].forEach(function(pair) {
+        [['', '再导出…'], ['html', '离线 .html'], ['epub', '电子书 .epub'], ['slides', '幻灯片 .slides.html'], ['pptx', '演示文稿 .pptx'], ['wechat', '复制公众号排版'], ['podcast', '口播稿 .md'], ['srt', 'SRT 字幕'], ['vtt', 'VTT 字幕'], ['anki', 'Anki 闪卡 .tsv'], ['ris', '文献引用 .ris']].forEach(function(pair) {
           var o = document.createElement('option');
           o.value = pair[0]; o.textContent = pair[1];
           reexport.appendChild(o);
@@ -872,6 +872,26 @@
             globalThis.ChatSavorWechat.copyForWechat(md, { theme: 'tech-blue', footnotes: true }).then(function(res) {
               message(res && res.ok ? '已复制公众号排版，可直接粘贴至微信编辑器。' : '复制公众号排版失败。');
             });
+          } else if (fmt === 'podcast' && globalThis.ChatSavorScriptBuilder) {
+            var pScript = globalThis.ChatSavorScriptBuilder.toPodcastScript([{ role: 'user', markdown: item.title || '' }, { role: 'assistant', markdown: md }]);
+            downloadBlob(new Blob([pScript], { type: 'text/markdown;charset=utf-8' }), base + '.podcast.md');
+            message('已导出：' + base + '.podcast.md');
+          } else if ((fmt === 'srt' || fmt === 'vtt') && globalThis.ChatSavorScriptBuilder) {
+            var useVtt = fmt === 'vtt' && typeof globalThis.ChatSavorScriptBuilder.toVttSubtitles === 'function';
+            var subBody = useVtt ? globalThis.ChatSavorScriptBuilder.toVttSubtitles(md) : globalThis.ChatSavorScriptBuilder.toSrtSubtitles(md);
+            var subExt = useVtt ? '.vtt' : '.srt';
+            downloadBlob(new Blob([subBody], { type: useVtt ? 'text/vtt;charset=utf-8' : 'text/plain;charset=utf-8' }), base + subExt);
+            message('已导出：' + base + subExt);
+          } else if (fmt === 'anki' && globalThis.ChatSavorAnki) {
+            var deck = globalThis.ChatSavorAnki.buildFromQaPairs([{ question: item.title || '回顾要点', answer: md, platform: item.platform || '', tags: item.tags || [] }], { mode: 'basic', basename: base });
+            downloadBlob(new Blob([deck.tsv], { type: 'text/tab-separated-values;charset=utf-8' }), deck.filename);
+            message('已导出 Anki 闪卡：' + deck.filename);
+          } else if (fmt === 'ris' && globalThis.ChatSavorScholar) {
+            var cites = globalThis.ChatSavorScholar.extractCitationsFromText(md);
+            if (!cites.length) { message('未在该记录中检测到可导出的引用链接。'); return; }
+            var risText = globalThis.ChatSavorScholar.exportRis(cites);
+            downloadBlob(new Blob([risText], { type: 'application/x-research-info-systems;charset=utf-8' }), base + '.ris');
+            message('已导出 ' + cites.length + ' 条文献引用：' + base + '.ris');
           }
         });
         var del = document.createElement('button');
@@ -930,6 +950,16 @@
   if ($('collectionPodcast')) $('collectionPodcast').addEventListener('click', function() { exportCollection('podcast'); });
   if ($('collectionSrt')) $('collectionSrt').addEventListener('click', function() { exportCollection('srt'); });
   if ($('collectionVtt')) $('collectionVtt').addEventListener('click', function() { exportCollection('vtt'); });
+  if ($('collectionSelectAll')) $('collectionSelectAll').addEventListener('click', function() {
+    fetchRecords(currentFilter($('historySearch') ? $('historySearch').value : ''), function(records) {
+      var count = 0;
+      (records || []).forEach(function(item) {
+        if (item && item.id) { selectedIds[item.id] = true; count += 1; }
+      });
+      renderHistory($('historySearch') ? $('historySearch').value : '');
+      message(count ? ('已全选当前筛选结果（' + count + ' 条）。') : '当前没有可勾选的记录。');
+    });
+  });
   if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
 
   // ---------- 全量备份 / 恢复 ----------
