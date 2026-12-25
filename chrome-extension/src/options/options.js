@@ -576,7 +576,7 @@
     var label = $('historySelectedCount');
     var selected = Object.keys(selectedIds).length;
     if (label) label.textContent = '已勾选 ' + selected + ' 条';
-    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionClear'].forEach(function(id) {
+    ['collectionMd', 'collectionChapterMd', 'collectionHtml', 'collectionEpub', 'collectionZip', 'collectionMoc', 'collectionPodcast', 'collectionSrt', 'collectionVtt', 'collectionAnki', 'collectionRis', 'collectionReadStatus', 'collectionClear'].forEach(function(id) {
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
@@ -662,6 +662,28 @@
           : '# MOC\n\n' + picked.map(function(i) { return '- [[' + (i.title || 'Note') + ']]'; }).join('\n');
         downloadBlob(new Blob([mocMd], { type: 'text/markdown;charset=utf-8' }), 'ChatSavor_MOC_' + stamp + '.md');
         message('已生成 Obsidian MOC 索引（' + picked.length + ' 篇双链）。');
+        return;
+      }
+      if (kind === 'anki') {
+        var anki = globalThis.ChatSavorAnki;
+        if (!anki || typeof anki.buildFromQaPairs !== 'function') { message('Anki 模块未加载。'); return; }
+        var pairs = picked.map(function(item) {
+          return { question: item.title || '回顾要点', answer: item.markdown || '', platform: item.platform || '', tags: item.tags || [] };
+        });
+        var colDeck = anki.buildFromQaPairs(pairs, { mode: 'basic', basename: 'ChatSavor_合集_' + stamp });
+        downloadBlob(new Blob([colDeck.tsv], { type: 'text/tab-separated-values;charset=utf-8' }), colDeck.filename);
+        message('已导出合集 Anki 闪卡（' + colDeck.count + ' 张）。');
+        return;
+      }
+      if (kind === 'ris') {
+        var sch = globalThis.ChatSavorScholar;
+        if (!sch || typeof sch.extractCitationsFromText !== 'function') { message('学术引用模块未加载。'); return; }
+        var combinedMd = picked.map(function(item) { return item.markdown || ''; }).join('\n\n');
+        var allCites = sch.extractCitationsFromText(combinedMd);
+        if (!allCites.length) { message('勾选的记录中未检测到可导出的引用链接。'); return; }
+        var colRis = sch.exportRis(allCites);
+        downloadBlob(new Blob([colRis], { type: 'application/x-research-info-systems;charset=utf-8' }), 'ChatSavor_文献合集_' + stamp + '.ris');
+        message('已去重导出 ' + allCites.length + ' 条文献引用（.ris）。');
         return;
       }
       if (kind === 'zip') {
@@ -950,6 +972,33 @@
   if ($('collectionPodcast')) $('collectionPodcast').addEventListener('click', function() { exportCollection('podcast'); });
   if ($('collectionSrt')) $('collectionSrt').addEventListener('click', function() { exportCollection('srt'); });
   if ($('collectionVtt')) $('collectionVtt').addEventListener('click', function() { exportCollection('vtt'); });
+  if ($('collectionAnki')) $('collectionAnki').addEventListener('click', function() { exportCollection('anki'); });
+  if ($('collectionRis')) $('collectionRis').addEventListener('click', function() { exportCollection('ris'); });
+  if ($('collectionReadStatus')) $('collectionReadStatus').addEventListener('change', function() {
+    var status = $('collectionReadStatus').value;
+    $('collectionReadStatus').value = '';
+    if (!status) return;
+    fetchRecords(currentFilter(''), function(records) {
+      var picked = collectSelection(records);
+      if (!picked.length) { message('请先勾选至少一条记录。'); return; }
+      persistRecords(function(api2) {
+        return picked.reduce(function(p, item) {
+          return p.then(function() { return api2.updateRecord(item.id, { readStatus: status }); });
+        }, Promise.resolve());
+      }, function() {
+        var labels = { unread: '待读', learning: '消化中', mastered: '已掌握' };
+        var rag = globalThis.ChatSavorLocalRag;
+        if (rag && $('readProgressBadge')) {
+          fetchRecords({ query: '', platform: '', tag: '', starredOnly: false }, function(all) {
+            var prog = rag.summarizeReadProgress(all || []);
+            $('readProgressBadge').textContent = '已掌握 ' + prog.mastered + ' / ' + prog.total + ' (' + prog.percent + '%)';
+          });
+        }
+        renderHistory($('historySearch') ? $('historySearch').value : '');
+        message('已将 ' + picked.length + ' 条记录标记为「' + (labels[status] || status) + '」。');
+      });
+    });
+  });
   if ($('collectionSelectAll')) $('collectionSelectAll').addEventListener('click', function() {
     fetchRecords(currentFilter($('historySearch') ? $('historySearch').value : ''), function(records) {
       var count = 0;
