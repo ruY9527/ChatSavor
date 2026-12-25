@@ -317,7 +317,8 @@ test('V27-LAZY-2 workbench injection failure produces a clear Chinese copyStatus
 test('V27-LAZY-3 manifest moves all heavy exporters behind the background whitelist', () => {
   const scripts = manifest.content_scripts[0].js;
   assert.ok(scripts.includes('src/lib/lazy-loader.js'));
-  assert.ok(scripts.length <= 66, 'resident scripts: ' + scripts.length);
+  // Budget raised 66 -> 68 for v4.0.0-beta zero-build split of core.js into modal-styles.js + modal-actions.js.
+  assert.ok(scripts.length <= 68, 'resident scripts: ' + scripts.length);
   const heavy = ['pptx-builder.js', 'docx-builder.js', 'omml.js', 'epub-builder.js', 'slides-builder.js', 'latex-builder.js', 'wechat-formatter.js', 'social-formatter.js', 'anki-builder.js', 'digest-report.js', 'card-image.js'];
   heavy.forEach(name => assert.ok(!scripts.some(file => file.endsWith('/' + name)), name + ' must be lazy'));
   const background = read('src/background.js');

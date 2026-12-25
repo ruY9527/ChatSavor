@@ -349,6 +349,7 @@ test('P5-C1 saveHistory prefers the history DB and records provenance', async t 
   p.w.URL.revokeObjectURL = () => {};
   p.w.HTMLAnchorElement.prototype.click = function () {};
   mdBtn.click();
+  await new Promise(r => setTimeout(r, 20));
   await flush(6);
   assert.equal(called.length, 1, 'one record queued');
   assert.equal(called[0].mode, 'conversation');
@@ -367,6 +368,7 @@ test('P5-C2 saveHistory keeps the storage.local contract when the DB is absent',
   p.w.URL.revokeObjectURL = () => {};
   p.w.HTMLAnchorElement.prototype.click = function () {};
   mdBtn.click();
+  await new Promise(r => setTimeout(r, 20));
   await flush(8);
   const raw = p.store.history;
   assert.ok(raw, 'legacy history written');

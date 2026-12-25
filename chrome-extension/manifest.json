@@ -161,6 +161,8 @@
         "src/content/structured-extractor.js",
         "src/content/prefs-store.js",
         "src/content/export-runner.js",
+        "src/content/modal-styles.js",
+        "src/content/modal-actions.js",
         "src/content/core.js",
         "src/content/multi-qa-model.js",
         "src/content/multi-qa-picker.js",
