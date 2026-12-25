@@ -58,6 +58,8 @@
     var assets = [];
     var stats = { total: urls.length, fetched: 0, failed: 0 };
     var rewritten = String(markdown || '');
+    var onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+    var processed = 0;
     var chain = Promise.resolve();
     urls.forEach(function(url) {
       chain = chain.then(function() {
@@ -77,12 +79,19 @@
         if (/^https?:\/\//i.test(url)) return fetchRemote(url);
         return null;
       }).then(function(result) {
-        if (!result || !result.bytes) { stats.failed++; return; }
-        var number = String(assets.length + 1).padStart(2, '0');
-        var name = 'fig_' + number + '.' + extFor(result.mimeType, url);
-        var path = 'assets/' + name;
-        assets.push({ name: name, path: path, bytes: result.bytes, mimeType: result.mimeType, originalUrl: url });
-        stats.fetched++;
+        processed++;
+        if (!result || !result.bytes) {
+          stats.failed++;
+        } else {
+          var number = String(assets.length + 1).padStart(2, '0');
+          var name = 'fig_' + number + '.' + extFor(result.mimeType, url);
+          var path = 'assets/' + name;
+          assets.push({ name: name, path: path, bytes: result.bytes, mimeType: result.mimeType, originalUrl: url });
+          stats.fetched++;
+        }
+        if (onProgress) {
+          try { onProgress({ current: processed, total: stats.total, fetched: stats.fetched, failed: stats.failed }); } catch (ignored) {}
+        }
       });
     });
     return chain.then(function() {
@@ -95,8 +104,8 @@
     });
   }
 
-  function buildMarkdownZip(markdown, pageMeta, includeFrontmatter) {
-    return collectAndFetchAssets(markdown).then(function(result) {
+  function buildMarkdownZip(markdown, pageMeta, includeFrontmatter, onProgress) {
+    return collectAndFetchAssets(markdown, { onProgress: onProgress }).then(function(result) {
       var metaApi = window.ChatSavorMeta;
       var finalMd = result.markdown;
       var base = metaApi ? metaApi.buildFilename(pageMeta || {}, 'md').replace(/\.md$/, '') : 'ai-response';

@@ -78,3 +78,42 @@ test('v4.0-beta: i18n provides complete modal zh/en translations without missing
     assert.equal(i18n.DICT.en[key] !== undefined, true, 'DICT.en missing ' + key);
   }
 });
+
+test('v4.0-ga: assets-packager emits onProgress events for each image URL', async () => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only' });
+  dom.window.btoa = s => Buffer.from(s, 'binary').toString('base64');
+  dom.window.atob = s => Buffer.from(s, 'base64').toString('binary');
+  runInDom(dom, 'src/lib/zip.js');
+  runInDom(dom, 'src/content/assets-packager.js');
+  const events = [];
+  const md = '![a](data:image/png;base64,iVBORw0KGgo=) ![b](data:image/svg+xml;utf8,%3Csvg%3E%3C/svg%3E)';
+  const res = await dom.window.ChatSavorAssets.collectAndFetchAssets(md, {
+    onProgress: p => events.push(p),
+  });
+  assert.equal(res.stats.total, 2);
+  assert.equal(events.length, 2);
+  assert.equal(events[0].current, 1);
+  assert.equal(events[1].current, 2);
+  assert.equal(events[1].total, 2);
+});
+
+test('v4.0-ga: command palette filters modal buttons and triggers selected action on Enter', () => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><div class="modal"><div class="modal-footer"><button>.md</button><button>.docx</button><button>.zip (离线含图)</button></div></div></body></html>',
+    { runScripts: 'outside-only' }
+  );
+  runInDom(dom, 'src/content/modal-actions.js');
+  const modal = dom.window.document.querySelector('.modal');
+  let clicked = '';
+  modal.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => { clicked = btn.textContent; });
+  });
+  const palette = dom.window.ChatSavorModalActions.openCommandPalette(modal);
+  assert.ok(palette && palette.input);
+  palette.input.value = 'docx';
+  palette.input.dispatchEvent(new dom.window.Event('input'));
+  assert.equal(palette.list.querySelectorAll('.cs-cmd-item').length, 1);
+  palette.input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.equal(clicked, '.docx');
+  assert.equal(modal.querySelector('.cs-cmd-overlay'), null);
+});

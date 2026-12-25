@@ -1380,7 +1380,13 @@ window.ChatSavorCore = (function() {
       var pageMeta = meta ? meta.getPageMeta(null, markdown) : {};
       setStatus(tModal('modalZipPacking', '正在打包离线资源…'), 'info');
       var ok = false;
-      pkg.buildMarkdownZip(markdown, pageMeta, frontmatterEnabled()).then(function(result) {
+      pkg.buildMarkdownZip(markdown, pageMeta, frontmatterEnabled(), function(prog) {
+        if (!prog || !prog.total) return;
+        var label = '正在抓取图片 ' + prog.current + '/' + prog.total + '…';
+        var failHint = prog.failed ? '（失败 ' + prog.failed + '）' : '';
+        setBtnLabel(btnZip, prog.current + '/' + prog.total);
+        setStatus(label + failHint, 'info');
+      }).then(function(result) {
         if (!result.blob || result.blob.size === 0) { setStatus('打包失败：生成结果为空，请重试。', 'error'); return; }
         saveBlob(result.blob, result.filename);
         setTimeout(function() { saveHistory(markdown, pageMeta); }, 0);
@@ -2037,8 +2043,16 @@ window.ChatSavorCore = (function() {
       if (activeModalCleanup === closeModal) activeModalCleanup = null;
     };
     var escHandler = function(e) {
-      if (e.key === 'Escape') closeModal();
-      else if (e.key === 'C' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+      if (e.key === 'Escape') {
+        var cmdOverlay = modal.querySelector('.cs-cmd-overlay');
+        if (cmdOverlay) { cmdOverlay.remove(); return; }
+        closeModal();
+      } else if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (modalActions && typeof modalActions.openCommandPalette === 'function') {
+          modalActions.openCommandPalette(modal);
+        }
+      } else if (e.key === 'C' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
         e.preventDefault();
         btnCopy.click();
       }
