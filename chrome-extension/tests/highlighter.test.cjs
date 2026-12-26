@@ -558,3 +558,139 @@ test('HL-8 highlight-store supports add/update/list/countByTurn/clearByUrl with 
   assert.equal((await p.hlStore.listByUrl('u_c')).length, 0);
   assert.equal((await p.hlStore.listByUrl('u_a')).length, 1);
 });
+
+test('HL-9 persists source metadata, serializes rapid add+update, and supports importRecords merge/overwrite', async t => {
+  const p = setup(t, {
+    html: '<div data-role="user">Q</div><div data-role="assistant"><p id="p">Persistent metadata check.</p></div>',
+    url: 'https://grok.com/c/meta-1',
+  });
+  const paragraph = p.document.getElementById('p');
+  selectSubstring(p, paragraph, 'metadata');
+  const host = popover(p, 'selection');
+  assert.ok(host);
+  // Click "批注" (triggers add + immediately opens editor), then save note right away
+  host.shadowRoot.querySelector('.cs-hl-btn-note').click();
+  const editor = popover(p, 'editor');
+  assert.ok(editor);
+  const input = editor.shadowRoot.querySelector('.cs-hl-note-input');
+  input.value = '快速保存的批注';
+  editor.shadowRoot.querySelector('.cs-hl-save').click();
+  await flush(30);
+
+  const persisted = await p.hlStore.listAll();
+  assert.equal(persisted.length, 1);
+  assert.equal(persisted[0].note, '快速保存的批注');
+  assert.equal(persisted[0].sourceUrl, 'https://grok.com/c/meta-1');
+  assert.ok(persisted[0].title, 'title should be captured');
+  assert.ok(persisted[0].platform, 'platform should be captured');
+
+  // importRecords merge & overwrite
+  const extra = p.hlStore.normalize({ id: 'hl_ext_1', urlHash: 'u_ext', quote: 'Imported quote', note: 'from backup', sourceUrl: 'https://claude.ai/chat/1', title: 'Claude', platform: 'Claude' });
+  const merged = await p.hlStore.importRecords([extra], 'merge');
+  assert.equal(merged.imported, 1);
+  assert.equal(merged.total, 2);
+
+  const overwritten = await p.hlStore.importRecords([extra], 'overwrite');
+  assert.equal(overwritten.total, 1);
+  assert.equal((await p.hlStore.listAll())[0].id, 'hl_ext_1');
+});
+
+test('HL-10 auto-restores highlights when SPA replies render asynchronously via MutationObserver', async t => {
+  const url = 'https://grok.com/c/async-restore';
+  const p0 = setup(t, { html: '<div data-role="user">Q</div><div data-role="assistant"><p>Async loaded Grok response text.</p></div>', url });
+  const urlHash = p0.hl.getState().urlHash;
+  const savedRecord = p0.hlStore.normalize({
+    urlHash,
+    turnHash: 'stale-or-matching',
+    color: 'green',
+    quote: 'Grok response',
+    prefix: 'Async loaded ',
+    suffix: ' text.',
+    note: 'async note',
+    sourceUrl: url,
+  });
+
+  // Start with empty <main>, then append reply asynchronously after attach
+  const p = setup(t, { html: '', url, highlights: [savedRecord] });
+  await flush(30);
+  assert.equal(marks(p).length, 0, 'no marks before replies exist');
+
+  const main = p.document.querySelector('main');
+  const reply = p.document.createElement('div');
+  reply.setAttribute('data-role', 'assistant');
+  reply.innerHTML = '<p>Async loaded Grok response text.</p>';
+  main.appendChild(reply);
+
+  await flush(350);
+  assert.equal(marks(p).length, 1, 'MutationObserver restores highlight after async render');
+  assert.equal(marks(p)[0].textContent, 'Grok response');
+  assert.equal(noteDots(p).length, 1);
+});
+
+test('HL-11 clicking outside annotation editor auto-saves dirty note while Escape cancels', async t => {
+  const p = setup(t, { html: '<div data-role="user">Q</div><div data-role="assistant"><p id="p">Click outside save check.</p></div>' });
+  const paragraph = p.document.getElementById('p');
+  const rec = await createHighlight(p, paragraph, 'outside', 'yellow');
+
+  // Open editor, type note, click outside -> should auto-save
+  marks(p, rec.id)[0].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const editor1 = popover(p, 'editor');
+  assert.ok(editor1);
+  editor1.shadowRoot.querySelector('.cs-hl-note-input').value = '点击外部自动保存';
+  p.document.body.dispatchEvent(new p.w.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await flush(20);
+  assert.equal(popover(p, 'editor'), null);
+  assert.equal(p.hl.getSummary().records[0].note, '点击外部自动保存');
+  assert.equal((await p.hlStore.listAll())[0].note, '点击外部自动保存');
+
+  // Open editor again, edit note, press Escape -> should cancel without overwriting
+  marks(p, rec.id)[0].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const editor2 = popover(p, 'editor');
+  assert.ok(editor2);
+  const input2 = editor2.shadowRoot.querySelector('.cs-hl-note-input');
+  input2.value = '会被取消的修改';
+  input2.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await flush(20);
+  assert.equal(popover(p, 'editor'), null);
+  assert.equal(p.hl.getSummary().records[0].note, '点击外部自动保存');
+});
+
+test('HL-12 buildDigestMarkdown preserves highlights with drifted turnHash and openQuoteCard lazy-load uses anchorRect', async t => {
+  const url = 'https://grok.com/c/drift-digest';
+  const p0 = setup(t, { html: '<div data-role="user">My Q</div><div data-role="assistant"><p>Drifted turn answer body.</p></div>', url });
+  const urlHash = p0.hl.getState().urlHash;
+  const drifted = [
+    p0.hlStore.normalize({ urlHash, turnHash: 'old_drifted_hash', quote: 'answer body', note: 'matched by quote' }),
+    p0.hlStore.normalize({ urlHash, turnHash: 'gone_turn_hash', quote: 'No longer in DOM', note: 'fallback bucket' }),
+  ];
+  const p = setup(t, {
+    html: '<div data-role="user">My Q</div><div data-role="assistant"><p>Drifted turn answer body.</p></div>',
+    url,
+    highlights: drifted,
+  });
+  await flush(30);
+
+  const md = p.hl.buildDigestMarkdown();
+  assert.ok(md.includes('answer body'), 'quote matched to turn even when turnHash drifted');
+  assert.ok(md.includes('matched by quote'));
+  assert.ok(md.includes('其他高亮摘录'), 'unmatched highlights preserved in fallback section');
+  assert.ok(md.includes('No longer in DOM'));
+
+  // openQuoteCard lazy-load path must not throw ReferenceError on anchorRect
+  p.w.ChatSavorCardImage = null;
+  let cardRendered = false;
+  p.w.ChatSavorLazyLoader = {
+    ensureLoaded() {
+      p.w.ChatSavorCardImage = {
+        renderToBlobs() {
+          cardRendered = true;
+          return Promise.resolve({ blobs: [] });
+        },
+      };
+      return Promise.resolve({ ok: true });
+    },
+  };
+  p.hl.openQuoteCard('Test quote', { left: 100, top: 100, width: 50, height: 20, bottom: 120 });
+  await flush(30);
+  assert.equal(cardRendered, true, 'lazy-loaded card renderer should run without ReferenceError');
+});

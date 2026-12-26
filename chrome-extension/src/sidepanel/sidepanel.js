@@ -670,7 +670,14 @@
       ? Promise.resolve(typeof history.listAll === 'function' ? history.listAll() : history.listRecords({})).catch(function () { return []; }) : Promise.resolve([]);
     return Promise.all([hp, rp]).then(function (results) {
       var fromHighlights = (results[0] || []).filter(function (h) { return h && h.quote; }).map(function (h) {
-        return { id: 'highlight_' + h.id, text: h.quote, note: h.note || '', title: '划词高亮', platform: 'Highlight', sourceUrl: '' };
+        return {
+          id: 'highlight_' + h.id,
+          text: h.quote,
+          note: h.note || '',
+          title: h.title || '划词高亮',
+          platform: h.platform || 'Highlight',
+          sourceUrl: h.sourceUrl || ''
+        };
       });
       var fromHistory = (results[1] || []).filter(function (r) { return r && r.starred && (r.markdown || r.title); }).map(function (r) {
         return { id: 'history_' + r.id, text: reviewExcerpt(r), title: r.title || '星标记录', platform: r.platform || 'AI', sourceUrl: r.sourceUrl || '' };

@@ -33,6 +33,10 @@
     selectionPopover: null,
     editor: null,
     cardPopover: null,
+    toastHost: null,
+    toastTimer: null,
+    restoreObserver: null,
+    restoreTimer: null,
     listenersBound: false,
     styleEl: null,
   };
@@ -92,6 +96,9 @@
       prefix: record.prefix,
       suffix: record.suffix,
       note: record.note,
+      sourceUrl: record.sourceUrl || '',
+      title: record.title || '',
+      platform: record.platform || '',
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     };
@@ -111,6 +118,9 @@
       prefix: String(src.prefix || '').slice(0, CONTEXT_LEN),
       suffix: String(src.suffix || '').slice(0, CONTEXT_LEN),
       note: String(src.note || '').slice(0, 4000),
+      sourceUrl: String(src.sourceUrl || '').slice(0, 1000),
+      title: String(src.title || '').slice(0, 200),
+      platform: String(src.platform || '').slice(0, 64),
       createdAt: created,
       updatedAt: typeof src.updatedAt === 'number' && isFinite(src.updatedAt) ? src.updatedAt : created,
     };
@@ -477,6 +487,102 @@
     return restored;
   }
 
+  function hasUnrestoredRecords() {
+    if (!state.records.length) return false;
+    for (var i = 0; i < state.records.length; i++) {
+      if (!marksFor(state.records[i].id).length) return true;
+    }
+    return false;
+  }
+
+  function isOwnMutationNode(node) {
+    if (!node) return false;
+    var element = node.nodeType === 1 ? node : node.parentElement;
+    if (!element || !element.closest) return false;
+    try {
+      return !!element.closest(OWN_UI_SELECTOR + ', .' + MARK_CLASS);
+    } catch (ignored) { return false; }
+  }
+
+  function scheduleRestore() {
+    if (state.disposed || !state.attached || state.routeActive === false) return;
+    if (!hasUnrestoredRecords()) return;
+    if (state.restoreTimer) return;
+    state.restoreTimer = setTimeout(function () {
+      state.restoreTimer = null;
+      if (state.disposed || !state.attached || state.routeActive === false) return;
+      if (!hasUnrestoredRecords()) return;
+      var restored = restoreRecords();
+      if (restored > 0) notifyChanged('restore', null);
+    }, 250);
+  }
+
+  function disconnectRestoreObserver() {
+    if (state.restoreTimer) {
+      clearTimeout(state.restoreTimer);
+      state.restoreTimer = null;
+    }
+    if (state.restoreObserver) {
+      try { state.restoreObserver.disconnect(); } catch (ignored) {}
+      state.restoreObserver = null;
+    }
+  }
+
+  function ensureRestoreObserver() {
+    if (state.disposed || !state.attached || state.routeActive === false) return;
+    if (!state.records.length || state.restoreObserver) return;
+    if (typeof root.MutationObserver !== 'function') return;
+    var target = document.body || document.documentElement;
+    if (!target) return;
+    try {
+      state.restoreObserver = new root.MutationObserver(function (mutations) {
+        if (!state.records.length || !hasUnrestoredRecords()) return;
+        for (var i = 0; i < mutations.length; i++) {
+          var m = mutations[i];
+          if (m.target && isOwnMutationNode(m.target)) continue;
+          if (m.addedNodes && m.addedNodes.length) {
+            var external = false;
+            for (var j = 0; j < m.addedNodes.length; j++) {
+              if (!isOwnMutationNode(m.addedNodes[j])) { external = true; break; }
+            }
+            if (external) { scheduleRestore(); return; }
+          }
+        }
+      });
+      state.restoreObserver.observe(target, { childList: true, subtree: true });
+    } catch (ignored) {
+      state.restoreObserver = null;
+    }
+  }
+
+  function closeToast() {
+    if (state.toastTimer) {
+      clearTimeout(state.toastTimer);
+      state.toastTimer = null;
+    }
+    if (state.toastHost && state.toastHost.parentNode) {
+      state.toastHost.parentNode.removeChild(state.toastHost);
+    }
+    state.toastHost = null;
+  }
+
+  function showToast(message, isError) {
+    if (state.disposed || !message) return;
+    closeToast();
+    var host = document.createElement('div');
+    host.className = POPOVER_CLASS;
+    host.setAttribute('data-role', 'toast');
+    host.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483636;pointer-events:none;';
+    var shadow = host.attachShadow({ mode: 'open' });
+    var box = document.createElement('div');
+    box.style.cssText = 'padding:8px 12px;border-radius:10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;font-size:12px;line-height:1.4;color:#fff;box-shadow:0 12px 28px rgba(2,6,23,.28);background:' + (isError ? '#dc2626' : 'rgba(15,23,42,.92)') + ';';
+    box.textContent = String(message);
+    shadow.appendChild(box);
+    (document.body || document.documentElement).appendChild(host);
+    state.toastHost = host;
+    state.toastTimer = setTimeout(closeToast, 2600);
+  }
+
   function rebuildIndex() {
     state.byId = {};
     state.records.forEach(function (record) { state.byId[record.id] = record; });
@@ -790,6 +896,11 @@
     var store = storeApi();
     var id = store && typeof store.createId === 'function' ? store.createId() : ('hl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
     var stamp = Date.now();
+    var metaApi = root.ChatSavorMeta || null;
+    var meta = null;
+    try {
+      if (metaApi && typeof metaApi.getPageMeta === 'function') meta = metaApi.getPageMeta(null, pending.quote);
+    } catch (ignored) {}
     var record = normalizeRecord({
       id: id,
       urlHash: state.urlHash,
@@ -799,14 +910,22 @@
       prefix: pending.prefix,
       suffix: pending.suffix,
       note: '',
+      sourceUrl: state.url || (typeof location !== 'undefined' ? location.href : ''),
+      title: (meta && meta.title) || (typeof document !== 'undefined' ? document.title : '') || '',
+      platform: (meta && meta.platform) || (state.adapter && state.adapter.platform) || (typeof location !== 'undefined' ? location.hostname : '') || '',
       createdAt: stamp,
       updatedAt: stamp,
     });
     state.records.push(record);
     state.byId[record.id] = record;
     wrapOffsets(pending.replyEl, pending.start, pending.end, record);
+    ensureRestoreObserver();
     if (store && typeof store.add === 'function') {
-      try { Promise.resolve(store.add(record)).catch(function () {}); } catch (ignored) {}
+      try {
+        Promise.resolve(store.add(record)).catch(function () {
+          showToast('高亮保存失败，请刷新页面或重新加载扩展后重试', true);
+        });
+      } catch (ignored) {}
     }
     state.pendingSelection = null;
     closeSelectionPopover();
@@ -839,7 +958,13 @@
     }
     var store = storeApi();
     if (store && typeof store.update === 'function') {
-      try { Promise.resolve(store.update(id, { color: record.color, note: record.note, quote: record.quote })).catch(function () {}); } catch (ignored) {}
+      try {
+        Promise.resolve(store.update(id, { color: record.color, note: record.note, quote: record.quote })).then(function (saved) {
+          if (!saved && typeof store.add === 'function') return store.add(record);
+        }).catch(function () {
+          showToast('批注保存失败，请刷新页面或重新加载扩展后重试', true);
+        });
+      } catch (ignored) {}
     }
     notifyChanged('update', record);
     return record;
@@ -850,9 +975,14 @@
     unwrapId(id);
     state.records = state.records.filter(function (item) { return item.id !== id; });
     delete state.byId[id];
+    if (!state.records.length) disconnectRestoreObserver();
     var store = storeApi();
     if (store && typeof store.remove === 'function') {
-      try { Promise.resolve(store.remove(id)).catch(function () {}); } catch (ignored) {}
+      try {
+        Promise.resolve(store.remove(id)).catch(function () {
+          showToast('删除高亮同步失败', true);
+        });
+      } catch (ignored) {}
     }
     notifyChanged('remove', record || null);
     return !!record;
@@ -907,11 +1037,19 @@
     panel.appendChild(actions);
     view.shadow.appendChild(panel);
 
+    var initialNote = String(record.note || '').trim();
     function save() {
       var value = String(input.value || '').trim();
       updateRecord(id, { note: value });
       closeEditor();
     }
+    state.editor.saveIfDirty = function () {
+      var value = String(input.value || '').trim();
+      if (value !== initialNote && state.byId[id]) {
+        updateRecord(id, { note: value });
+      }
+      closeEditor();
+    };
     saveBtn.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); save(); });
     deleteBtn.addEventListener('click', function (event) {
       event.preventDefault();
@@ -993,7 +1131,7 @@
           return;
         }
         closeCardPopover();
-        openQuoteCard(text, rect);
+        openQuoteCard(text, anchorRect);
       }).catch(function () { loading.textContent = '金句卡片模块加载失败，请重新连接页面后重试。'; });
       return state.cardPopover;
     }
@@ -1087,15 +1225,46 @@
     }
     var lines = [];
     var groupsWritten = 0;
+    var usedIds = {};
     var fingerprintStore = minimapStoreApi();
+    var turnBuckets = turns.map(function () { return []; });
+    var unmatched = [];
+    var sortedRecords = state.records.slice().sort(function (a, b) {
+      if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+      return String(a.id).localeCompare(String(b.id));
+    });
     turns.forEach(function (entry, turnIndex) {
       var th = entry.item && fingerprintStore && typeof fingerprintStore.turnFingerprint === 'function'
         ? fingerprintStore.turnFingerprint(entry.item)
         : turnHashForReply(entry.replyEl);
-      var matched = state.records.filter(function (record) { return record.turnHash === th; }).sort(function (a, b) {
-        if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
-        return String(a.id).localeCompare(String(b.id));
+      sortedRecords.forEach(function (record) {
+        if (usedIds[record.id]) return;
+        if (th && record.turnHash === th) {
+          usedIds[record.id] = true;
+          turnBuckets[turnIndex].push(record);
+        }
       });
+    });
+    // Fallback: if a record's turnHash drifted after DOM update, locate its quote in turns.
+    sortedRecords.forEach(function (record) {
+      if (usedIds[record.id]) return;
+      var placed = false;
+      for (var i = 0; i < turns.length; i++) {
+        var logical = getLogicalText(turns[i].replyEl);
+        if (locateQuote(logical.text, record) !== -1) {
+          usedIds[record.id] = true;
+          turnBuckets[i].push(record);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        usedIds[record.id] = true;
+        unmatched.push(record);
+      }
+    });
+    turns.forEach(function (entry, turnIndex) {
+      var matched = turnBuckets[turnIndex];
       if (!matched.length) return;
       groupsWritten++;
       if (includeQuestions) {
@@ -1114,6 +1283,19 @@
         lines.push('');
       });
     });
+    if (unmatched.length) {
+      groupsWritten++;
+      lines.push('### 其他高亮摘录');
+      lines.push('');
+      unmatched.forEach(function (record) {
+        var quote = String(record.quote || '');
+        if (!quote) return;
+        lines.push(quote.split(/\r?\n/).map(function (line) { return '> ' + line; }).join('\n'));
+        var note = String(record.note || '').trim();
+        if (note) lines.push('**批注**：' + note);
+        lines.push('');
+      });
+    }
     if (!groupsWritten) return '';
     var markdown = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
     var core = coreApi();
@@ -1204,7 +1386,10 @@
       }
       state.records = loaded;
       rebuildIndex();
-      if (state.routeActive !== false && state.adapter) restoreRecords();
+      if (state.routeActive !== false && state.adapter) {
+        restoreRecords();
+        if (state.records.length) ensureRestoreObserver();
+      }
       if (state.records.length) notifyChanged('restore', null);
       return state.records.slice();
     }).catch(function () { return state.records.slice(); });
@@ -1282,7 +1467,10 @@
     try { onMark = !!(element && element.closest && element.closest('.' + MARK_CLASS + ', .' + NOTE_CLASS)); } catch (ignored) {}
     if (onMark) return;
     closeSelectionPopover();
-    if (state.editor) closeEditor();
+    if (state.editor) {
+      if (typeof state.editor.saveIfDirty === 'function') state.editor.saveIfDirty();
+      else closeEditor();
+    }
   }
 
   function onDocumentClick(event) {
@@ -1345,6 +1533,8 @@
     }
     state.disposed = true;
     state.attached = false;
+    disconnectRestoreObserver();
+    closeToast();
     unbindGlobalListeners();
     closeAllPopovers();
     unwrapId(null);
@@ -1364,6 +1554,7 @@
     if (!state.attached || state.disposed) return;
     if (active === false) {
       state.routeActive = false;
+      disconnectRestoreObserver();
       closeAllPopovers();
       unwrapId(null);
       state.pendingSelection = null;
@@ -1372,6 +1563,7 @@
     var nextHref = typeof href === 'string' && href ? href : (typeof location !== 'undefined' ? location.href : state.url);
     var wasActive = state.routeActive !== false;
     if (nextHref !== state.url) {
+      disconnectRestoreObserver();
       closeAllPopovers();
       unwrapId(null);
       state.records = [];
@@ -1386,7 +1578,10 @@
     state.routeActive = true;
     if (!wasActive) {
       restoreRecords();
-      if (state.records.length) notifyChanged('restore', null);
+      if (state.records.length) {
+        ensureRestoreObserver();
+        notifyChanged('restore', null);
+      }
     }
   }
 

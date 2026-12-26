@@ -1256,8 +1256,11 @@
   if ($('collectionClear')) $('collectionClear').addEventListener('click', function() { selectedIds = {}; renderHistory($('historySearch').value); });
 
   // ---------- 全量备份 / 恢复 ----------
+  function highlightStoreApi() { return window.ChatSavorHighlightStore || null; }
+
   function exportBackup() {
     var api2 = historyApi();
+    var hlStore = highlightStoreApi();
     var tasks = [
       new Promise(function(resolve) { load('prefs', {}, resolve); }),
       new Promise(function(resolve) { load('multiQaPrefs', {}, resolve); }),
@@ -1266,8 +1269,12 @@
       api2 && typeof api2.exportAll === 'function'
         ? Promise.resolve(api2.exportAll()).catch(function() { return []; })
         : new Promise(function(resolve) { load('history', [], resolve); }),
+      hlStore && typeof hlStore.listAll === 'function'
+        ? Promise.resolve(hlStore.listAll()).catch(function() { return []; })
+        : new Promise(function(resolve) { load('chatsavor_highlights', [], resolve); }),
     ];
     Promise.all(tasks).then(function(values) {
+      var highlights = Array.isArray(values[5]) ? values[5] : [];
       var payload = {
         backupVersion: 1,
         exportedAt: new Date().toISOString(),
@@ -1276,22 +1283,33 @@
         customRules: values[2] || [],
         exportProfiles: values[3] || [],
         history: (values[4] || []).map(normalizeItem),
+        highlights: highlights,
       };
       downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'chatsavor-backup-' + new Date().toISOString().slice(0, 10) + '.json');
-      message('已导出全量备份（' + payload.history.length + ' 条历史）。');
+      message('已导出全量备份（' + payload.history.length + ' 条历史' + (highlights.length ? '、' + highlights.length + ' 条高亮' : '') + '）。');
     });
   }
 
   function applyBackup(payload, mode) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('备份文件结构不正确');
     var api2 = historyApi();
+    var hlStore = highlightStoreApi();
     var history = Array.isArray(payload.history) ? payload.history : [];
+    var hasHighlights = Array.isArray(payload.highlights);
     var restore = function() {
       var jobs = [];
       if (payload.prefs) jobs.push(new Promise(function(resolve) { save('prefs', payload.prefs, resolve); }));
       if (payload.multiQaPrefs) jobs.push(new Promise(function(resolve) { save('multiQaPrefs', payload.multiQaPrefs, resolve); }));
       if (payload.customRules) jobs.push(new Promise(function(resolve) { save('customRules', payload.customRules, resolve); }));
       if (payload.exportProfiles) jobs.push(new Promise(function(resolve) { save('exportProfiles', payload.exportProfiles, resolve); }));
+      if (hasHighlights || mode === 'overwrite') {
+        var incomingHighlights = hasHighlights ? payload.highlights : [];
+        if (hlStore && typeof hlStore.importRecords === 'function') {
+          jobs.push(Promise.resolve(hlStore.importRecords(incomingHighlights, mode)).catch(function() {}));
+        } else {
+          jobs.push(new Promise(function(resolve) { save('chatsavor_highlights', incomingHighlights, resolve); }));
+        }
+      }
       return Promise.all(jobs);
     };
     var importHistory = api2 && typeof api2.importRecords === 'function'

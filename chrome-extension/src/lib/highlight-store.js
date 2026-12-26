@@ -1,6 +1,7 @@
-// ChatSavor — local persistence for text highlights & annotations (v2.3-A).
-// Primary store: IndexedDB (chatsavor_highlights / highlights), automatic
-// fallback to chrome.storage.local (then localStorage) when IDB is unavailable.
+// ChatSavor — local persistence for text highlights & annotations (v2.3-A / v4.1).
+// Primary store: chrome.storage.local (shared across content scripts, sidepanel,
+// options and popup), with automatic one-time migration from legacy per-origin
+// IndexedDB records and fallback to localStorage outside extension contexts.
 // Exposed as window.ChatSavorHighlightStore.
 (function () {
   'use strict';
@@ -10,14 +11,17 @@
   var DB_VERSION = 1;
   var STORE_NAME = 'highlights';
   var STORAGE_KEY = 'chatsavor_highlights';
+  var MIGRATED_KEY = 'chatsavor_highlights_idb_migrated';
   var VALID_COLORS = { yellow: true, green: true, blue: true };
   var MAX_QUOTE = 2000;
   var MAX_NOTE = 4000;
+  var MAX_URL = 1000;
+  var MAX_TITLE = 200;
+  var MAX_PLATFORM = 64;
   var CONTEXT = 32;
 
-  var dbPromise = null;
-  var idbDisabled = false;
-  var fallbackQueue = Promise.resolve();
+  var opQueue = Promise.resolve();
+  var migrationPromise = null;
 
   function now() { return Date.now(); }
 
@@ -49,6 +53,9 @@
       prefix: clampText(src.prefix || '', CONTEXT),
       suffix: clampText(src.suffix || '', CONTEXT),
       note: clampText(src.note || '', MAX_NOTE),
+      sourceUrl: clampText(src.sourceUrl || '', MAX_URL),
+      title: clampText(src.title || '', MAX_TITLE),
+      platform: clampText(src.platform || '', MAX_PLATFORM),
       createdAt: created,
       updatedAt: updated,
     };
@@ -59,124 +66,7 @@
     return String(a.id).localeCompare(String(b.id));
   }
 
-  // ── IndexedDB backend ───────────────────────────────────────────────
-
-  function hasIndexedDB() {
-    try {
-      return typeof indexedDB !== 'undefined' && indexedDB && typeof indexedDB.open === 'function';
-    } catch (ignored) { return false; }
-  }
-
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    if (idbDisabled || !hasIndexedDB()) return Promise.reject(new Error('indexedDB unavailable'));
-    dbPromise = new Promise(function (resolve, reject) {
-      var request;
-      try { request = indexedDB.open(DB_NAME, DB_VERSION); }
-      catch (error) { reject(error); return; }
-      request.onupgradeneeded = function () {
-        try {
-          var db = request.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            var store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-            try { store.createIndex('urlHash', 'urlHash', { unique: false }); } catch (ignored) {}
-          }
-        } catch (ignored) {}
-      };
-      request.onsuccess = function () {
-        var db = request.result;
-        try {
-          db.onversionchange = function () {
-            try { db.close(); } catch (ignored) {}
-            dbPromise = null;
-          };
-        } catch (ignored) {}
-        resolve(db);
-      };
-      request.onerror = function () {
-        reject(request.error || new Error('indexedDB open failed'));
-      };
-      request.onblocked = function () {
-        reject(new Error('indexedDB open blocked'));
-      };
-    });
-    dbPromise.catch(function () {
-      dbPromise = null;
-      idbDisabled = true;
-    });
-    return dbPromise;
-  }
-
-  function runTransaction(mode, executor) {
-    return openDB().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try { tx = db.transaction(STORE_NAME, mode); }
-        catch (error) { reject(error); return; }
-        var settled = false;
-        function fail(error) {
-          if (settled) return;
-          settled = true;
-          reject(error || new Error('indexedDB transaction failed'));
-        }
-        tx.onabort = function () {
-          fail(tx.error || new Error('indexedDB transaction aborted'));
-        };
-        tx.onerror = function () {
-          fail(tx.error || new Error('indexedDB transaction error'));
-        };
-        tx.oncomplete = function () {
-          if (settled) return;
-          settled = true;
-          resolve(result);
-        };
-        var result;
-        try {
-          var store = tx.objectStore(STORE_NAME);
-          var outcome = executor(store, function (value) { result = value; });
-          if (outcome && typeof outcome.then === 'function') {
-            outcome.catch(function (error) {
-              try { tx.abort(); } catch (ignored) {}
-              fail(error);
-            });
-          }
-        } catch (error) {
-          try { tx.abort(); } catch (ignored) {}
-          fail(error);
-        }
-      });
-    });
-  }
-
-  function dbList() {
-    return runTransaction('readonly', function (store, setResult) {
-      var req = store.getAll();
-      req.onsuccess = function () { setResult(req.result || []); };
-    });
-  }
-
-  function dbGet(id) {
-    return runTransaction('readonly', function (store, setResult) {
-      var req = store.get(id);
-      req.onsuccess = function () { setResult(req.result || null); };
-    });
-  }
-
-  function dbPut(record) {
-    return runTransaction('readwrite', function (store, setResult) {
-      store.put(record);
-      setResult(record);
-    });
-  }
-
-  function dbDelete(id) {
-    return runTransaction('readwrite', function (store, setResult) {
-      store.delete(id);
-      setResult(true);
-    });
-  }
-
-  // ── Fallback backend (chrome.storage.local / localStorage) ─────────
+  // ── Storage backend (chrome.storage.local primary, localStorage fallback) ──
 
   function storageApi() {
     try {
@@ -196,23 +86,6 @@
     return value.map(normalize);
   }
 
-  function readFallbackRaw() {
-    var api = storageApi();
-    if (api && typeof api.set === 'function') {
-      return new Promise(function (resolve) {
-        try {
-          api.get(STORAGE_KEY, function (result) {
-            try {
-              if (chrome && chrome.runtime && chrome.runtime.lastError) { resolve(readLocalStorage()); return; }
-            } catch (ignored) {}
-            resolve(result && result[STORAGE_KEY] != null ? result[STORAGE_KEY] : readLocalStorage());
-          });
-        } catch (ignored) { resolve(readLocalStorage()); }
-      });
-    }
-    return Promise.resolve(readLocalStorage());
-  }
-
   function readLocalStorage() {
     try {
       if (root.localStorage) return root.localStorage.getItem(STORAGE_KEY);
@@ -220,40 +93,171 @@
     return null;
   }
 
-  function writeFallback(list) {
-    var clean = (Array.isArray(list) ? list : []).map(normalize).sort(compareRecords);
-    var serialized = JSON.stringify(clean);
-    try { if (root.localStorage) root.localStorage.setItem(STORAGE_KEY, serialized); } catch (ignored) {}
+  function readRaw() {
     var api = storageApi();
     if (api && typeof api.set === 'function') {
-      return new Promise(function (resolve) {
+      return new Promise(function (resolve, reject) {
+        try {
+          api.get(STORAGE_KEY, function (result) {
+            try {
+              if (chrome && chrome.runtime && chrome.runtime.lastError) {
+                var fallback = readLocalStorage();
+                if (fallback != null) { resolve(fallback); return; }
+                reject(new Error(chrome.runtime.lastError.message || 'storage.local.get failed'));
+                return;
+              }
+            } catch (ignored) {}
+            if (result && result[STORAGE_KEY] != null) {
+              resolve(result[STORAGE_KEY]);
+              return;
+            }
+            resolve(readLocalStorage());
+          });
+        } catch (error) {
+          var fallback = readLocalStorage();
+          if (fallback != null) resolve(fallback);
+          else reject(error);
+        }
+      });
+    }
+    return Promise.resolve(readLocalStorage());
+  }
+
+  function writeList(list) {
+    var clean = (Array.isArray(list) ? list : []).map(normalize).sort(compareRecords);
+    var serialized = JSON.stringify(clean);
+    var api = storageApi();
+    if (api && typeof api.set === 'function') {
+      return new Promise(function (resolve, reject) {
         try {
           var payload = {};
           payload[STORAGE_KEY] = serialized;
-          api.set(payload, function () { resolve(clean); });
-        } catch (ignored) { resolve(clean); }
+          api.set(payload, function () {
+            try {
+              if (chrome && chrome.runtime && chrome.runtime.lastError) {
+                reject(new Error(chrome.runtime.lastError.message || 'storage.local.set failed'));
+                return;
+              }
+            } catch (ignored) {}
+            try { if (root.localStorage) root.localStorage.setItem(STORAGE_KEY, serialized); } catch (ignored) {}
+            resolve(clean);
+          });
+        } catch (error) { reject(error); }
       });
     }
+    try { if (root.localStorage) root.localStorage.setItem(STORAGE_KEY, serialized); } catch (ignored) {}
     return Promise.resolve(clean);
   }
 
-  function fallbackList() {
-    return readFallbackRaw().then(function (raw) { return parseList(raw); });
+  function readList() {
+    return readRaw().then(function (raw) { return parseList(raw); });
   }
 
-  function enqueueFallback(task) {
-    var run = fallbackQueue.then(task, task);
-    fallbackQueue = run.catch(function () {});
-    return run;
+  // ── One-time legacy IndexedDB migration ─────────────────────────────
+
+  function hasIndexedDB() {
+    try {
+      return typeof indexedDB !== 'undefined' && indexedDB && typeof indexedDB.open === 'function';
+    } catch (ignored) { return false; }
   }
 
-  // Route an operation to IndexedDB and transparently fall back on failure.
-  function route(idbTask, fallbackTask) {
-    if (idbDisabled || !hasIndexedDB()) return Promise.resolve().then(fallbackTask);
-    return idbTask().catch(function () {
-      idbDisabled = true;
-      return fallbackTask();
+  function isMigratedFlagSet() {
+    try { return !!(root.localStorage && root.localStorage.getItem(MIGRATED_KEY) === '1'); }
+    catch (ignored) { return false; }
+  }
+
+  function setMigratedFlag() {
+    try { if (root.localStorage) root.localStorage.setItem(MIGRATED_KEY, '1'); }
+    catch (ignored) {}
+  }
+
+  function readLegacyIndexedDB() {
+    if (!hasIndexedDB()) return Promise.resolve([]);
+    return new Promise(function (resolve) {
+      var request;
+      try { request = indexedDB.open(DB_NAME, DB_VERSION); }
+      catch (ignored) { resolve([]); return; }
+      var createdFresh = false;
+      request.onupgradeneeded = function () {
+        createdFresh = true;
+        try {
+          var db = request.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        } catch (ignored) {}
+      };
+      request.onerror = function () { resolve([]); };
+      request.onblocked = function () { resolve([]); };
+      request.onsuccess = function () {
+        var db = request.result;
+        if (createdFresh || !db.objectStoreNames.contains(STORE_NAME)) {
+          try { db.close(); } catch (ignored) {}
+          resolve([]);
+          return;
+        }
+        try {
+          var tx = db.transaction(STORE_NAME, 'readonly');
+          var req = tx.objectStore(STORE_NAME).getAll();
+          req.onsuccess = function () {
+            var rows = Array.isArray(req.result) ? req.result : [];
+            try { db.close(); } catch (ignored) {}
+            resolve(rows);
+          };
+          req.onerror = function () {
+            try { db.close(); } catch (ignored) {}
+            resolve([]);
+          };
+        } catch (ignored) {
+          try { db.close(); } catch (e) {}
+          resolve([]);
+        }
+      };
     });
+  }
+
+  function ensureLegacyMigrated() {
+    if (migrationPromise) return migrationPromise;
+    if (!storageApi() || !hasIndexedDB() || isMigratedFlagSet()) {
+      migrationPromise = Promise.resolve();
+      return migrationPromise;
+    }
+    migrationPromise = readLegacyIndexedDB().then(function (legacyRows) {
+      if (!legacyRows.length) {
+        setMigratedFlag();
+        return;
+      }
+      return readList().then(function (existing) {
+        var seen = {};
+        existing.forEach(function (r) { seen[r.id] = true; });
+        var added = 0;
+        legacyRows.forEach(function (row) {
+          var norm = normalize(row);
+          if (!seen[norm.id]) {
+            seen[norm.id] = true;
+            existing.push(norm);
+            added++;
+          }
+        });
+        if (!added) {
+          setMigratedFlag();
+          return;
+        }
+        return writeList(existing).then(function () { setMigratedFlag(); });
+      });
+    }).catch(function () {});
+    return migrationPromise;
+  }
+
+  // Serialize all read-modify-write operations so rapid add -> update never races.
+  function enqueue(task) {
+    var run = opQueue.then(function () {
+      return ensureLegacyMigrated().then(task);
+    }, function () {
+      return ensureLegacyMigrated().then(task);
+    });
+    opQueue = run.catch(function () {});
+    return run;
   }
 
   function withCallback(promise, callback) {
@@ -265,119 +269,116 @@
 
   // ── Public operations ───────────────────────────────────────────────
 
+  function listAll(callback) {
+    var task = enqueue(function () {
+      return readList().then(function (records) { return records.sort(compareRecords); });
+    });
+    return withCallback(task, callback);
+  }
+
   function listByUrl(urlHash, callback) {
     var hash = String(urlHash || '');
-    var task = route(
-      function () {
-        return dbList().then(function (records) {
-          return records.map(normalize).filter(function (r) { return r.urlHash === hash; }).sort(compareRecords);
-        });
-      },
-      function () {
-        return enqueueFallback(function () {
-          return fallbackList().then(function (records) {
-            return records.filter(function (r) { return r.urlHash === hash; }).sort(compareRecords);
-          });
-        });
-      }
-    );
+    var task = enqueue(function () {
+      return readList().then(function (records) {
+        return records.filter(function (r) { return r.urlHash === hash; }).sort(compareRecords);
+      });
+    });
     return withCallback(task, callback);
   }
 
   function add(record, callback) {
     var clean = normalize(record);
-    var task = route(
-      function () {
-        return dbPut(clean).then(function (saved) {
-          return normalize(saved);
-        });
-      },
-      function () {
-        return enqueueFallback(function () {
-          return fallbackList().then(function (records) {
-            var idx = -1;
-            for (var i = 0; i < records.length; i++) if (records[i].id === clean.id) { idx = i; break; }
-            if (idx === -1) records.push(clean); else records[idx] = clean;
-            return writeFallback(records).then(function () { return clean; });
-          });
-        });
-      }
-    );
+    var task = enqueue(function () {
+      return readList().then(function (records) {
+        var idx = -1;
+        for (var i = 0; i < records.length; i++) if (records[i].id === clean.id) { idx = i; break; }
+        if (idx === -1) records.push(clean); else records[idx] = clean;
+        return writeList(records).then(function () { return clean; });
+      });
+    });
     return withCallback(task, callback);
   }
 
   function update(id, patch, callback) {
     var key = String(id || '');
     var changes = patch && typeof patch === 'object' ? patch : {};
-    var task = route(
-      function () {
-        return dbGet(key).then(function (existing) {
-          if (!existing) return null;
-          var merged = normalize(Object.assign({}, existing, changes, {
-            id: existing.id,
-            urlHash: existing.urlHash,
-            createdAt: existing.createdAt,
-            updatedAt: now(),
-          }));
-          return dbPut(merged).then(function () { return merged; });
-        });
-      },
-      function () {
-        return enqueueFallback(function () {
-          return fallbackList().then(function (records) {
-            var idx = -1;
-            for (var i = 0; i < records.length; i++) if (records[i].id === key) { idx = i; break; }
-            if (idx === -1) return null;
-            var merged = normalize(Object.assign({}, records[idx], changes, {
-              id: records[idx].id,
-              urlHash: records[idx].urlHash,
-              createdAt: records[idx].createdAt,
-              updatedAt: now(),
-            }));
-            records[idx] = merged;
-            return writeFallback(records).then(function () { return merged; });
-          });
-        });
-      }
-    );
+    var task = enqueue(function () {
+      return readList().then(function (records) {
+        var idx = -1;
+        for (var i = 0; i < records.length; i++) if (records[i].id === key) { idx = i; break; }
+        if (idx === -1) return null;
+        var merged = normalize(Object.assign({}, records[idx], changes, {
+          id: records[idx].id,
+          urlHash: records[idx].urlHash,
+          createdAt: records[idx].createdAt,
+          updatedAt: now(),
+        }));
+        records[idx] = merged;
+        return writeList(records).then(function () { return merged; });
+      });
+    });
     return withCallback(task, callback);
   }
 
   function remove(id, callback) {
     var key = String(id || '');
-    var task = route(
-      function () { return dbDelete(key).then(function () { return true; }); },
-      function () {
-        return enqueueFallback(function () {
-          return fallbackList().then(function (records) {
-            var next = records.filter(function (r) { return r.id !== key; });
-            return writeFallback(next).then(function () { return true; });
-          });
-        });
-      }
-    );
+    var task = enqueue(function () {
+      return readList().then(function (records) {
+        var next = records.filter(function (r) { return r.id !== key; });
+        return writeList(next).then(function () { return true; });
+      });
+    });
     return withCallback(task, callback);
   }
 
   function clearByUrl(urlHash, callback) {
     var hash = String(urlHash || '');
-    var task = route(
-      function () {
-        return dbList().then(function (records) {
-          var targets = records.filter(function (r) { return normalize(r).urlHash === hash; });
-          if (!targets.length) return true;
-          return Promise.all(targets.map(function (r) { return dbDelete(r.id); })).then(function () { return true; });
-        });
-      },
-      function () {
-        return enqueueFallback(function () {
-          return fallbackList().then(function (records) {
-            var next = records.filter(function (r) { return r.urlHash !== hash; });
-            return writeFallback(next).then(function () { return true; });
+    var task = enqueue(function () {
+      return readList().then(function (records) {
+        var next = records.filter(function (r) { return r.urlHash !== hash; });
+        return writeList(next).then(function () { return true; });
+      });
+    });
+    return withCallback(task, callback);
+  }
+
+  function importRecords(incoming, mode, callback) {
+    var list = Array.isArray(incoming) ? incoming.map(normalize) : [];
+    var strategy = mode === 'overwrite' ? 'overwrite' : 'merge';
+    var task = enqueue(function () {
+      return readList().then(function (existing) {
+        var next;
+        var imported = 0;
+        if (strategy === 'overwrite') {
+          var dedup = {};
+          next = [];
+          list.forEach(function (item) {
+            if (!dedup[item.id]) {
+              dedup[item.id] = true;
+              next.push(item);
+            }
           });
+          imported = next.length;
+        } else {
+          var byId = {};
+          next = existing.slice();
+          next.forEach(function (item, idx) { byId[item.id] = idx; });
+          list.forEach(function (item) {
+            if (byId[item.id] === undefined) {
+              byId[item.id] = next.length;
+              next.push(item);
+              imported++;
+            } else if ((item.updatedAt || 0) > (next[byId[item.id]].updatedAt || 0)) {
+              next[byId[item.id]] = item;
+              imported++;
+            }
+          });
+        }
+        return writeList(next).then(function (saved) {
+          return { imported: imported, total: saved.length, mode: strategy };
         });
-      }
-    );
+      });
+    });
     return withCallback(task, callback);
   }
 
@@ -395,9 +396,7 @@
   }
 
   function close() {
-    if (!dbPromise) return;
-    dbPromise.then(function (db) { try { db.close(); } catch (ignored) {} }).catch(function () {});
-    dbPromise = null;
+    migrationPromise = null;
   }
 
   var api = {
@@ -409,17 +408,12 @@
     createId: createId,
     normalize: normalize,
     listByUrl: listByUrl,
-    listAll: function (callback) {
-      var task = route(
-        function () { return dbList().then(function (records) { return records.map(normalize).sort(compareRecords); }); },
-        function () { return enqueueFallback(function () { return fallbackList().then(function (records) { return records.sort(compareRecords); }); }); }
-      );
-      return withCallback(task, callback);
-    },
+    listAll: listAll,
     add: add,
     update: update,
     remove: remove,
     clearByUrl: clearByUrl,
+    importRecords: importRecords,
     countByTurn: countByTurn,
     close: close,
   };
