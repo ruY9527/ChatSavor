@@ -1,12 +1,14 @@
 {
   "name": "chatsavor",
-  "version": "5.8.0",
+  "version": "5.9.0",
   "private": true,
   "scripts": {
     "test": "node --test",
     "vendor:math": "node scripts/vendor-math.cjs",
     "sync:version": "node scripts/sync-version.cjs",
     "check:version": "node scripts/sync-version.cjs --check",
+    "sync:docs-data": "node scripts/sync-docs-data.cjs",
+    "check:docs-data": "node scripts/sync-docs-data.cjs --check",
     "pack:release": "node scripts/pack-release.cjs"
   },
   "devDependencies": {

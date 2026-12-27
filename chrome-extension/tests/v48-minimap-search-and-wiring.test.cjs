@@ -17,7 +17,7 @@ test('v4.8.0: version aligned, plan indexed, and docs changelog includes v4.8.0'
   assert.equal(manifest.version, pkg.version);
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.8.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.8.0_规划.md')));
   assert.match(fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan/archive/README.md'), 'utf8'), /v4\.8\.0/);
-  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v4\.8\.0'/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8'), /"version":\s*"v4\.8\.0"/);
 });
 
 test('v4.8.0: ChatSavorMinimap exposes filterMinimapTurns for keyword and starred filtering', () => {

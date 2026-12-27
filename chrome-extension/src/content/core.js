@@ -2090,24 +2090,33 @@ window.ChatSavorCore = (function() {
         wfSel.className = 'btn btn-format cs-workflow-select';
         wfSel.setAttribute('aria-label', '一键工作流');
         wfSel.style.cssText = 'padding:3px 6px;font-size:12px;';
-        var builtinWfList = [
-          ['obsidian-daily', '⚡ Obsidian 沉淀'],
-          ['academic-archive', '⚡ 学术论文归档'],
-          ['social-distribution', '⚡ 自媒体分发'],
-          ['handoff-deep-dive', '⚡ 跨平台接力深挖']
-        ];
-        builtinWfList.forEach(function(pair) {
-          var opt = document.createElement('option');
-          opt.value = pair[0]; opt.textContent = pair[1];
-          wfSel.appendChild(opt);
-        });
-        if (Array.isArray(cachedPrefs.customWorkflows)) {
-          cachedPrefs.customWorkflows.forEach(function(cw) {
-            if (!cw || !cw.id || !cw.name) return;
-            var cOpt = document.createElement('option');
-            cOpt.value = String(cw.id); cOpt.textContent = '★ ' + String(cw.name);
-            wfSel.appendChild(cOpt);
+        var wfModUi = window.ChatSavorModalWorkflow || null;
+        if (wfModUi && typeof wfModUi.buildWorkflowOptions === 'function') {
+          wfModUi.buildWorkflowOptions(cachedPrefs.customWorkflows).forEach(function(item) {
+            var o = document.createElement('option');
+            o.value = item.value; o.textContent = item.label;
+            wfSel.appendChild(o);
           });
+        } else {
+          var builtinWfList = [
+            ['obsidian-daily', '⚡ Obsidian 沉淀'],
+            ['academic-archive', '⚡ 学术论文归档'],
+            ['social-distribution', '⚡ 自媒体分发'],
+            ['handoff-deep-dive', '⚡ 跨平台接力深挖']
+          ];
+          builtinWfList.forEach(function(pair) {
+            var opt = document.createElement('option');
+            opt.value = pair[0]; opt.textContent = pair[1];
+            wfSel.appendChild(opt);
+          });
+          if (Array.isArray(cachedPrefs.customWorkflows)) {
+            cachedPrefs.customWorkflows.forEach(function(cw) {
+              if (!cw || !cw.id || !cw.name) return;
+              var cOpt = document.createElement('option');
+              cOpt.value = String(cw.id); cOpt.textContent = '★ ' + String(cw.name);
+              wfSel.appendChild(cOpt);
+            });
+          }
         }
         var btnWorkflow = makeBtn('运行流', 'btn btn-secondary cs-workflow-run', function() {
           ensureLazyGlobal('workflow', 'ChatSavorWorkflow', function(wfApi) {

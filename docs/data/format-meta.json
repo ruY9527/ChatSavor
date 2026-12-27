@@ -1,0 +1,79 @@
+{
+  "md": {
+    "ext": ".md",
+    "zh": {
+      "title": "Markdown (.md)",
+      "desc": "纯净 Markdown 源码，自动附带 YAML Frontmatter、保留公式与代码块语言标注。"
+    },
+    "en": {
+      "title": "Markdown (.md)",
+      "desc": "Clean Markdown with YAML Frontmatter, raw LaTeX equations, and language-tagged code fences."
+    }
+  },
+  "docx": {
+    "ext": ".docx",
+    "zh": {
+      "title": "Word 文档 (.docx · OMML)",
+      "desc": "零依赖原生 OOXML，公式转为 Microsoft Word 原生可编辑 <m:oMath> 对象，图片高清嵌入。"
+    },
+    "en": {
+      "title": "Word (.docx · OMML)",
+      "desc": "Native OOXML with editable <m:oMath> Word equations and embedded HD PNG graphics."
+    }
+  },
+  "pdf": {
+    "ext": ".pdf",
+    "zh": {
+      "title": "洁净 PDF (.pdf)",
+      "desc": "@page margin:0 彻底隐藏扩展页脚，支持内联 SVG 矢量水印与多页安全留白。"
+    },
+    "en": {
+      "title": "Clean PDF (.pdf)",
+      "desc": "Zero browser URL footers via @page margin:0, with inline SVG vector watermarks."
+    }
+  },
+  "tex": {
+    "ext": ".tex",
+    "zh": {
+      "title": "LaTeX (.tex · Overleaf)",
+      "desc": "预设 xelatex + ctexart，零破坏保留公式源码，表格自动转为 booktabs 三线表。"
+    },
+    "en": {
+      "title": "LaTeX (.tex · Overleaf)",
+      "desc": "XeLaTeX + ctexart ready, preserving raw math and converting tables to booktabs."
+    }
+  },
+  "epub": {
+    "ext": ".epub",
+    "zh": {
+      "title": "EPUB 3.0 电子书 (.epub)",
+      "desc": "严格 XHTML 序列化、自动分章目录，直接导入 Apple Books / Calibre / KOReader。"
+    },
+    "en": {
+      "title": "EPUB 3.0 E-Book (.epub)",
+      "desc": "Strict XHTML with auto-chapters for Apple Books, Calibre, and KOReader."
+    }
+  },
+  "slides": {
+    "ext": ".slides.html",
+    "zh": {
+      "title": "离线幻灯片 (.slides.html)",
+      "desc": "单文件 16:9 演示文稿，断网双击即可放映，支持键盘翻页、网格总览与全屏。"
+    },
+    "en": {
+      "title": "Offline Slides (.slides.html)",
+      "desc": "Single-file 16:9 presentation deck with keyboard shortcuts, grid view, and fullscreen."
+    }
+  },
+  "card": {
+    "ext": "_cards.zip",
+    "zh": {
+      "title": "高清长图卡片 (.png / 3:4)",
+      "desc": "2× Retina 高清不拉伸，支持三套主题与小红书 3:4 智能分片页码。"
+    },
+    "en": {
+      "title": "Retina Image Card (.png)",
+      "desc": "2× Retina crisp export with 3 themes and smart 3:4 vertical pagination."
+    }
+  }
+}

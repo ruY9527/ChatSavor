@@ -2240,29 +2240,37 @@
     });
     var activeType = kbState.unifiedType || '';
     if ($('sp-kb-unified-clear')) $('sp-kb-unified-clear').hidden = !(q || activeType);
+    var spUniMod = window.ChatSavorSidePanelUnified || null;
     if (chipsHost) {
       chipsHost.textContent = '';
-      [
-        ['全部 (' + out.total + ')', ''],
-        ['历史 (' + out.counts.history + ')', 'history'],
-        ['高亮 (' + out.counts.highlight + ')', 'highlight'],
-        ['知识篮 (' + out.counts.basket + ')', 'basket']
-      ].forEach(function (pair) {
+      var chipSpecs = spUniMod
+        ? spUniMod.buildChipSpecs(out)
+        : [
+          { label: '全部 (' + out.total + ')', value: '' },
+          { label: '历史 (' + out.counts.history + ')', value: 'history' },
+          { label: '高亮 (' + out.counts.highlight + ')', value: 'highlight' },
+          { label: '知识篮 (' + out.counts.basket + ')', value: 'basket' }
+        ];
+      chipSpecs.forEach(function (spec) {
         var chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = 'sp-kb-chip' + (activeType === pair[1] ? ' is-active' : '');
-        chip.textContent = pair[0];
-        chip.setAttribute('data-unified-type', pair[1]);
+        chip.className = 'sp-kb-chip' + (activeType === spec.value ? ' is-active' : '');
+        chip.textContent = spec.label;
+        chip.setAttribute('data-unified-type', spec.value);
         chip.addEventListener('click', function () {
-          kbState.unifiedType = (activeType === pair[1] && pair[1]) ? '' : pair[1];
+          kbState.unifiedType = (activeType === spec.value && spec.value) ? '' : spec.value;
           renderKbUnifiedSearch();
         });
         chipsHost.appendChild(chip);
       });
     }
-    var visible = activeType ? out.items.filter(function (x) { return x.type === activeType; }) : out.items;
+    var visible = spUniMod
+      ? spUniMod.filterByType(out.items, activeType)
+      : (activeType ? out.items.filter(function (x) { return x.type === activeType; }) : out.items);
     if (statsEl) {
-      statsEl.textContent = '共命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）';
+      statsEl.textContent = spUniMod
+        ? spUniMod.buildStatsText(out)
+        : ('共命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）');
     }
     list.textContent = '';
     if (!visible.length) {

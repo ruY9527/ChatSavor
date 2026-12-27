@@ -1,0 +1,501 @@
+[
+  {
+    "major": "v5.x",
+    "labelZh": "v5.x · 最新里程碑",
+    "labelEn": "v5.x · Current Milestone",
+    "summaryZh": "从「导出工具」跃升为「本地 AI 知识工作站 2.0」：自动发版、声明式工作流引擎、统一三资产检索与交互减负。",
+    "summaryEn": "Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.",
+    "items": [
+      {
+        "version": "v5.9.0",
+        "latest": true,
+        "badgeZh": "当前最新",
+        "badgeEn": "Latest",
+        "titleZh": "模块减负、规则安全分享与 10 大平台契约护航",
+        "titleEn": "Module Slimming, Safe Rule Sharing & Top-10 Adapter Contracts",
+        "pointsZh": [
+          "抽离 sidepanel-unified.js、modal-workflow.js 与 rule-share.js 三个零构建独立模块",
+          "Options 知识库新增「检测重复记录」一键扫描按钮（仅提示，绝不自动删除）",
+          "新增 rule-share.js 安全域名/CSS 选择器校验与 10 大主流平台适配器健康契约测试（734/734）"
+        ],
+        "pointsEn": [
+          "Extracted sidepanel-unified.js, modal-workflow.js, and rule-share.js standalone zero-build modules",
+          "Added one-click Scan Duplicates button in Options KB (advisory only, never auto-deletes)",
+          "Added safe host/CSS selector rule sharing and top-10 platform adapter contract tests (734/734)"
+        ]
+      },
+      {
+        "version": "v5.8.0",
+        "titleZh": "双端全库终极对称、工作流专业化与重复检测引擎",
+        "titleEn": "Full Search Parity, Pro Workflow UX & Duplicate Detection",
+        "pointsZh": [
+          "Options 大屏全库新增类型筛选胶囊、安全 <mark> 关键词高亮、一键清空与联动导出",
+          "自定义工作流支持「取消编辑」、「复制为副本」与默认输出格式（.md/.pdf/.docx/.tex 等）",
+          "options-history-ui.js 新增 findDuplicateRecords() 本地重复检测，新增跨端资产契约测试（729/729）"
+        ],
+        "pointsEn": [
+          "Added type filter chips, safe <mark> highlights, Clear button, and filtered topic export in Options unified search",
+          "Added Cancel Edit, Duplicate clone, and optional default export format to custom workflows",
+          "Added local findDuplicateRecords() helper and cross-surface unified search contract tests (729/729)"
+        ]
+      },
+      {
+        "version": "v5.7.0",
+        "titleZh": "大屏全库接入知识篮、专题导出与工作流模块抽离",
+        "titleEn": "Options Full KB Search with Baskets, Export & Workflow Module",
+        "pointsZh": [
+          "Options 全库统一检索真正接入知识篮条目，实现与 Side Panel 100% 资产对称",
+          "大屏全库新增「导出专题 .md」按钮，结果升级为卡片并支持高亮「引用卡」复制与原对话回跳",
+          "抽离 options-workflows.js 独立零构建模块，通过 725/725 全量回归与三端打包"
+        ],
+        "pointsEn": [
+          "Wired Options unified search to flatten and search basket items for true parity with Side Panel",
+          "Added topic .md export, card layout, highlight callout copy, and source links to Options unified search",
+          "Extracted options-workflows.js standalone module; verified 725/725 tests and browser archives"
+        ]
+      },
+      {
+        "version": "v5.6.0",
+        "titleZh": "大屏全库同步、工作流一键编辑与双端对称",
+        "titleEn": "Options Unified Search, One-Click Workflow Edit & Parity",
+        "pointsZh": [
+          "Options 大屏知识库同步引入 unified-search.js / workflow-engine.js 并上线全库统一检索",
+          "自定义工作流列表新增「编辑」按钮，一键回填表单并按原 ID 覆盖保存",
+          "新增 v56 契约测试并通过 722/722 全量回归与三端纯净发布打包"
+        ],
+        "pointsEn": [
+          "Loaded unified-search.js & workflow-engine.js in Options with full unified KB search parity",
+          "Added one-click Edit button for custom workflows to populate and overwrite by ID",
+          "Added v56 tests and verified 722/722 passing tests plus multi-browser release packages"
+        ]
+      },
+      {
+        "version": "v5.5.0",
+        "titleZh": "全库体验收口、平台改版健康引导与发布就绪",
+        "titleEn": "Unified Search Polish, Adapter Health Guidance & Release Ready",
+        "pointsZh": [
+          "Side Panel 全库统一检索新增接力能力徽章与一键「清空」重置按钮",
+          "Popup 诊断新增回复命中为 0 时的可操作中文引导（采样结构 / 站点规则拾取 / 划词兜底）",
+          "新增 v55 契约测试并通过 719/719 全量回归与三端纯净发布打包"
+        ],
+        "pointsEn": [
+          "Added handoff capability badge and one-click Clear button in Side Panel unified search",
+          "Added actionable guidance in Popup health diagnostics when zero reply containers are matched",
+          "Added v55 tests and verified 719/719 passing tests plus multi-browser release packages"
+        ]
+      },
+      {
+        "version": "v5.4.0",
+        "titleZh": "全库直达接力、工作流排序分享与快捷聚焦",
+        "titleEn": "Unified Search Handoff, Workflow Sort/Share & Quick Focus",
+        "pointsZh": [
+          "Side Panel 全库统一检索新增目标平台选择与「接力深挖 →」一键上传专题 .md",
+          "Options 自定义工作流支持 ↑/↓ 排序与 JSON 导出/导入分享",
+          "Side Panel 支持 Ctrl/Cmd + Shift + F 一键切换并聚焦全库搜索（716/716 测试通过）"
+        ],
+        "pointsEn": [
+          "Added direct target selection and .md handoff button in Side Panel unified search",
+          "Added up/down sorting and JSON export/import sharing for custom workflows in Options",
+          "Added Ctrl/Cmd + Shift + F shortcut to focus Side Panel unified search (716/716 tests passing)"
+        ]
+      },
+      {
+        "version": "v5.3.0",
+        "titleZh": "命令面板直达工作流、全库专题 .md 导出与备份工作流统计",
+        "titleEn": "Palette Workflow Actions, Unified .md Export & Backup Workflow Count",
+        "pointsZh": [
+          "Ctrl/Cmd + K 命令面板自动注册 4 套内置流与全部自定义工作流，键盘回车直达运行",
+          "Side Panel 全库统一检索新增「导出专题 .md」一键生成结构化 Markdown 笔记",
+          "备份导入预览摘要展示自定义工作流数量（713/713 测试通过）"
+        ],
+        "pointsEn": [
+          "Registered builtin and custom workflows directly inside the Ctrl/Cmd + K command palette",
+          "Added one-click topic .md export in Side Panel unified search",
+          "Added custom workflow counts to backup import confirmation summary (713/713 tests passing)"
+        ]
+      },
+      {
+        "version": "v5.2.0",
+        "titleZh": "自定义工作流管理器、全库检索增强与偏好记忆",
+        "titleEn": "Custom Workflow Manager, Enhanced Unified Search & Dock Memory",
+        "pointsZh": [
+          "Options 设置页新增可视化「自定义工作流」管理器（支持步骤勾选、目标选择与安全增删）",
+          "Side Panel 全库统一检索新增类型筛选胶囊、安全 <mark> 关键词高亮与高亮引用卡一键复制",
+          "工作台「更多工具 ▾」折叠状态支持跨会话持久化记忆（710/710 测试通过）"
+        ],
+        "pointsEn": [
+          "Added visual Custom Workflow manager in Options with step toggles, targets, and safe JSON persistence",
+          "Added type filter chips, safe <mark> search highlights, and callout card copy to Side Panel unified search",
+          "Persisted More Tools dock collapse state across sessions (710/710 tests passing)"
+        ]
+      },
+      {
+        "version": "v5.1.0",
+        "titleZh": "全库统一检索 UI、工作流真联动与底栏折叠减负",
+        "titleEn": "Unified Search UI, Live Workflow Execution & Compact Dock",
+        "pointsZh": [
+          "Side Panel 新增「全库」子视图，一次输入同时检索历史记录、划词高亮与知识篮",
+          "预览工作台「运行流」真正联动 academic 公式预检与 handoff 接力聚焦，并支持自定义工作流",
+          "预览工作台进阶工具栏新增「更多工具 ▾」折叠控制，全量测试达 706/706"
+        ],
+        "pointsEn": [
+          "Added All-in-One unified search tab in Side Panel across history, highlights, and basket",
+          "Wired workbench workflow execution to live preview refresh, academic math preflight, and handoff focus",
+          "Added collapsible More Tools toggle in preview dock and reached 706/706 passing tests"
+        ]
+      },
+      {
+        "version": "v5.0.0",
+        "titleZh": "工作流引擎、统一检索与全自动 Release 发版",
+        "titleEn": "Workflow Engine, Unified Local Search & Automated Releases",
+        "pointsZh": [
+          "新增 workflow-engine.js（4 套内置旗舰流 + 自定义流）并接入预览工作台一键运行",
+          "新增 unified-search.js 支持一次查询同时检索历史记录、高亮批注与知识篮",
+          "新增 .github/workflows/release.yml 自动打包并发布 Chrome / Edge / Firefox 三端 Release 附件（702/702 测试通过）"
+        ],
+        "pointsEn": [
+          "Added workflow-engine.js (4 builtin pipelines + custom workflows) wired into the preview workbench",
+          "Added unified-search.js across history, highlights, and basket items with relevance ranking",
+          "Added .github/workflows/release.yml to auto-publish Chrome/Edge/Firefox zip archives on tag push (702/702 tests passing)"
+        ]
+      }
+    ]
+  },
+  {
+    "major": "v4.x",
+    "labelZh": "v4.x · 历史稳定系列",
+    "labelEn": "v4.x · Previous Series",
+    "summaryZh": "聚焦工作流闭环、伴随式知识篮侧边栏、跨平台接力体验、备份可靠性与 CI 自动化护航。",
+    "summaryEn": "Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.",
+    "items": [
+      {
+        "version": "v4.9.1",
+        "titleZh": "深度审计 P0 全面修复与跨模块契约测试护航",
+        "titleEn": "Deep-Audit P0 Bugfixes & Cross-Module Contract Tests",
+        "pointsZh": [
+          "补齐 background.js 注入白名单缺失的 9 个懒加载模块，恢复按需注入全链路",
+          "修复 options.js 7 处 prefs 原生对象写入与 customRules 序列化错位，补齐 prefs-store 配置键",
+          "修复 sidepanel.js 调用 addRecord 与 pruneOldHistory 真实删除 IndexedDB，新增 7 项跨模块契约测试（696/696）"
+        ],
+        "pointsEn": [
+          "Added all 9 moved lazy-loader modules to background.js CHATSAVOR_INJECT_MODULES whitelist",
+          "Fixed 7 raw prefs writes and customRules serialization mismatch in options.js; added missing prefs-store keys",
+          "Fixed sidepanel.js addRecord call, IndexedDB pruning, popup block hints, SVG sanitization, and added 7 contract tests (696/696)"
+        ]
+      },
+      {
+        "version": "v4.9.0",
+        "titleZh": "v4.x 系列收官：模块 100% 实装、规划归档与取消勾选",
+        "titleEn": "v4.x Finale: Full Module Wiring, Plan Archive & Clear Selection",
+        "pointsZh": [
+          "Chat Minimap visibleItems() 正式复用 filterMinimapTurns()，统一筛选语义",
+          "Options 设置页正式接入 ChatSavorOptionsHighlights（筛选、统计与 Obsidian 引用卡按钮）",
+          "Side Panel 新增「取消勾选」按钮并完成 v4.0–v4.8 规划文档规范归档（689/689 测试通过）"
+        ],
+        "pointsEn": [
+          "Chat Minimap visibleItems() now delegates directly to filterMinimapTurns() as the single source of truth",
+          "Options highlights panel now integrates ChatSavorOptionsHighlights with stats, filters, and Obsidian callout copy",
+          "Added Clear Selection button in Side Panel and archived v4.0–v4.8 plans cleanly (689/689 tests passing)"
+        ]
+      },
+      {
+        "version": "v4.8.0",
+        "titleZh": "Minimap 搜索星标过滤、Obsidian 引用卡片与模块真接线",
+        "titleEn": "Minimap Filter Helper, Obsidian Callout Copy & Final Module Wiring",
+        "pointsZh": [
+          "ChatSavorMinimap 新增 filterMinimapTurns 支持关键词与仅看星标组合过滤",
+          "侧边栏高亮与设置页统一新增 Obsidian [!quote] 引用卡片格式化与一键复制",
+          "options.js 正式接入 historyUiMod 与 ecoAiMod 委托调用，全量测试达 685/685"
+        ],
+        "pointsEn": [
+          "Added filterMinimapTurns helper in ChatSavorMinimap for keyword and starred-only filtering",
+          "Added unified Obsidian [!quote] callout card formatting and one-click copy in Side Panel and Options",
+          "Wired options.js directly to historyUiMod and ecoAiMod delegates; reached 685/685 passing tests"
+        ]
+      },
+      {
+        "version": "v4.7.0",
+        "titleZh": "懒加载 100% 收口、主文件去重瘦身与清空筛选",
+        "titleEn": "Complete Lazy-Loading, Core Deduplication & Clear Filters",
+        "pointsZh": [
+          "补齐 research（插入目录 / BibTeX）与 logseq 懒加载闭环，6 大迁出模块全部按需注入",
+          "移除 core.js / options.js 中已被拆分模块接管的重复兜底实现，消除双份维护风险",
+          "Side Panel 高亮工具条新增「清空筛选」一键按钮并优化 fallback 接力引导文案，全量测试达 680/680"
+        ],
+        "pointsEn": [
+          "Closed the last two lazy-loading gaps (research & logseq) so all 6 moved content modules load on demand",
+          "Removed duplicate fallback bodies in core.js and options.js in favor of the extracted standalone modules",
+          "Added one-click Clear Filters in Side Panel highlights, refined fallback handoff copy, and reached 680/680 tests"
+        ]
+      },
+      {
+        "version": "v4.6.0",
+        "titleZh": "懒加载闭环、第二阶段模块化拆分与独立 E2E 门禁",
+        "titleEn": "Lazy-Load Closures, Phase-2 Split & E2E Workflow",
+        "pointsZh": [
+          "为 scholar / local-ai / knowledge-graph / dev-hub 接入点击即懒加载",
+          "新增 modal-tabs / modal-thread / options-history-ui / options-eco-ai 四个零构建模块",
+          "Grok / 腾讯元宝 / 智谱清言升级为 verified 自动上传（共 11 个平台）并新增独立 E2E workflow"
+        ],
+        "pointsEn": [
+          "Wired click-to-load lazy injection for scholar, local-ai, knowledge-graph, and dev-hub",
+          "Extracted modal-tabs, modal-thread, options-history-ui, and options-eco-ai standalone modules",
+          "Promoted Grok, Yuanbao, and ChatGLM to verified uploads (11 total) and added dedicated E2E workflow"
+        ]
+      },
+      {
+        "version": "v4.5.0",
+        "titleZh": "注入瘦身、主力接力转正与先备份再清理",
+        "titleEn": "Content Script Slimming, Major Handoff Promotion & Safe Prune",
+        "pointsZh": [
+          "从常驻 content_scripts 移除 9 个低频离线库并纳入 lazy-loader 白名单",
+          "ChatGPT / Claude / DeepSeek / Kimi 升级为 verified 自动上传 .md",
+          "Options 新增「清理前先导出 .json」、Side Panel 支持高亮精确勾选批处理与 CI 三端打包干跑"
+        ],
+        "pointsEn": [
+          "Moved 9 low-frequency libraries out of permanent content_scripts into lazy-loader whitelist",
+          "Promoted ChatGPT, Claude, DeepSeek, and Kimi to verified .md uploads",
+          "Added backup-before-prune in Options, selective highlight batching in Side Panel, and CI release packaging dry-run"
+        ]
+      },
+      {
+        "version": "v4.4.0",
+        "titleZh": "侧边栏高亮批处理与旧历史清理",
+        "titleEn": "Side Panel Highlight Batch Tools & Old-History Cleanup",
+        "pointsZh": [
+          "Side Panel 新增高亮平台筛选芯片、批量加入知识篮、一键导出 Markdown 与直达接力",
+          "Options 备份面板新增过期未星标历史记录清理（自动保留星标内容）",
+          "持续优化深度思考（thinking）块过滤准确度并对齐 664/664 全量测试"
+        ],
+        "pointsEn": [
+          "Added highlight platform filter chips, batch add-to-basket, .md export, and direct handoff in Side Panel",
+          "Added old-history cleanup in Options that prunes expired unstarred records while preserving starred items",
+          "Improved thinking-block filtering accuracy and verified 664/664 passing regression tests"
+        ]
+      },
+      {
+        "version": "v4.3.0",
+        "titleZh": "接力支持度徽章、高亮搜索命中与存储配额条",
+        "titleEn": "Handoff Support Badges, Highlight Search Hits & Quota Bar",
+        "pointsZh": [
+          "跨平台接力（Handoff）界面展示各平台上传支持度徽章与「包含提问」开关",
+          "Side Panel 高亮搜索支持 XSS 安全 <mark> 命中高亮及批量摘要/Prompt 工具",
+          "Options 备份面板新增本地存储配额可视化进度条与高占用预警"
+        ],
+        "pointsEn": [
+          "Added platform upload support badges and includeQuestion toggle to the Handoff UI",
+          "Added XSS-safe <mark> search hit highlighting and batch summary/prompt actions in Side Panel",
+          "Added storage quota meter with high-usage warning in Options backup panel"
+        ]
+      },
+      {
+        "version": "v4.2.0",
+        "titleZh": "备份 v2、智能标签页跳转与 .md 附件接力",
+        "titleEn": "Backup v2, Smart Tab Jump & .md Attachment Handoff",
+        "pointsZh": [
+          "备份 v2 支持状态提示、导入前预览确认、知识篮数据纳入备份与重载提示",
+          "高亮来源链接智能复用已打开标签页（忽略 hash 差异）",
+          "Handoff 支持能力映射、.md 附件上传模式（含安全下载/文本回退）与通义/千问别名域名适配",
+          "串行化高亮写入（移除 localStorage 回退，失败自动回滚 DOM），完善悬停批注与离线知识库抽屉"
+        ],
+        "pointsEn": [
+          "Backup v2 with status hints, import preview confirmation, knowledge basket coverage, and reload tips",
+          "Smart tab reuse when jumping to highlight sources (ignoring URL hash)",
+          "Handoff capability matrix, .md attachment upload mode with safe fallbacks, and Tongyi/Qianwen alias support",
+          "Serialized highlighter writes with rollback on failure, hover note tooltips, and integrated KB drawer"
+        ]
+      },
+      {
+        "version": "v4.1.0",
+        "titleZh": "命令面板增强、导出预检与图表/公式复制",
+        "titleEn": "Command Palette Recents, Preflight Badge & Diagrams Tab",
+        "pointsZh": [
+          "预览窗新增命令面板触发按钮、最近使用置顶与敏感词未脱敏导出预检徽章",
+          "新增图表（Diagrams）标签页，支持 SVG/Mermaid 提取、PNG/SVG/MD 复制与 ZIP 打包",
+          "表格与公式支持复制 Markdown，公式额外支持 PowerPoint 原生 MathML 复制与 KaTeX 预览",
+          "适配 Grok 新版 data-testid DOM 并清理追踪/页脚噪点"
+        ],
+        "pointsEn": [
+          "Added command palette button, recent commands pinning, and unredacted-secret preflight badge",
+          "Added Diagrams tab with SVG/Mermaid extraction, PNG/SVG/MD copy, and ZIP export",
+          "Added Markdown copy for tables/formulas plus PowerPoint MathML copy and KaTeX preview",
+          "Updated Grok adapter for new data-testid DOM and stripped trace/footer noise"
+        ]
+      },
+      {
+        "version": "v4.0.0",
+        "titleZh": "CI 自动化、Ctrl/Cmd+K 命令面板与模块化重构",
+        "titleEn": "CI Workflow, Ctrl/Cmd+K Palette & Modular Refactor",
+        "pointsZh": [
+          "接入 GitHub Actions CI 自动执行版本一致性校验与全量回归测试",
+          "预览工作台新增 Ctrl/Cmd+K 全局命令面板与 ZIP 图片下载进度反馈",
+          "从 core.js 拆分 modal-styles 与 modal-actions，全面打通弹窗中英双语 i18n"
+        ],
+        "pointsEn": [
+          "Added GitHub Actions CI running version parity checks and full regression tests",
+          "Added Ctrl/Cmd+K command palette and ZIP image download progress events",
+          "Extracted modal-styles and modal-actions from core.js and wired full modal ZH/EN i18n"
+        ]
+      }
+    ]
+  },
+  {
+    "major": "v3.x",
+    "labelZh": "v3.x · 20 平台与知识图谱",
+    "labelEn": "v3.x · 20 Platforms & PKM",
+    "summaryZh": "达成 20 平台适配里程碑，补齐声明式自动化、学术核验、本地 BM25 检索与批量语料导出体系。",
+    "summaryEn": "Reached the 20-platform milestone and added declarative automation, academic verification, local BM25 search, and corpus exports.",
+    "items": [
+      {
+        "version": "v3.16.0",
+        "titleZh": "3.x 系列收官：Options 架构清理与可视化自动化规则",
+        "titleEn": "3.x Finale: Options IA Cleanup & Visual Auto-Rules",
+        "pointsZh": [
+          "重构 Options 信息架构、分层导出栏、标签芯片与排序持久化",
+          "新增可视化自动化规则配置与预览弹窗底部「更多工具」折叠抽屉"
+        ],
+        "pointsEn": [
+          "Refactored Options IA with layered export bar, tag chips, and persisted sort order",
+          "Added visual auto-rule builder and collapsible More Tools drawer in preview modal"
+        ]
+      },
+      {
+        "version": "v3.13.0–v3.15.0",
+        "titleZh": "历史排序统计、Excel CSV 与 JSONL 语料导出",
+        "titleEn": "History Sorting, Excel CSV & JSONL Corpus Export",
+        "pointsZh": [
+          "支持多种历史排序模式及已选条目的字数/阅读时长统计",
+          "新增 Excel 友好 CSV 导出、反选操作、JSONL 语料导出与批量移除标签"
+        ],
+        "pointsEn": [
+          "Added history sort modes and selected character/reading-time statistics",
+          "Added Excel-friendly CSV export, invert selection, JSONL corpus export, and batch tag removal"
+        ]
+      },
+      {
+        "version": "v3.9.0–v3.12.0",
+        "titleZh": "阅读状态工作流与全格式单条再导出",
+        "titleEn": "Read-Status Workflow & Full Per-Record Re-export",
+        "pointsZh": [
+          "阅读状态筛选与历史列表实时联动，支持可点击状态徽章、进度展示与安全批量删除",
+          "新增批量加标签、合并 Anki/RIS 导出与单条记录全格式再导出（Podcast/SRT/VTT/Anki/RIS）"
+        ],
+        "pointsEn": [
+          "Synced readStatus filter with history list, adding clickable badges, live progress, and safe batch delete",
+          "Added batch add-tag, merged Anki/RIS exports, and full per-record re-export formats"
+        ]
+      },
+      {
+        "version": "v3.5.0–v3.8.0",
+        "titleZh": "话题分章、演进时间线与播客字幕导出",
+        "titleEn": "Topic Chapters, Evolution Timeline & Podcast Subtitles",
+        "pointsZh": [
+          "新增 WebVTT / SRT 字幕、播客脚本与合集章节导出",
+          "新增长对话话题自动分章、双向引用回链面板（Backlinks）与对话演进时间线"
+        ],
+        "pointsEn": [
+          "Added WebVTT/SRT subtitles, podcast scripts, and anthology chapter exports",
+          "Added automatic topic chapter splitting, backlinks panel, and evolution timeline"
+        ]
+      },
+      {
+        "version": "v3.0.0–v3.4.0",
+        "titleZh": "20 平台里程碑、BM25 检索与纯净复制",
+        "titleEn": "20-Platform Milestone, BM25 Search & Clean Copy",
+        "pointsZh": [
+          "陆续接入秘塔、文心一言、知乎直答、腾讯 ima.copilot 与纳米 AI 搜索（达成 20 平台适配）",
+          "新增声明式自动化规则、学术核验工具、离线知识图谱、本地 BM25 检索与可选本地 AI 引擎",
+          "新增去水纯净复制、Notion/飞书/语雀适配、星标轮次导出、万能快捷键与站点规则热分享导出"
+        ],
+        "pointsEn": [
+          "Added Metaso, Yiyan, Zhida, Tencent ima.copilot, and Nami AI Search (20 platform adapters)",
+          "Added declarative auto-rules, scholar verification, offline knowledge graph, local BM25 search, and optional local AI",
+          "Added clean copy, Notion/Feishu/Yuque formatting, starred-turn export, hotkey actions, and rule sharing"
+        ]
+      }
+    ]
+  },
+  {
+    "major": "v2.x",
+    "labelZh": "v2.x · 离线工作台奠基",
+    "labelEn": "v2.x · Offline Foundation",
+    "summaryZh": "完成从单条导出扩展到离线知识库 2.0、多格式出版引擎、分发工坊与按需注入架构的跨越。",
+    "summaryEn": "Evolved from a single-reply exporter into Offline KB 2.0, multi-format publishing engines, distribution studio, and lazy loading.",
+    "items": [
+      {
+        "version": "v2.8.0",
+        "titleZh": "层级统一、Side Panel 瘦身与生态包管理",
+        "titleEn": "Z-Index Unification, Side Panel Slimming & Eco Packs",
+        "pointsZh": [
+          "统一全站 z-index 层级、移除原生 prompt 弹窗、优化 Side Panel 窄栏体验",
+          "完善生态包规则管理并补齐 6 平台 stopSelectors 防流式误触发"
+        ],
+        "pointsEn": [
+          "Unified z-index layers, replaced native prompts, and streamlined Side Panel layout",
+          "Added eco-pack rule management and stopSelectors across 6 platforms"
+        ]
+      },
+      {
+        "version": "v2.7.0",
+        "titleZh": "按需注入瘦身与新版千问适配",
+        "titleEn": "On-Demand Lazy Loader & New Qwen Adapter",
+        "pointsZh": [
+          "11 个重型导出器改为本地按需注入（Lazy Loader），大幅降低常驻内存",
+          "适配新版千问 DOM，新增一键采样结构按钮并升级品牌矢量 Logo"
+        ],
+        "pointsEn": [
+          "Moved 11 heavy exporters to local on-demand injection to cut resident memory",
+          "Adapted new Qwen DOM, added 1-click structure sampler, and refreshed vector Logo"
+        ]
+      },
+      {
+        "version": "v2.6.0",
+        "titleZh": "多平台分发工坊、Anki 闪卡与学习周报",
+        "titleEn": "Distribution Studio, Anki Cards & Learning Reports",
+        "pointsZh": [
+          "支持知乎 / 掘金 / CSDN 与 X Thread 权重拆条导出",
+          "新增 Anki Basic/Cloze 闪卡导出、7/30 天离线学习报告与 Side Panel 每日回顾"
+        ],
+        "pointsEn": [
+          "Added Zhihu/Juejin/CSDN and weighted X Thread splitting",
+          "Added Anki Basic/Cloze exports, 7/30-day offline reports, and Side Panel daily review"
+        ]
+      },
+      {
+        "version": "v2.5.0",
+        "titleZh": "跨浏览器兼容、离线生态包与健康诊断",
+        "titleEn": "Cross-Browser Builds, Eco Packs & Diagnostics",
+        "pointsZh": [
+          "新增跨浏览器兼容层与三端打包、离线生态包、脱敏合规审计与开发者工程 Hub"
+        ],
+        "pointsEn": [
+          "Added cross-browser compatibility, multi-target packaging, eco-packs, redaction audit, and Dev Hub"
+        ]
+      },
+      {
+        "version": "v2.3.0",
+        "titleZh": "微信公众号排版、原生 PPTX 与跨平台接力",
+        "titleEn": "WeChat Styling, Native PPTX & Context Handoff",
+        "pointsZh": [
+          "新增微信公众号无损内联排版复制、原生可编辑 PPTX 与跨平台上下文接力原型"
+        ],
+        "pointsEn": [
+          "Added lossless inline-styled WeChat copy, editable native PPTX, and initial context handoff"
+        ]
+      },
+      {
+        "version": "v2.1.0–v2.2.0",
+        "titleZh": "离线知识库 2.0、Deep Research 与工作流闭环",
+        "titleEn": "Offline KB 2.0, Deep Research & Workflow Closure",
+        "pointsZh": [
+          "上线 IndexedDB 离线知识库 2.0（本地倒排索引、Obsidian MOC 双链索引）",
+          "支持 Deep Research 目录/参考文献导出、主题工坊与 Logseq 原生大纲导出"
+        ],
+        "pointsEn": [
+          "Launched IndexedDB Offline KB 2.0 with local inverted index and Obsidian MOC generator",
+          "Added Deep Research TOC/citations, custom theme workshop, and Logseq outline export"
+        ]
+      }
+    ]
+  }
+]

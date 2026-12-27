@@ -12,7 +12,9 @@ const bridgePath = path.join(root, 'src/content/bridge.js');
 const readmePath = path.join(repoRoot, 'README.md');
 const userUsePath = path.join(repoRoot, 'USER_USE.md');
 const docsHtmlPath = path.join(repoRoot, 'docs/index.html');
-const docsAppPath = path.join(repoRoot, 'docs/app.js');
+const docsI18nPath = path.join(repoRoot, 'docs/data/i18n.json');
+const docsChangelogPath = path.join(repoRoot, 'docs/data/changelog.json');
+const docsBundlePath = path.join(repoRoot, 'docs/data/bundle.js');
 
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 const version = pkg.version;
@@ -69,20 +71,27 @@ if (checkOnly) {
       diffs.push(`docs/index.html hero.badge: ${heroHtmlMatch ? heroHtmlMatch[1] : 'missing'} != ${version}`);
     }
   }
-  if (fs.existsSync(docsAppPath)) {
-    const docsAppRaw = fs.readFileSync(docsAppPath, 'utf8');
-    const heroMatches = [...docsAppRaw.matchAll(/'hero\.badge':\s*'v([0-9]+\.[0-9]+\.[0-9]+)/g)];
-    if (heroMatches.length < 2) {
-      diffs.push(`docs/app.js hero.badge: expected zh/en entries, found ${heroMatches.length}`);
-    } else {
-      for (const m of heroMatches) {
-        if (m[1] !== version) {
-          diffs.push(`docs/app.js hero.badge: ${m[1]} != ${version}`);
-        }
+  if (fs.existsSync(docsI18nPath)) {
+    const i18nData = JSON.parse(fs.readFileSync(docsI18nPath, 'utf8'));
+    for (const lang of ['zh', 'en']) {
+      const badge = i18nData[lang] && i18nData[lang]['hero.badge'];
+      const m = badge ? /^v([0-9]+\.[0-9]+\.[0-9]+)/.exec(badge) : null;
+      if (!m || m[1] !== version) {
+        diffs.push(`docs/data/i18n.json ${lang}.hero.badge: ${m ? m[1] : 'missing'} != ${version}`);
       }
     }
-    if (!docsAppRaw.includes(`version: 'v${version}'`)) {
-      diffs.push(`docs/app.js changelog missing entry for v${version}`);
+  }
+  if (fs.existsSync(docsChangelogPath)) {
+    const changelogData = JSON.parse(fs.readFileSync(docsChangelogPath, 'utf8'));
+    const hasVer = changelogData.some((g) => Array.isArray(g.items) && g.items.some((it) => it.version === `v${version}`));
+    if (!hasVer) {
+      diffs.push(`docs/data/changelog.json missing entry for v${version}`);
+    }
+  }
+  if (fs.existsSync(docsBundlePath) && fs.existsSync(docsChangelogPath)) {
+    const bundleRaw = fs.readFileSync(docsBundlePath, 'utf8');
+    if (!bundleRaw.includes(`"version": "v${version}"`)) {
+      diffs.push(`docs/data/bundle.js out of sync (missing v${version}; run npm --prefix chrome-extension run sync:docs-data)`);
     }
   }
 

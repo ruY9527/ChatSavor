@@ -18,7 +18,7 @@ test('v4.9.0: version aligned, changelog updated, and plan directory cleanly arc
   assert.ok(rootPlans.includes('README.md'), 'plan/README.md should exist');
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.9.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.9.0_规划.md')));
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.8.0_规划.md')));
-  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v4\.9\.0'/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8'), /"version":\s*"v4\.9\.0"/);
 });
 
 test('v4.9.0: chat-minimap visibleItems reuses filterMinimapTurns as single source of truth', () => {

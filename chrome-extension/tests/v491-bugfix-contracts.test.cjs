@@ -81,5 +81,5 @@ test('v4.9.1: version aligned and docs changelog updated', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(pkg.version, /^(?:4\.(?:9|[1-9]\d)|[5-9]\.\d+)\.\d+$/);
   assert.equal(manifest.version, pkg.version);
-  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v4\.9\.1'/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8'), /"version":\s*"v4\.9\.1"/);
 });

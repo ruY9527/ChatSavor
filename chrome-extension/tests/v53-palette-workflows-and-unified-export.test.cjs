@@ -17,7 +17,7 @@ test('v5.3.0: version aligned, plan indexed, v5.2.0 archived, and changelog upda
   assert.equal(manifest.version, pkg.version);
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v5.3.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v5.3.0_规划.md')));
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v5.2.0_规划.md')));
-  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v5\.3\.0'/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8'), /"version":\s*"v5\.3\.0"/);
 });
 
 test('v5.3.0: command palette registers workflow options and backup summary counts customWorkflows', () => {

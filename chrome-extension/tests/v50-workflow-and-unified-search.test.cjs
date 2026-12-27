@@ -81,7 +81,7 @@ test('v5.0.0: core.js wires workflow selector and lazy-loader/background stay al
 });
 
 test('v5.0.0: docs site exposes v5.x major changelog section', () => {
-  const docsApp = fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8');
-  assert.match(docsApp, /major:\s*'v5\.x'/);
-  assert.match(docsApp, /version:\s*'v5\.0\.0'/);
+  const docsApp = fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8');
+  assert.match(docsApp, /"major":\s*"v5\.x"/);
+  assert.match(docsApp, /"version":\s*"v5\.0\.0"/);
 });

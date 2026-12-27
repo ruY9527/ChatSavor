@@ -1,0 +1,42 @@
+{
+  "deckSlides": {
+    "zh": [
+      {
+        "title": "Transformer 架构深度解析",
+        "body": "ChatSavor 自动生成封面、章节页与底部进度条，断网环境也能流畅汇报。"
+      },
+      {
+        "title": "01 · 自注意力并行计算优势",
+        "body": "通过 Q / K / V 矩阵乘法一次性捕获长距离依赖，训练吞吐量大幅提升。"
+      },
+      {
+        "title": "02 · 键盘快捷键与网格总览",
+        "body": "支持 ← → 空格翻页，按 O 打开全览网格，按 T 随时切换暗/亮演示主题。"
+      }
+    ],
+    "en": [
+      {
+        "title": "Deep Dive into Transformer Architecture",
+        "body": "ChatSavor auto-generates covers, section slides, and progress bars for 100% offline talks."
+      },
+      {
+        "title": "01 · Parallel Self-Attention",
+        "body": "Captures long-range dependencies in a single matrix pass via Q, K, and V projections."
+      },
+      {
+        "title": "02 · Keyboard Controls & Grid Overview",
+        "body": "Use ← → Space to navigate, O for grid overview, T to toggle dark/light theme, F for fullscreen."
+      }
+    ]
+  },
+  "qStyles": {
+    "callout": "> [!question] 提问\n> 如何设计高并发下的分布式限流器？\n---\n> [!abstract]- 深度思考过程 (CoT)\n> 先对比令牌桶与滑动窗口的边界突发问题...",
+    "heading": "## 提问\n\n如何设计高并发下的分布式限流器？\n\n---\n\n## 回答\n\n推荐使用 Redis + Lua 原子脚本实现滑动窗口限流...",
+    "quote": "> **提问**：如何设计高并发下的分布式限流器？\n\n推荐使用 Redis + Lua 原子脚本实现滑动窗口限流..."
+  },
+  "fmSamples": {
+    "obsidian": "---\ntitle: Transformer 深度解析\nplatform: DeepSeek\ndate: 2026-12-09\ntags: [ai-notes, llm]\n---",
+    "logseq": "title:: Transformer 深度解析\nplatform:: DeepSeek\ndate:: [[2026-12-09]]\ntags:: ai-notes, llm",
+    "hugo": "---\ntitle: \"Transformer 深度解析\"\ndate: 2026-12-09T12:00:00+08:00\ndraft: false\ncategories: [\"AI\"]\ntags: [\"llm\"]\n---"
+  }
+}

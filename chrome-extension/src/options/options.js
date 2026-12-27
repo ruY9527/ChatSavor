@@ -2432,6 +2432,23 @@
         });
       });
     }
+    if ($('scanDuplicatesBtn')) {
+      $('scanDuplicatesBtn').addEventListener('click', function() {
+        var hui = globalThis.ChatSavorOptionsHistoryUI;
+        if (!hui || typeof hui.findDuplicateRecords !== 'function') return;
+        fetchRecords({}, function(records) {
+          var dup = hui.findDuplicateRecords(records || []);
+          if (!dup.groupCount) {
+            message('未检测到重复或高度相似的历史记录。');
+            if ($('kbUnifiedStats')) $('kbUnifiedStats').textContent = '重复检测：0 组';
+            return;
+          }
+          var hint = '检测到 ' + dup.groupCount + ' 组可能重复的记录（共 ' + dup.duplicateCount + ' 条冗余），请手动核对后再决定是否删除。';
+          message(hint);
+          if ($('kbUnifiedStats')) $('kbUnifiedStats').textContent = '重复检测：' + dup.groupCount + ' 组 / ' + dup.duplicateCount + ' 条';
+        });
+      });
+    }
     if ($('kbUnifiedExportBtn')) {
       $('kbUnifiedExportBtn').addEventListener('click', function() {
         var us = globalThis.ChatSavorUnifiedSearch;

@@ -24,7 +24,8 @@
     research: { global: 'ChatSavorResearch', files: ['src/lib/research-enhancer.js'] },
     'platform-health': { global: 'ChatSavorPlatformHealth', files: ['src/lib/platform-health.js'] },
     workflow: { global: 'ChatSavorWorkflow', files: ['src/lib/workflow-engine.js'] },
-    'unified-search': { global: 'ChatSavorUnifiedSearch', files: ['src/lib/unified-search.js'] }
+    'unified-search': { global: 'ChatSavorUnifiedSearch', files: ['src/lib/unified-search.js'] },
+    'rule-share': { global: 'ChatSavorRuleShare', files: ['src/lib/rule-share.js'] }
   };
 
   // Cache successful file injections as well as the public globals. The file cache

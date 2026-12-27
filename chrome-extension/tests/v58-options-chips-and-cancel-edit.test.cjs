@@ -13,11 +13,11 @@ const read = rel => fs.readFileSync(path.join(extRoot, rel), 'utf8');
 test('v5.8.0: version aligned, roadmap present, v5.7.0 archived, and changelog updated', () => {
   const pkg = JSON.parse(read('package.json'));
   const manifest = JSON.parse(read('manifest.json'));
-  assert.equal(pkg.version, '5.8.0');
-  assert.equal(manifest.version, '5.8.0');
+  assert.match(pkg.version, /^5\.(?:[89]|\d{2,})\.\d+$/);
+  assert.equal(manifest.version, pkg.version);
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v5.8.0-v6.0.0_路线图.md')));
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v5.7.0_规划.md')));
-  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v5\.8\.0'/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8'), /"version":\s*"v5\.8\.0"/);
 });
 
 test('v5.8.0 contract: both Options and Side Panel pass all 3 asset types to unified search', () => {

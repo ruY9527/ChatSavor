@@ -553,7 +553,8 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/research-enhancer.js': true,
         'src/lib/platform-health.js': true,
         'src/lib/workflow-engine.js': true,
-        'src/lib/unified-search.js': true
+        'src/lib/unified-search.js': true,
+        'src/lib/rule-share.js': true
       };
       var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
       var targetTabId = sender && sender.tab && sender.tab.id;
