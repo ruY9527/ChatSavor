@@ -22,7 +22,7 @@ window.ChatSavorCore = (function() {
     quickAction: 'copy-md', activeVaultProfile: '', lang: 'auto', wideModal: false,
     minimapEnabled: true, minimapMinTurns: 3, minimapDefaultExpanded: false,
     highlighterEnabled: true,
-    localAi: null, autoRules: [], redactionPolicyRules: [], customWorkflows: [],
+    localAi: null, autoRules: [], redactionPolicyRules: [], customWorkflows: [], researchDockCompact: false,
   };
   var cachedPrefs = prefsStore ? prefsStore.raw : Object.assign({}, PREFS_DEFAULTS);
 
@@ -2146,17 +2146,25 @@ window.ChatSavorCore = (function() {
             });
           });
         });
-        var moreToolsToggle = makeBtn('更多工具 ▾', 'btn btn-format cs-research-toggle', function() {
-          var collapsed = researchDock.classList.toggle('is-compact');
+        var applyDockCompact = function(collapsed) {
+          researchDock.classList.toggle('is-compact', !!collapsed);
           moreToolsToggle.textContent = collapsed ? '更多工具 ▸' : '更多工具 ▾';
           Array.from(researchDock.children).forEach(function(child) {
             if (child === dockLabelResearch || child === wfSel || child === btnWorkflow || child === moreToolsToggle) return;
-            child.hidden = collapsed;
+            child.hidden = !!collapsed;
           });
+        };
+        var moreToolsToggle = makeBtn('更多工具 ▾', 'btn btn-format cs-research-toggle', function() {
+          var nextCompact = !researchDock.classList.contains('is-compact');
+          applyDockCompact(nextCompact);
+          persistPref('researchDockCompact', nextCompact);
         });
         researchDock.appendChild(wfSel);
         researchDock.appendChild(btnWorkflow);
         researchDock.appendChild(moreToolsToggle);
+        if (cachedPrefs.researchDockCompact === true || cachedPrefs.researchDockCompact === 'true' || cachedPrefs.researchDockCompact === '1') {
+          setTimeout(function() { applyDockCompact(true); }, 0);
+        }
       }
       if (researchApi || window.ChatSavorLazyLoader) {
         var btnToc = makeBtn('插入目录', 'btn btn-format', function() {

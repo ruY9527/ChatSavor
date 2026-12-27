@@ -2148,6 +2148,7 @@
   function renderKbUnifiedSearch() {
     var list = $('sp-kb-unified-list');
     var statsEl = $('sp-kb-unified-stats');
+    var chipsHost = $('sp-kb-unified-chips');
     if (!list) return;
     var q = ($('sp-kb-unified-search') && $('sp-kb-unified-search').value || '').trim();
     var us = window.ChatSavorUnifiedSearch;
@@ -2161,11 +2162,33 @@
       highlights: kbState.highlights || [],
       basketItems: (basket && Array.isArray(basket.items)) ? basket.items : []
     });
+    var activeType = kbState.unifiedType || '';
+    if (chipsHost) {
+      chipsHost.textContent = '';
+      [
+        ['全部 (' + out.total + ')', ''],
+        ['历史 (' + out.counts.history + ')', 'history'],
+        ['高亮 (' + out.counts.highlight + ')', 'highlight'],
+        ['知识篮 (' + out.counts.basket + ')', 'basket']
+      ].forEach(function (pair) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'sp-kb-chip' + (activeType === pair[1] ? ' is-active' : '');
+        chip.textContent = pair[0];
+        chip.setAttribute('data-unified-type', pair[1]);
+        chip.addEventListener('click', function () {
+          kbState.unifiedType = (activeType === pair[1] && pair[1]) ? '' : pair[1];
+          renderKbUnifiedSearch();
+        });
+        chipsHost.appendChild(chip);
+      });
+    }
+    var visible = activeType ? out.items.filter(function (x) { return x.type === activeType; }) : out.items;
     if (statsEl) {
       statsEl.textContent = '共命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）';
     }
     list.textContent = '';
-    if (!out.items.length) {
+    if (!visible.length) {
       var empty = document.createElement('div');
       empty.className = 'sp-kb-empty';
       empty.textContent = q ? '没有匹配「' + q + '」的历史、高亮或知识篮条目。' : '输入关键词，一次同时检索历史笔记、划词高亮与知识篮。';
@@ -2173,7 +2196,8 @@
       return;
     }
     var typeLabel = { history: '历史', highlight: '高亮', basket: '知识篮' };
-    out.items.forEach(function (hit) {
+    var firstTerm = q.split(/\s+/)[0] || '';
+    visible.forEach(function (hit) {
       var card = document.createElement('article');
       card.className = 'sp-kb-card sp-kb-unified-item';
       var head = document.createElement('div');
@@ -2183,17 +2207,32 @@
       badge.textContent = typeLabel[hit.type] || hit.type;
       var title = document.createElement('span');
       title.className = 'sp-kb-card-title';
-      title.textContent = hit.title || '未命名';
+      if (firstTerm && typeof appendHighlightedText === 'function') appendHighlightedText(title, hit.title || '未命名', firstTerm);
+      else title.textContent = hit.title || '未命名';
       head.appendChild(badge); head.appendChild(title);
       card.appendChild(head);
       if (hit.snippet) {
         var excerpt = document.createElement('div');
         excerpt.className = 'sp-kb-excerpt';
-        excerpt.textContent = hit.snippet;
+        if (firstTerm && typeof appendHighlightedText === 'function') appendHighlightedText(excerpt, hit.snippet, firstTerm);
+        else excerpt.textContent = hit.snippet;
         card.appendChild(excerpt);
       }
       var actions = document.createElement('div');
       actions.className = 'sp-kb-actions';
+      if (hit.type === 'highlight') {
+        var calloutBtn = document.createElement('button');
+        calloutBtn.type = 'button'; calloutBtn.className = 'sp-mini-btn sp-kb-hl-callout'; calloutBtn.textContent = '引用卡';
+        calloutBtn.addEventListener('click', function () {
+          var raw = hit.raw || {};
+          var outCallout = spHlMod && typeof spHlMod.formatHighlightCallout === 'function'
+            ? spHlMod.formatHighlightCallout(raw)
+            : ('> [!quote] ' + (hit.title || '划词高亮') + '\n> ' + String(raw.quote || '').split(/\r?\n/).join('\n> '));
+          copyLocalText(outCallout).then(function () { showToast('✓ 已复制 Obsidian 引用卡片'); })
+            .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
+        });
+        actions.appendChild(calloutBtn);
+      }
       if (hit.type !== 'basket') {
         var addBtn = document.createElement('button');
         addBtn.type = 'button'; addBtn.className = 'sp-mini-btn'; addBtn.textContent = '🧺 入篮';

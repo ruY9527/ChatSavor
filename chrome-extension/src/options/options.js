@@ -2094,6 +2094,75 @@
       });
     });
 
+    function renderCustomWorkflowsList() {
+      var listEl = $('customWorkflowList');
+      if (!listEl) return;
+      listEl.textContent = '';
+      var flows = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows : [];
+      if (!flows.length) {
+        listEl.textContent = '暂无自定义工作流（内置 4 套旗舰流已默认可用）。';
+        return;
+      }
+      flows.forEach(function(wf, idx) {
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;margin-bottom:6px;background:var(--cs-bg);';
+        var label = document.createElement('span');
+        label.style.cssText = 'flex:1;color:var(--cs-text);';
+        label.textContent = '★ ' + wf.name + '（' + (wf.description || (wf.steps || []).length + ' 步') + '）';
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button'; delBtn.className = 'btn secondary';
+        delBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+        delBtn.textContent = '删除';
+        delBtn.addEventListener('click', function() {
+          var next = flows.slice();
+          next.splice(idx, 1);
+          prefs.customWorkflows = next;
+          save('prefs', prefs, function() {
+            renderCustomWorkflowsList();
+            if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已删除自定义工作流。';
+          });
+        });
+        row.appendChild(label);
+        row.appendChild(delBtn);
+        listEl.appendChild(row);
+      });
+    }
+    renderCustomWorkflowsList();
+    if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').addEventListener('click', function() {
+      var name = ($('wfName') && $('wfName').value || '').trim();
+      if (!name) {
+        if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '请先输入工作流名称。';
+        return;
+      }
+      var target = ($('wfTarget') && $('wfTarget').value) || 'obsidian';
+      var steps = [];
+      if ($('wfStepRedact') && $('wfStepRedact').checked) steps.push({ type: 'redact' });
+      if ($('wfStepClean') && $('wfStepClean').checked) steps.push({ type: 'clean-copy' });
+      if ($('wfStepPreflight') && $('wfStepPreflight').checked) steps.push({ type: 'preflight-math' });
+      steps.push({
+        type: 'prefs',
+        patch: {
+          includeQuestion: !!($('wfStepIncludeQ') && $('wfStepIncludeQ').checked),
+          frontmatter: !!($('wfStepFrontmatter') && $('wfStepFrontmatter').checked)
+        }
+      });
+      steps.push({ type: 'output', target: target });
+      var id = 'custom-' + Date.now().toString(36);
+      var list = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows.slice() : [];
+      list.push({
+        id: id,
+        name: name.slice(0, 40),
+        description: steps.length + ' 步 → ' + target,
+        steps: steps
+      });
+      prefs.customWorkflows = list;
+      save('prefs', prefs, function() {
+        if ($('wfName')) $('wfName').value = '';
+        renderCustomWorkflowsList();
+        if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已保存自定义工作流「' + name + '」。';
+      });
+    });
+
     if ($('showBacklinksBtn')) $('showBacklinksBtn').addEventListener('click', function() {
       var kg = globalThis.ChatSavorKnowledgeGraph;
       var box = $('ragSearchResults');

@@ -40,6 +40,7 @@ window.ChatSavorPrefs = (function() {
     autoRules: [],
     redactionPolicyRules: [],
     customWorkflows: [],
+    researchDockCompact: false,
   };
 
   var cached = {};
