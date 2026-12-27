@@ -12,8 +12,8 @@ const flush = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms));
 test('v4.3.0: manifest version and planning doc alignment', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.ok(manifest.version >= '4.3.0', 'manifest version must be >= 4.3.0');
-  assert.ok(fs.existsSync(path.join(repoRoot, 'plan', '2026-12-27_v4.3.0_规划.md')));
-  assert.ok(fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8').includes('2026-12-27_v4.3.0_规划.md'));
+  assert.ok(fs.existsSync(path.join(repoRoot, 'plan', '2026-12-27_v4.3.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan', 'archive', '2026-12-27_v4.3.0_规划.md')));
+  assert.ok((fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan', 'archive', 'README.md'), 'utf8')).includes('2026-12-27_v4.3.0_规划.md'));
 });
 
 test('v4.3.0: core.js wires handoff upload support badge and includeQuestion checkbox', () => {

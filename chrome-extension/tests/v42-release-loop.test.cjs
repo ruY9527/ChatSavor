@@ -13,8 +13,9 @@ test('v4.2.0: manifest version and planning doc alignment', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.ok(manifest.version >= '4.2.0', 'manifest version must be >= 4.2.0');
   const planPath = path.join(repoRoot, 'plan', '2026-12-27_v4.2.0_规划.md');
-  assert.ok(fs.existsSync(planPath), 'v4.2.0 plan markdown must exist');
-  const planIndex = fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8');
+  const archivedPlanPath = path.join(repoRoot, 'plan', 'archive', '2026-12-27_v4.2.0_规划.md');
+  assert.ok(fs.existsSync(planPath) || fs.existsSync(archivedPlanPath), 'v4.2.0 plan markdown must exist in plan/ or plan/archive/');
+  const planIndex = fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8') + '\n' + fs.readFileSync(path.join(repoRoot, 'plan', 'archive', 'README.md'), 'utf8');
   assert.ok(planIndex.includes('2026-12-27_v4.2.0_规划.md'), 'plan/README.md must index v4.2.0 plan');
 });
 

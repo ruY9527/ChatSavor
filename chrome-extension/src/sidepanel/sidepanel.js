@@ -1838,6 +1838,17 @@
     batchBar.appendChild(batchPromptBtn);
     batchBar.appendChild(batchBasketBtn);
     batchBar.appendChild(batchExportBtn);
+    if (pickedCountInit > 0) {
+      var clearSelBtn = document.createElement('button');
+      clearSelBtn.type = 'button';
+      clearSelBtn.className = 'sp-mini-btn sp-kb-hl-clear-selection';
+      clearSelBtn.textContent = '取消勾选';
+      clearSelBtn.addEventListener('click', function () {
+        kbState.hlSelected = {};
+        renderKbHighlights();
+      });
+      batchBar.appendChild(clearSelBtn);
+    }
     if (q || color || onlyNotes || kbState.hlPlatform) {
       var resetFilterBtn = document.createElement('button');
       resetFilterBtn.type = 'button';

@@ -15,8 +15,8 @@ test('v4.7.0: version aligned, plan indexed, and docs changelog includes v4.5/v4
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(pkg.version, /^4\.(?:[7-9]|\d{2,})\.\d+$/);
   assert.equal(manifest.version, pkg.version);
-  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.7.0_规划.md')));
-  assert.match(fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8'), /v4\.7\.0/);
+  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.7.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.7.0_规划.md')));
+  assert.match(fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan/archive/README.md'), 'utf8'), /v4\.7\.0/);
   const docsApp = fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8');
   assert.match(docsApp, /version:\s*'v4\.7\.0'/);
   assert.match(docsApp, /version:\s*'v4\.6\.0'/);

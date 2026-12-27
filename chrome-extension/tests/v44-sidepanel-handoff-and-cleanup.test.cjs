@@ -12,8 +12,8 @@ const flush = (ms = 25) => new Promise(resolve => setTimeout(resolve, ms));
 test('v4.4.0: manifest version and planning doc alignment', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^4\.(?:[4-9]|\d{2,})\.\d+$/);
-  assert.ok(fs.existsSync(path.join(repoRoot, 'plan', '2026-12-27_v4.4.0_规划.md')));
-  assert.ok(fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8').includes('2026-12-27_v4.4.0_规划.md'));
+  assert.ok(fs.existsSync(path.join(repoRoot, 'plan', '2026-12-27_v4.4.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan', 'archive', '2026-12-27_v4.4.0_规划.md')));
+  assert.ok((fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan', 'archive', 'README.md'), 'utf8')).includes('2026-12-27_v4.4.0_规划.md'));
 });
 
 test('v4.4.0: sidepanel highlight platform chips, batch add-to-basket, export .md, and handoff', async t => {

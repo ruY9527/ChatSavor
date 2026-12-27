@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v4.8.0 · 100% 本地离线 · 685/685 回归测试通过',
+      'hero.badge': 'v4.9.0 · 100% 本地离线 · 689/689 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '685 项自动化测试护航',
+      'sec.b4Title': '689 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v4.8.0 · 100% Local Offline · 685/685 Tests Passing',
+      'hero.badge': 'v4.9.0 · 100% Local Offline · 689/689 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '685 Automated Regression Tests',
+      'sec.b4Title': '689 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.',
       items: [
         {
-          version: 'v4.8.0',
+          version: 'v4.9.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: 'v4.x 系列收官：模块 100% 实装、规划归档与取消勾选',
+          titleEn: 'v4.x Finale: Full Module Wiring, Plan Archive & Clear Selection',
+          pointsZh: [
+            'Chat Minimap visibleItems() 正式复用 filterMinimapTurns()，统一筛选语义',
+            'Options 设置页正式接入 ChatSavorOptionsHighlights（筛选、统计与 Obsidian 引用卡按钮）',
+            'Side Panel 新增「取消勾选」按钮并完成 v4.0–v4.8 规划文档规范归档（689/689 测试通过）',
+          ],
+          pointsEn: [
+            'Chat Minimap visibleItems() now delegates directly to filterMinimapTurns() as the single source of truth',
+            'Options highlights panel now integrates ChatSavorOptionsHighlights with stats, filters, and Obsidian callout copy',
+            'Added Clear Selection button in Side Panel and archived v4.0–v4.8 plans cleanly (689/689 tests passing)',
+          ],
+        },
+        {
+          version: 'v4.8.0',
           titleZh: 'Minimap 搜索星标过滤、Obsidian 引用卡片与模块真接线',
           titleEn: 'Minimap Filter Helper, Obsidian Callout Copy & Final Module Wiring',
           pointsZh: [

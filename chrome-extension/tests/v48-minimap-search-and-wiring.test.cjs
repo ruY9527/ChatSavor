@@ -13,10 +13,10 @@ const read = rel => fs.readFileSync(path.join(extRoot, rel), 'utf8');
 test('v4.8.0: version aligned, plan indexed, and docs changelog includes v4.8.0', () => {
   const pkg = JSON.parse(read('package.json'));
   const manifest = JSON.parse(read('manifest.json'));
-  assert.equal(pkg.version, '4.8.0');
-  assert.equal(manifest.version, '4.8.0');
-  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.8.0_规划.md')));
-  assert.match(fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8'), /v4\.8\.0/);
+  assert.match(pkg.version, /^4\.(?:[8-9]|\d{2,})\.\d+$/);
+  assert.equal(manifest.version, pkg.version);
+  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.8.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.8.0_规划.md')));
+  assert.match(fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan/archive/README.md'), 'utf8'), /v4\.8\.0/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v4\.8\.0'/);
 });
 

@@ -258,13 +258,14 @@
   }
 
   function visibleItems() {
-    var term = String(state.search || '').trim().toLowerCase();
-    return state.items.filter(function (item) {
-      if (!matchesFilter(item, state.filter)) return false;
-      if (!term) return true;
-      var haystack = ((item.questionPreview || '') + '\n' + (item.answerPreview || '')).toLowerCase();
-      return haystack.indexOf(term) !== -1;
+    var base = filterMinimapTurns(state.items, {
+      query: state.search,
+      onlyStarred: state.filter === 'starred',
+      starredMap: state.starred,
+      isStarredFn: isStarred
     });
+    if (!state.filter || state.filter === 'all' || state.filter === 'starred') return base;
+    return base.filter(function (item) { return matchesFilter(item, state.filter); });
   }
 
   function filterCount(filter) {
@@ -1840,9 +1841,13 @@
     var q = String(opts.query || '').trim().toLowerCase();
     var onlyStarred = !!opts.onlyStarred;
     var starredMap = opts.starredMap || {};
+    var isStarredFn = typeof opts.isStarredFn === 'function' ? opts.isStarredFn : null;
     return (Array.isArray(turns) ? turns : []).filter(function (item) {
       if (!item) return false;
-      if (onlyStarred && !item.starred && !starredMap[item.starHash || item.id]) return false;
+      if (onlyStarred) {
+        var starred = isStarredFn ? isStarredFn(item) : Boolean(item.starred || starredMap[item.starHash || item.id]);
+        if (!starred) return false;
+      }
       if (q) {
         var hay = [item.question, item.questionPreview, item.answerPreview, item.title, item.summary].join(' ').toLowerCase();
         if (hay.indexOf(q) === -1) return false;

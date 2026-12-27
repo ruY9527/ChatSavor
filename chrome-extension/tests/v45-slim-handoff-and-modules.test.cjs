@@ -15,9 +15,9 @@ test('v4.5.0: version aligned at >= 4.5.0 and plan indexed', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(pkg.version, /^4\.(?:[5-9]|\d{2,})\.\d+$/);
   assert.equal(manifest.version, pkg.version);
-  const planReadme = fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8');
+  const planReadme = fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan/archive/README.md'), 'utf8');
   assert.match(planReadme, /v4\.5\.0/);
-  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.5.0_规划.md')));
+  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.5.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.5.0_规划.md')));
 });
 
 test('v4.5.0: manifest slims 9 low-frequency modules into lazy-loader whitelist', () => {

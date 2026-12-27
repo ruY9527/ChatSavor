@@ -2176,6 +2176,8 @@
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
+  var highlightsMod = globalThis.ChatSavorOptionsHighlights || null;
+
   function renderHighlights() {
     var container = $('highlightsList');
     if (!container) return Promise.resolve([]);
@@ -2186,20 +2188,25 @@
       var q = ($('highlightsSearch') && $('highlightsSearch').value || '').trim().toLowerCase();
       var color = ($('highlightsColorFilter') && $('highlightsColorFilter').value) || '';
       var onlyNotes = !!($('highlightsOnlyNotes') && $('highlightsOnlyNotes').checked);
-      var filtered = list.filter(function(item) {
-        if (!item || !item.quote) return false;
-        if (color && item.color !== color) return false;
-        if (onlyNotes && !String(item.note || '').trim()) return false;
-        if (q) {
-          var hay = [item.quote, item.note, item.title, item.platform, item.sourceUrl].join(' ').toLowerCase();
-          if (hay.indexOf(q) === -1) return false;
-        }
-        return true;
-      });
+      var filtered = (highlightsMod && typeof highlightsMod.filterHighlights === 'function')
+        ? highlightsMod.filterHighlights(list, { query: q, color: color, onlyNotes: onlyNotes })
+        : list.filter(function(item) {
+          if (!item || !item.quote) return false;
+          if (color && item.color !== color) return false;
+          if (onlyNotes && !String(item.note || '').trim()) return false;
+          if (q) {
+            var hay = [item.quote, item.note, item.title, item.platform, item.sourceUrl].join(' ').toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
       if ($('highlightsCountBadge')) {
-        $('highlightsCountBadge').textContent = filtered.length === list.length
+        var noteSummary = (highlightsMod && typeof highlightsMod.summarizeHighlightStats === 'function')
+          ? ('（含批注 ' + highlightsMod.summarizeHighlightStats(list).withNotes + '）')
+          : '';
+        $('highlightsCountBadge').textContent = (filtered.length === list.length
           ? (list.length + ' 条')
-          : (filtered.length + ' / ' + list.length + ' 条');
+          : (filtered.length + ' / ' + list.length + ' 条')) + noteSummary;
       }
       container.textContent = '';
       if (!filtered.length) {
@@ -2306,6 +2313,21 @@
           }
         });
         actions.appendChild(copyBtn);
+
+        var calloutBtn = document.createElement('button');
+        calloutBtn.type = 'button';
+        calloutBtn.className = 'hl-btn-callout';
+        calloutBtn.textContent = '引用卡';
+        calloutBtn.title = '复制 Obsidian [!quote] Callout 引用卡片';
+        calloutBtn.addEventListener('click', function() {
+          var out = (highlightsMod && typeof highlightsMod.formatHighlightCallout === 'function')
+            ? highlightsMod.formatHighlightCallout(item)
+            : ('> [!quote] ' + (item.title || item.platform || '划词高亮') + '\n> ' + String(item.quote || '').split(/\r?\n/).join('\n> '));
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(out).then(function() { message('已复制 Obsidian 引用卡片。'); }).catch(function() {});
+          }
+        });
+        actions.appendChild(calloutBtn);
 
         if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) {
           var link = document.createElement('a');
