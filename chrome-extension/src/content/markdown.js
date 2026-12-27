@@ -43,7 +43,13 @@ window.ChatSavorMarkdown = (function() {
   function normalizeLatex(source) {
     source = source.replace(/\r\n?/g, '\n').trim();
     var enclosed = readMath(source, 0);
-    return enclosed && enclosed.raw.length === source.length ? enclosed.latex : source;
+    var latex = enclosed && enclosed.raw.length === source.length ? enclosed.latex : source;
+    // Collapse meaningless line breaks in single-line formulas (e.g. KaTeX annotations
+    // wrapping around `=` or `\neq`), while preserving real multiline environments.
+    if (latex.indexOf('\n') !== -1 && latex.indexOf('\\\\') === -1 && !/\\begin\{/.test(latex)) {
+      latex = latex.replace(/[ \t]*\n+[ \t]*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+    }
+    return latex;
   }
 
   function formatMath(latex, display, inTable) {

@@ -158,3 +158,34 @@ test('REG flowchart SVG preserves internal <style>, freezes live computed styles
   assert.ok(decoded.includes('fill: none'), 'live computed fill: none on <path> must be frozen');
   assert.ok(decoded.includes('text-anchor: middle'), 'live computed text-anchor on <text> must be frozen');
 });
+
+test('REG table/formula tabs prevent flex-shrink clipping, render KaTeX preview, and clean single-line LaTeX breaks', t => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="m"><span class="katex-display"><span class="katex"><annotation encoding="application/x-tex">\\mathcal L_{MSE}\n=\n\\frac{1}{N}</annotation></span></span></div></body></html>', {
+    url: 'https://chatgpt.com/c/formula-table-fix', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole(),
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  for (const script of ['src/content/dom.js', 'src/lib/turndown.js', 'src/lib/marked.js', 'src/lib/katex.js', 'src/content/markdown.js', 'src/content/modal-styles.js', 'src/content/modal-actions.js', 'src/content/prefs-store.js', 'src/content/structured-extractor.js', 'src/content/core.js']) {
+    window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
+  }
+
+  // 1) CSS flex-shrink protection for table & formula cards
+  const css = window.ChatSavorModalStyles.getModalCss();
+  assert.match(css, /\.structured-card\{[^}]*flex-shrink:0/, 'structured-card must not flex-shrink');
+  assert.match(css, /\.formula-item\{[^}]*flex-shrink:0/, 'formula-item must not flex-shrink');
+  assert.ok(!/\.code-list,\.table-list\{[^}]*max-height:58vh/.test(css), 'table-list must not clip inside a 58vh nested flex box');
+
+  // 2) Single-line LaTeX newline cleanup
+  const extracted = window.ChatSavorMarkdown.extract(window.document.getElementById('m'));
+  assert.ok(extracted && extracted.markdown.includes('\\mathcal L_{MSE} = \\frac{1}{N}'), 'single-line formula newlines should collapse to spaces');
+
+  // 3) Formula tab renders KaTeX preview + filter
+  const sampleMd = '$$\n\\mathcal L_{MSE} = \\frac{1}{N}\n$$\n\n变量 $U$ 和 $X_i$。';
+  window.ChatSavorCore.showPreviewModal(sampleMd, {});
+  const modalHost = window.document.querySelector('.ai-saver-modal-host');
+  assert.ok(modalHost, 'preview modal opened');
+  const shadow = modalHost.shadowRoot;
+  const formulaItems = shadow.querySelectorAll('.formula-item');
+  assert.equal(formulaItems.length, 3, 'renders 1 display + 2 inline formulas');
+  assert.ok(formulaItems[0].querySelector('.formula-preview math'), 'renders KaTeX MathML preview inside formula card');
+});

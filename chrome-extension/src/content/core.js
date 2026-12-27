@@ -1079,6 +1079,20 @@ window.ChatSavorCore = (function() {
     }
 
     // Single source of truth for formula tab count, visibility and list items.
+    var onlyDisplayFormulas = false;
+    function renderFormulaPreviewHtml(formula) {
+      if (!window.katex || typeof window.katex.renderToString !== 'function') return '';
+      try {
+        return window.katex.renderToString(formula.latex, {
+          displayMode: !!formula.display,
+          output: 'mathml',
+          throwOnError: true,
+          trust: false,
+          strict: 'ignore',
+        });
+      } catch (ignored) { return ''; }
+    }
+
     function rebuildFormulas(md) {
       var nextFormulas = window.ChatSavorMarkdown.getFormulas(md);
       tabFormulas.textContent = '公式 (' + nextFormulas.length + ')';
@@ -1089,17 +1103,56 @@ window.ChatSavorCore = (function() {
         if (tabFormulas.classList.contains('active')) selectTab(tabPreview, previewDiv);
       }
       formulaDiv.innerHTML = '';
+      if (!nextFormulas.length) return;
+      var displayCount = nextFormulas.filter(function(f) { return f.display; }).length;
+      var inlineCount = nextFormulas.length - displayCount;
+      var bar = document.createElement('div');
+      bar.className = 'structured-bar';
+      var barLabel = document.createElement('strong');
+      barLabel.textContent = '共 ' + nextFormulas.length + ' 条公式（独立 ' + displayCount + ' · 行内 ' + inlineCount + '）';
+      bar.appendChild(barLabel);
+      if (displayCount > 0 && inlineCount > 0) {
+        var filterBtn = makeBtn(onlyDisplayFormulas ? '✓ 仅独立公式' : '仅看独立公式', 'btn btn-secondary', function() {
+          onlyDisplayFormulas = !onlyDisplayFormulas;
+          rebuildFormulas(md);
+        });
+        bar.appendChild(filterBtn);
+      }
+      var copyAllFormulas = makeBtn('复制全部 LaTeX', 'btn btn-secondary', function() {
+        var list = onlyDisplayFormulas ? nextFormulas.filter(function(f) { return f.display; }) : nextFormulas;
+        var allLatex = list.map(function(f) { return f.display ? ('$$\n' + f.latex + '\n$$') : ('$' + f.latex + '$'); }).join('\n\n');
+        copyWithFeedback(copyAllFormulas, function() { return window.ChatSavorMarkdown.copyText(allLatex); });
+      });
+      bar.appendChild(copyAllFormulas);
+      formulaDiv.appendChild(bar);
+
       nextFormulas.forEach(function(formula, index) {
+        if (onlyDisplayFormulas && !formula.display) return;
         var item = document.createElement('div');
         item.className = 'formula-item';
+        var head = document.createElement('div');
+        head.className = 'structured-head';
         var label = document.createElement('strong');
         label.textContent = (formula.display ? '独立公式 ' : '行内公式 ') + (index + 1);
-        var source = document.createElement('pre');
-        source.textContent = formula.latex;
+        var spacer = document.createElement('span');
+        spacer.className = 'spacer';
         var copyFormula = makeBtn('复制 LaTeX', 'btn btn-secondary', function() {
           copyWithFeedback(copyFormula, function() { return window.ChatSavorMarkdown.copyText(formula.latex); });
         });
-        item.appendChild(label); item.appendChild(source); item.appendChild(copyFormula);
+        head.appendChild(label); head.appendChild(spacer); head.appendChild(copyFormula);
+        item.appendChild(head);
+
+        var renderedHtml = renderFormulaPreviewHtml(formula);
+        if (renderedHtml) {
+          var previewBox = document.createElement('div');
+          previewBox.className = 'formula-preview' + (formula.display ? ' is-display' : '');
+          previewBox.innerHTML = renderedHtml;
+          item.appendChild(previewBox);
+        }
+
+        var source = document.createElement('pre');
+        source.textContent = formula.latex;
+        item.appendChild(source);
         formulaDiv.appendChild(item);
       });
     }
