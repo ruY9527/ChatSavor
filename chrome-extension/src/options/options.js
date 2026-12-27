@@ -1264,53 +1264,17 @@
   function highlightStoreApi() { return window.ChatSavorHighlightStore || null; }
 
   var storageMod = globalThis.ChatSavorOptionsStorage || null;
+  var historyUiMod = globalThis.ChatSavorOptionsHistoryUI || null;
+  var ecoAiMod = globalThis.ChatSavorOptionsEcoAI || null;
   var LAST_BACKUP_KEY = storageMod ? storageMod.LAST_BACKUP_KEY : 'chatsavor_last_backup_at';
   var BASKETS_STORAGE_KEY = 'chatsavor_baskets_v1';
 
   function formatBackupStatus(isoOrTs) {
-    if (storageMod) return storageMod.formatBackupStatus(isoOrTs);
-    if (!isoOrTs) return '尚未导出过全量备份，建议定期备份历史记录、高亮批注与知识篮。';
-    var ts = typeof isoOrTs === 'number' ? isoOrTs : Date.parse(String(isoOrTs));
-    if (!ts || !isFinite(ts)) return '尚未导出过全量备份，建议定期备份历史记录、高亮批注与知识篮。';
-    var days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
-    var dateStr = new Date(ts).toISOString().slice(0, 10);
-    if (days >= 7) return '距上次备份（' + dateStr + '）已过去 ' + days + ' 天，建议立即导出一份最新备份。';
-    if (days === 0) return '今日已备份（' + dateStr + '）。';
-    return '上次备份：' + dateStr + '（' + days + ' 天前）。';
+    return storageMod ? storageMod.formatBackupStatus(isoOrTs) : '';
   }
 
   function renderStorageQuota() {
-    if (storageMod) {
-      storageMod.renderStorageQuota($('storageQuotaText'), $('storageQuotaBar'));
-      return;
-    }
-    var textEl = $('storageQuotaText');
-    var barEl = $('storageQuotaBar');
-    if (!textEl || !barEl) return;
-    var QUOTA = 10 * 1024 * 1024;
-    function applyBytes(bytes) {
-      var used = Math.max(0, Number(bytes) || 0);
-      var pct = Math.min(100, Math.round((used / QUOTA) * 1000) / 10);
-      var kb = Math.round((used / 1024) * 10) / 10;
-      textEl.textContent = kb + ' KB / 10 MB（' + pct + '%）' + (pct >= 80 ? ' · 建议备份清理' : '');
-      barEl.style.width = Math.max(used > 0 ? 1 : 0, pct) + '%';
-      barEl.style.background = pct >= 80 ? '#ef4444' : (pct >= 50 ? '#f59e0b' : '#3b82f6');
-    }
-    try {
-      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.getBytesInUse === 'function') {
-        chrome.storage.local.getBytesInUse(null, function(bytes) { applyBytes(bytes); });
-        return;
-      }
-      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
-        chrome.storage.local.get(null, function(all) {
-          var serialized = '';
-          try { serialized = JSON.stringify(all || {}); } catch (ignored) {}
-          applyBytes(serialized.length);
-        });
-        return;
-      }
-    } catch (ignored) {}
-    applyBytes(0);
+    if (storageMod) storageMod.renderStorageQuota($('storageQuotaText'), $('storageQuotaBar'));
   }
 
   function renderBackupStatus() {
@@ -1323,16 +1287,7 @@
   }
 
   function summarizeBackupPayload(payload, mode) {
-    if (storageMod) return storageMod.summarizeBackupPayload(payload, mode);
-    var histCount = Array.isArray(payload && payload.history) ? payload.history.length : 0;
-    var hlCount = Array.isArray(payload && payload.highlights) ? payload.highlights.length : 0;
-    var basketCount = Array.isArray(payload && payload.baskets) ? payload.baskets.length : 0;
-    var modeLabel = mode === 'overwrite' ? '覆盖现有数据' : '合并去重';
-    return '准备导入备份（' + modeLabel + '）：\n' +
-      '• 历史记录：' + histCount + ' 条\n' +
-      '• 高亮与批注：' + hlCount + ' 条\n' +
-      (basketCount ? ('• 知识篮：' + basketCount + ' 个\n') : '') +
-      '确定继续导入吗？';
+    return storageMod ? storageMod.summarizeBackupPayload(payload, mode) : '';
   }
 
   function exportBackup() {

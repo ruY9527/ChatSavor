@@ -1838,6 +1838,20 @@
     batchBar.appendChild(batchPromptBtn);
     batchBar.appendChild(batchBasketBtn);
     batchBar.appendChild(batchExportBtn);
+    if (q || color || onlyNotes || kbState.hlPlatform) {
+      var resetFilterBtn = document.createElement('button');
+      resetFilterBtn.type = 'button';
+      resetFilterBtn.className = 'sp-mini-btn sp-kb-hl-reset-filter';
+      resetFilterBtn.textContent = '清空筛选';
+      resetFilterBtn.addEventListener('click', function () {
+        kbState.hlPlatform = '';
+        if ($('sp-kb-hl-search')) $('sp-kb-hl-search').value = '';
+        if ($('sp-kb-hl-color')) $('sp-kb-hl-color').value = '';
+        if ($('sp-kb-hl-only-notes')) $('sp-kb-hl-only-notes').checked = false;
+        renderKbHighlights();
+      });
+      batchBar.appendChild(resetFilterBtn);
+    }
 
     var handoffApi = window.ChatSavorHandoff;
     if (handoffApi && typeof handoffApi.listTargets === 'function' && typeof handoffApi.startHandoff === 'function') {

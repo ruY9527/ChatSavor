@@ -60,6 +60,7 @@ test('v4.2.0: options backup status hint, dev reload tip, baskets backup, and im
     },
   };
   w.eval(read('src/lib/highlight-store.js'));
+  w.eval(read('src/options/options-storage.js'));
   w.eval(read('src/options/options.js'));
   await flush(40);
 

@@ -374,7 +374,7 @@
     if (level === 'experimental') {
       return { level: 'experimental', label: '实验性自动上传（失败自动降级为下载）', autoUpload: true };
     }
-    return { level: 'fallback', label: '自动降级为下载 .md + 粘贴提示', autoUpload: false };
+    return { level: 'fallback', label: '自动下载 .md + 复制引导语（拖入即可继续）', autoUpload: false };
   }
 
   function buildAttachmentMarkdown(payload, options) {

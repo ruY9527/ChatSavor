@@ -10,11 +10,11 @@ const extRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(extRoot, '..');
 const read = rel => fs.readFileSync(path.join(extRoot, rel), 'utf8');
 
-test('v4.6.0: version aligned at 4.6.0, plan indexed, and E2E workflow present', () => {
+test('v4.6.0: version aligned >= 4.6.0, plan indexed, and E2E workflow present', () => {
   const pkg = JSON.parse(read('package.json'));
   const manifest = JSON.parse(read('manifest.json'));
-  assert.equal(pkg.version, '4.6.0');
-  assert.equal(manifest.version, '4.6.0');
+  assert.match(pkg.version, /^4\.(?:[6-9]|\d{2,})\.\d+$/);
+  assert.equal(manifest.version, pkg.version);
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.6.0_规划.md')));
   assert.match(fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8'), /v4\.6\.0/);
   assert.ok(fs.existsSync(path.join(repoRoot, '.github/workflows/e2e.yml')));

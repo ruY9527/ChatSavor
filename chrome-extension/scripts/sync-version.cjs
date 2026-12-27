@@ -81,6 +81,9 @@ if (checkOnly) {
         }
       }
     }
+    if (!docsAppRaw.includes(`version: 'v${version}'`)) {
+      diffs.push(`docs/app.js changelog missing entry for v${version}`);
+    }
   }
 
   if (diffs.length) {

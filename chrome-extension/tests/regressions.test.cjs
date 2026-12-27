@@ -165,7 +165,7 @@ test('REG table/formula tabs prevent flex-shrink clipping, render KaTeX preview,
   });
   t.after(() => dom.window.close());
   const { window } = dom;
-  for (const script of ['src/content/dom.js', 'src/lib/turndown.js', 'src/lib/marked.js', 'src/lib/katex.js', 'src/content/markdown.js', 'src/content/modal-styles.js', 'src/content/modal-actions.js', 'src/content/prefs-store.js', 'src/content/structured-extractor.js', 'src/content/core.js']) {
+  for (const script of ['src/content/dom.js', 'src/lib/turndown.js', 'src/lib/marked.js', 'src/lib/katex.js', 'src/content/markdown.js', 'src/content/modal-styles.js', 'src/content/modal-actions.js', 'src/content/modal-tabs.js', 'src/content/modal-thread.js', 'src/content/prefs-store.js', 'src/content/structured-extractor.js', 'src/content/core.js']) {
     window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
   }
 

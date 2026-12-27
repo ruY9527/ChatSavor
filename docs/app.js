@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v4.6.0 · 100% 本地离线 · 675/675 回归测试通过',
+      'hero.badge': 'v4.7.0 · 100% 本地离线 · 680/680 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '675 项自动化测试护航',
+      'sec.b4Title': '680 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v4.6.0 · 100% Local Offline · 675/675 Tests Passing',
+      'hero.badge': 'v4.7.0 · 100% Local Offline · 680/680 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '675 Automated Regression Tests',
+      'sec.b4Title': '680 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,55 @@
       summaryEn: 'Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.',
       items: [
         {
-          version: 'v4.4.0',
+          version: 'v4.7.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '懒加载 100% 收口、主文件去重瘦身与清空筛选',
+          titleEn: 'Complete Lazy-Loading, Core Deduplication & Clear Filters',
+          pointsZh: [
+            '补齐 research（插入目录 / BibTeX）与 logseq 懒加载闭环，6 大迁出模块全部按需注入',
+            '移除 core.js / options.js 中已被拆分模块接管的重复兜底实现，消除双份维护风险',
+            'Side Panel 高亮工具条新增「清空筛选」一键按钮并优化 fallback 接力引导文案，全量测试达 680/680',
+          ],
+          pointsEn: [
+            'Closed the last two lazy-loading gaps (research & logseq) so all 6 moved content modules load on demand',
+            'Removed duplicate fallback bodies in core.js and options.js in favor of the extracted standalone modules',
+            'Added one-click Clear Filters in Side Panel highlights, refined fallback handoff copy, and reached 680/680 tests',
+          ],
+        },
+        {
+          version: 'v4.6.0',
+          titleZh: '懒加载闭环、第二阶段模块化拆分与独立 E2E 门禁',
+          titleEn: 'Lazy-Load Closures, Phase-2 Split & E2E Workflow',
+          pointsZh: [
+            '为 scholar / local-ai / knowledge-graph / dev-hub 接入点击即懒加载',
+            '新增 modal-tabs / modal-thread / options-history-ui / options-eco-ai 四个零构建模块',
+            'Grok / 腾讯元宝 / 智谱清言升级为 verified 自动上传（共 11 个平台）并新增独立 E2E workflow',
+          ],
+          pointsEn: [
+            'Wired click-to-load lazy injection for scholar, local-ai, knowledge-graph, and dev-hub',
+            'Extracted modal-tabs, modal-thread, options-history-ui, and options-eco-ai standalone modules',
+            'Promoted Grok, Yuanbao, and ChatGLM to verified uploads (11 total) and added dedicated E2E workflow',
+          ],
+        },
+        {
+          version: 'v4.5.0',
+          titleZh: '注入瘦身、主力接力转正与先备份再清理',
+          titleEn: 'Content Script Slimming, Major Handoff Promotion & Safe Prune',
+          pointsZh: [
+            '从常驻 content_scripts 移除 9 个低频离线库并纳入 lazy-loader 白名单',
+            'ChatGPT / Claude / DeepSeek / Kimi 升级为 verified 自动上传 .md',
+            'Options 新增「清理前先导出 .json」、Side Panel 支持高亮精确勾选批处理与 CI 三端打包干跑',
+          ],
+          pointsEn: [
+            'Moved 9 low-frequency libraries out of permanent content_scripts into lazy-loader whitelist',
+            'Promoted ChatGPT, Claude, DeepSeek, and Kimi to verified .md uploads',
+            'Added backup-before-prune in Options, selective highlight batching in Side Panel, and CI release packaging dry-run',
+          ],
+        },
+        {
+          version: 'v4.4.0',
           titleZh: '侧边栏高亮批处理与旧历史清理',
           titleEn: 'Side Panel Highlight Batch Tools & Old-History Cleanup',
           pointsZh: [

@@ -113,6 +113,7 @@ test('v4.3.0: options backup panel renders storage quota meter with high-usage w
     },
   };
   w.eval(read('src/lib/highlight-store.js'));
+  w.eval(read('src/options/options-storage.js'));
   w.eval(read('src/options/options.js'));
   await flush(40);
 

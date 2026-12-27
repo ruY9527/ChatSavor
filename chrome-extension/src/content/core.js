@@ -1304,19 +1304,8 @@ window.ChatSavorCore = (function() {
     // Single source of truth for formula tab count, visibility and list items.
     var onlyDisplayFormulas = false;
     function renderFormulaPreviewHtml(formula) {
-      if (window.ChatSavorModalTabs && typeof window.ChatSavorModalTabs.renderFormulaPreviewHtml === 'function') {
-        return window.ChatSavorModalTabs.renderFormulaPreviewHtml(formula);
-      }
-      if (!window.katex || typeof window.katex.renderToString !== 'function') return '';
-      try {
-        return window.katex.renderToString(formula.latex, {
-          displayMode: !!formula.display,
-          output: 'mathml',
-          throwOnError: true,
-          trust: false,
-          strict: 'ignore',
-        });
-      } catch (ignored) { return ''; }
+      return (window.ChatSavorModalTabs && typeof window.ChatSavorModalTabs.renderFormulaPreviewHtml === 'function')
+        ? window.ChatSavorModalTabs.renderFormulaPreviewHtml(formula) : '';
     }
 
     function rebuildFormulas(md) {
@@ -1516,64 +1505,13 @@ window.ChatSavorCore = (function() {
     threadPanel.hidden = true;
     threadPanel.setAttribute('aria-label', 'X Thread 拆条预览');
     function renderThreadPreview(items) {
-      if (window.ChatSavorModalThread && typeof window.ChatSavorModalThread.renderThreadPreview === 'function') {
-        window.ChatSavorModalThread.renderThreadPreview(threadPanel, items, {
-          makeBtn: makeBtn,
-          setBtnLabel: setBtnLabel,
-          copyPlainText: copyPlainText,
-          onStatus: function(msg) { copyStatus.textContent = msg; }
-        });
-        return;
-      }
-      threadPanel.textContent = '';
-      var head = document.createElement('div');
-      head.className = 'cs-thread-head';
-      var summary = document.createElement('strong');
-      summary.textContent = 'X Thread · 共 ' + items.length + ' 条';
-      head.appendChild(summary);
-      var copyAll = makeBtn('复制全部', 'btn btn-format cs-thread-copy-all', function() {
-        copyPlainText(items.map(function(item) { return item.text; }).join('\n\n---\n\n')).then(function() {
-          setBtnLabel(copyAll, '✓ 已复制');
-          copyStatus.textContent = '✅ 已复制全部 ' + items.length + ' 条 Thread。';
-          setTimeout(function() { setBtnLabel(copyAll, '复制全部'); }, 1500);
-        }).catch(function(error) { copyStatus.textContent = '复制 Thread 失败：' + String(error && error.message || error); });
+      if (!window.ChatSavorModalThread || typeof window.ChatSavorModalThread.renderThreadPreview !== 'function') return;
+      window.ChatSavorModalThread.renderThreadPreview(threadPanel, items, {
+        makeBtn: makeBtn,
+        setBtnLabel: setBtnLabel,
+        copyPlainText: copyPlainText,
+        onStatus: function(msg) { copyStatus.textContent = msg; }
       });
-      head.appendChild(copyAll);
-      var closeThread = makeBtn('收起', 'btn btn-format cs-thread-close', function() { threadPanel.hidden = true; });
-      head.appendChild(closeThread);
-      threadPanel.appendChild(head);
-      var list = document.createElement('div');
-      list.className = 'cs-thread-list';
-      items.forEach(function(item, index) {
-        var row = document.createElement('article');
-        row.className = 'cs-thread-item' + (item.weight > 280 ? ' is-overweight' : '');
-        row.dataset.index = String(index + 1);
-        var meta = document.createElement('div');
-        meta.className = 'cs-thread-meta';
-        var number = document.createElement('span');
-        number.textContent = '第 ' + (index + 1) + ' 条';
-        meta.appendChild(number);
-        var weight = document.createElement('span');
-        weight.className = 'cs-thread-weight';
-        weight.textContent = item.weight + '/280';
-        if (item.weight > 280) weight.title = '代码块保持完整，超过 280 权重，请手动拆分后再发布';
-        meta.appendChild(weight);
-        var copyOne = makeBtn('复制', 'btn btn-format cs-thread-copy-one', function() {
-          copyPlainText(item.text).then(function() {
-            setBtnLabel(copyOne, '✓ 已复制');
-            copyStatus.textContent = '✅ 已复制第 ' + (index + 1) + ' 条 Thread。';
-            setTimeout(function() { setBtnLabel(copyOne, '复制'); }, 1500);
-          }).catch(function(error) { copyStatus.textContent = '复制 Thread 失败：' + String(error && error.message || error); });
-        });
-        meta.appendChild(copyOne);
-        row.appendChild(meta);
-        var text = document.createElement('pre');
-        text.textContent = item.text;
-        row.appendChild(text);
-        list.appendChild(row);
-      });
-      threadPanel.appendChild(list);
-      threadPanel.hidden = false;
     }
 
     function copyWithFeedback(button, action) {
@@ -2121,6 +2059,18 @@ window.ChatSavorCore = (function() {
       structuredDock.appendChild(socialPair);
     }
 
+    var ensureLazyGlobal = function(moduleKey, globalName, onReady) {
+      if (window[globalName]) { onReady(window[globalName]); return; }
+      copyStatus.textContent = '正在按需加载模块…';
+      ensureModules(moduleKey).then(function(res) {
+        if (!res || !res.ok || !window[globalName]) {
+          copyStatus.textContent = moduleErrorText(res);
+          return;
+        }
+        onReady(window[globalName]);
+      });
+    };
+
     var researchApi = window.ChatSavorResearch || null;
     var logseqApi = window.ChatSavorLogseq || null;
     var researchDock = null;
@@ -2134,39 +2084,45 @@ window.ChatSavorCore = (function() {
       dockLabelResearch.setAttribute('aria-hidden', 'true');
       dockLabelResearch.textContent = '学术与大纲';
       researchDock.appendChild(dockLabelResearch);
-      if (researchApi) {
+      if (researchApi || window.ChatSavorLazyLoader) {
         var btnToc = makeBtn('插入目录', 'btn btn-format', function() {
-          var nextMd = researchApi.insertToc(rawMd());
-          if (nextMd === rawMd()) { copyStatus.textContent = '正文无标题或已包含目录。'; return; }
-          userEdited = true;
-          baseMarkdown = nextMd;
-          mdDiv.value = nextMd;
-          mdDiv.textContent = nextMd;
-          markdown = withRedaction(effectiveMd());
-          refreshRenderedContent();
-          copyStatus.textContent = '✅ 已在文首插入目录（TOC）。';
+          ensureLazyGlobal('research', 'ChatSavorResearch', function(api) {
+            var nextMd = api.insertToc(rawMd());
+            if (nextMd === rawMd()) { copyStatus.textContent = '正文无标题或已包含目录。'; return; }
+            userEdited = true;
+            baseMarkdown = nextMd;
+            mdDiv.value = nextMd;
+            mdDiv.textContent = nextMd;
+            markdown = withRedaction(effectiveMd());
+            refreshRenderedContent();
+            copyStatus.textContent = '✅ 已在文首插入目录（TOC）。';
+          });
         });
         var btnBib = makeBtn('.bib (引用)', 'btn btn-format', function() {
-          var links = researchApi.extractLinks(markdown);
-          if (!links.length) { copyStatus.textContent = '正文中未检测到外链引用。'; return; }
-          var meta = metaApi().getPageMeta(options.platformId, markdown);
-          var baseName = metaApi().buildFilename(meta, 'bib').replace(/\.bib$/i, '');
-          var bib = researchApi.formatReferences(links, 'bibtex', { date: meta.date });
-          saveBlob(new Blob([bib], { type: 'application/x-bibtex;charset=utf-8' }), baseName + '.bib');
-          copyStatus.textContent = '✅ 已导出 ' + links.length + ' 条 BibTeX 参考文献。';
+          ensureLazyGlobal('research', 'ChatSavorResearch', function(api) {
+            var links = api.extractLinks(markdown);
+            if (!links.length) { copyStatus.textContent = '正文中未检测到外链引用。'; return; }
+            var meta = metaApi().getPageMeta(options.platformId, markdown);
+            var baseName = metaApi().buildFilename(meta, 'bib').replace(/\.bib$/i, '');
+            var bib = api.formatReferences(links, 'bibtex', { date: meta.date });
+            saveBlob(new Blob([bib], { type: 'application/x-bibtex;charset=utf-8' }), baseName + '.bib');
+            copyStatus.textContent = '✅ 已导出 ' + links.length + ' 条 BibTeX 参考文献。';
+          });
         });
         researchDock.appendChild(btnToc);
         researchDock.appendChild(btnBib);
       }
-      if (logseqApi) {
+      if (logseqApi || window.ChatSavorLazyLoader) {
         var btnLogseq = makeBtn('.logseq.md', 'btn btn-format', function() {
-          var meta = metaApi().getPageMeta(options.platformId, markdown);
-          var baseName = metaApi().buildFilename(meta, 'md').replace(/\.md$/i, '');
-          var customTags = String(cachedPrefs.customTags || '').split(/[,，\n]+/).map(function(s) { return s.trim(); }).filter(Boolean);
-          var out = logseqApi.toLogseqOutline(markdown, meta, { customTags: customTags });
-          saveBlob(new Blob([out], { type: 'text/markdown;charset=utf-8' }), baseName + '.logseq.md');
-          saveHistory(markdown, meta);
-          copyStatus.textContent = '✅ 已导出 Logseq 大纲笔记（.logseq.md）。';
+          ensureLazyGlobal('logseq', 'ChatSavorLogseq', function(api) {
+            var meta = metaApi().getPageMeta(options.platformId, markdown);
+            var baseName = metaApi().buildFilename(meta, 'md').replace(/\.md$/i, '');
+            var customTags = String(cachedPrefs.customTags || '').split(/[,，\n]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+            var out = api.toLogseqOutline(markdown, meta, { customTags: customTags });
+            saveBlob(new Blob([out], { type: 'text/markdown;charset=utf-8' }), baseName + '.logseq.md');
+            saveHistory(markdown, meta);
+            copyStatus.textContent = '✅ 已导出 Logseq 大纲笔记（.logseq.md）。';
+          });
         });
         researchDock.appendChild(btnLogseq);
       }
@@ -2365,18 +2321,6 @@ window.ChatSavorCore = (function() {
       ankiPair.appendChild(ankiModeSel);
       ankiPair.appendChild(btnAnki);
       researchDock.appendChild(ankiPair);
-
-      var ensureLazyGlobal = function(moduleKey, globalName, onReady) {
-        if (window[globalName]) { onReady(window[globalName]); return; }
-        copyStatus.textContent = '正在按需加载模块…';
-        ensureModules(moduleKey).then(function(res) {
-          if (!res || !res.ok || !window[globalName]) {
-            copyStatus.textContent = moduleErrorText(res);
-            return;
-          }
-          onReady(window[globalName]);
-        });
-      };
 
       var scholarApi = window.ChatSavorScholar || null;
       if (scholarApi || window.ChatSavorLazyLoader) {
