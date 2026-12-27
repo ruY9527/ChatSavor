@@ -126,3 +126,35 @@ test('REG katex bundle does not warn in quirks-mode blank subframes', t => {
   const mathml = dom.window.katex.renderToString('E = mc^2', { output: 'mathml' });
   assert.match(mathml, /<math/);
 });
+
+test('REG flowchart SVG preserves internal <style>, freezes live computed styles, and sanitizes @import', t => {
+  const html = `<!doctype html><html><head><style>
+    .flow-box { fill: rgb(230, 242, 255); stroke: rgb(147, 197, 253); }
+    .flow-edge { fill: none; stroke: rgb(148, 163, 184); stroke-width: 1.5px; }
+    .flow-label { fill: rgb(15, 23, 42); text-anchor: middle; font-size: 13px; }
+  </style></head><body><div id="reply"><p>动机链：</p><svg viewBox="0 0 400 200">
+    <style>@import url("https://evil.example/a.css"); .node-extra { fill: var(--bg-surface); }</style>
+    <rect class="flow-box" x="10" y="10" width="160" height="40" rx="8"></rect>
+    <path class="flow-edge" d="M 90 50 L 90 120"></path>
+    <text class="flow-label" x="90" y="34">节点一</text>
+    <text class="flow-label" x="90" y="140">节点二</text>
+  </svg></div></body></html>`;
+  const dom = new JSDOM(html, { url: 'https://chatgpt.com/c/svg-flow', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  for (const script of ['src/content/dom.js', 'src/lib/turndown.js', 'src/lib/marked.js', 'src/content/markdown.js']) {
+    window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
+  }
+  const reply = window.document.getElementById('reply');
+  const res = window.ChatSavorMarkdown.extract(reply);
+  assert.ok(res && res.markdown, 'markdown extracted');
+  const match = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/.exec(res.markdown);
+  assert.ok(match, 'flowchart serialized as base64 svg image');
+  const decoded = Buffer.from(match[1], 'base64').toString('utf8');
+  assert.ok(decoded.includes('<style>'), 'internal <style> inside <svg> must be preserved');
+  assert.ok(!/@import/i.test(decoded), '@import inside SVG <style> must be stripped');
+  assert.ok(decoded.includes('#f8fafc'), 'CSS var(--bg-surface) inside SVG <style> must be resolved');
+  assert.ok(decoded.includes('rgb(230, 242, 255)'), 'live computed fill on <rect> must be frozen');
+  assert.ok(decoded.includes('fill: none'), 'live computed fill: none on <path> must be frozen');
+  assert.ok(decoded.includes('text-anchor: middle'), 'live computed text-anchor on <text> must be frozen');
+});

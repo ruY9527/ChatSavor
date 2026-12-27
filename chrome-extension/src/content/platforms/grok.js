@@ -52,6 +52,9 @@
     extractReply: function (el, ctx) {
       if (!el || !ctx || !ctx.core) return null;
       var clone = ctx.dom ? ctx.dom.clone(el) : el.cloneNode(true);
+      if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.freezeSvgStyles === 'function') {
+        window.ChatSavorMarkdown.freezeSvgStyles(el, clone);
+      }
       clone.querySelectorAll('[data-testid="conversation-trace-slot"], [data-testid="conversation-trace"], [data-testid="conversation-thought"], [data-testid="conversation-trace-divider"], [data-testid="response-footer-actions"], [data-testid="conversation-response-sources"], [data-testid="user-message-actions"]').forEach(function (n) { n.remove(); });
       if (el.matches && el.matches('[data-testid="assistant-message"], [data-testid="user-message"]')) {
         var srHeading = clone.querySelector(':scope > h2');

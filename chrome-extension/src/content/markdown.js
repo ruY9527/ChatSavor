@@ -199,11 +199,81 @@ window.ChatSavorMarkdown = (function() {
     return markdown;
   }
 
+  var SVG_SHAPE_PROPS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-opacity', 'opacity', 'visibility', 'display'];
+  var SVG_TEXT_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'color', 'visibility', 'display'];
+
+  // Freeze computed SVG presentation styles from the live DOM onto a detached
+  // clone so standalone data:image/svg+xml images keep exact fills, strokes and
+  // text alignment across Markdown preview, PDF, Word (DOCX), EPUB and cards.
+  function freezeSvgStyles(liveRoot, clonedRoot) {
+    if (!liveRoot || !clonedRoot || !liveRoot.querySelectorAll || !clonedRoot.querySelectorAll) return;
+    var view = (liveRoot.ownerDocument && liveRoot.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+    if (!view || typeof view.getComputedStyle !== 'function') return;
+    var liveSvgs = Array.from(liveRoot.querySelectorAll('svg'));
+    var clonedSvgs = Array.from(clonedRoot.querySelectorAll('svg'));
+    if (!liveSvgs.length || liveSvgs.length !== clonedSvgs.length) return;
+    for (var s = 0; s < liveSvgs.length; s++) {
+      var liveSvg = liveSvgs[s];
+      var clonedSvg = clonedSvgs[s];
+      if (!liveSvg.isConnected) continue;
+      if (liveSvg.closest && liveSvg.closest('button, [role="button"], a')) continue;
+      if (clonedSvg.namespaceURI !== 'http://www.w3.org/2000/svg' && !clonedSvg.getAttribute('xmlns')) clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      try {
+        var rect = liveSvg.getBoundingClientRect ? liveSvg.getBoundingClientRect() : null;
+        if (rect && rect.width > 0 && rect.height > 0) {
+          var rw = Math.round(rect.width);
+          var rh = Math.round(rect.height);
+          if (!/^\d+(?:\.\d+)?$/.test(String(clonedSvg.getAttribute('width') || '').trim())) clonedSvg.setAttribute('width', String(rw));
+          if (!/^\d+(?:\.\d+)?$/.test(String(clonedSvg.getAttribute('height') || '').trim())) clonedSvg.setAttribute('height', String(rh));
+          if (!clonedSvg.getAttribute('viewBox')) clonedSvg.setAttribute('viewBox', '0 0 ' + rw + ' ' + rh);
+        }
+      } catch (ignored) {}
+      try {
+        var svgCs = view.getComputedStyle(liveSvg);
+        if (svgCs) {
+          ['color', 'font-family', 'font-size'].forEach(function(prop) {
+            var v = svgCs.getPropertyValue(prop);
+            if (v && v !== 'normal' && v !== 'initial' && !clonedSvg.style.getPropertyValue(prop)) {
+              clonedSvg.style.setProperty(prop, v);
+            }
+          });
+        }
+      } catch (ignored) {}
+      var liveNodes = Array.from(liveSvg.querySelectorAll('rect, path, polygon, polyline, line, circle, ellipse, text, tspan, marker, g'));
+      var clonedNodes = Array.from(clonedSvg.querySelectorAll('rect, path, polygon, polyline, line, circle, ellipse, text, tspan, marker, g'));
+      if (liveNodes.length !== clonedNodes.length) continue;
+      for (var i = 0; i < liveNodes.length; i++) {
+        var ln = liveNodes[i];
+        var cn = clonedNodes[i];
+        var tag = String(ln.tagName || '').toLowerCase();
+        var props = (tag === 'text' || tag === 'tspan') ? SVG_TEXT_PROPS : SVG_SHAPE_PROPS;
+        try {
+          var cs = view.getComputedStyle(ln);
+          if (!cs) continue;
+          for (var p = 0; p < props.length; p++) {
+            var prop = props[p];
+            var val = cs.getPropertyValue(prop);
+            if (!val || val === 'initial' || val === 'unset') continue;
+            if (cn.style && !cn.style.getPropertyValue(prop)) {
+              cn.style.setProperty(prop, val);
+            }
+          }
+        } catch (ignored) {}
+      }
+    }
+  }
+
   function extract(container) {
     var root = document.createElement('div');
-    root.appendChild(window.ChatSavorDOM ? window.ChatSavorDOM.clone(container) : container.cloneNode(true));
+    var cloned = window.ChatSavorDOM ? window.ChatSavorDOM.clone(container) : container.cloneNode(true);
+    root.appendChild(cloned);
+    freezeSvgStyles(container, root);
     var tokens = protectMath(root);
-    root.querySelectorAll('.ai-saver-host, .ai-saver-modal-host, .ai-saver-select-host, .ai-saver-select-mark, .ai-saver-btn, button, [role="button"], input:not([type="checkbox"]), textarea, select, script, style, noscript, [hidden], [aria-hidden="true"]').forEach(function(node) { node.remove(); });
+    root.querySelectorAll('.ai-saver-host, .ai-saver-modal-host, .ai-saver-select-host, .ai-saver-select-mark, .ai-saver-btn, button, [role="button"], input:not([type="checkbox"]), textarea, select, script, style, noscript, [hidden], [aria-hidden="true"]').forEach(function(node) {
+      // Preserve <style> inside <svg> so Mermaid / flowchart diagrams keep their fills, strokes and text alignment.
+      if (String(node.tagName || '').toLowerCase() === 'style' && node.closest && node.closest('svg')) return;
+      node.remove();
+    });
     // Normalize / strip SVG data URIs before the decorative <svg> sweep.
     root.querySelectorAll('img[src^="data:image/svg+xml"]').forEach(function(img) {
       var safe = normalizeSafeSvgDataUrl(img.getAttribute('src'));
@@ -360,18 +430,27 @@ window.ChatSavorMarkdown = (function() {
     var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
     if (!doc.documentElement || doc.documentElement.tagName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
     var nodes = [doc.documentElement].concat(Array.from(doc.documentElement.querySelectorAll('*')));
+    function resolveSvgCssVars(str) {
+      return String(str || '')
+        .replace(/var\(--[^),]*(?:text|fg|foreground|prose|ink|label|primary)[^)]*\)/gi, '#1f2937')
+        .replace(/var\(--[^),]*(?:muted|secondary|caption|sub)[^)]*\)/gi, '#64748b')
+        .replace(/var\(--[^),]*(?:border|line|grid|divider|stroke)[^)]*\)/gi, '#cbd5e1')
+        .replace(/var\(--[^),]*(?:bg|background|surface|card|fill)[^)]*\)/gi, '#f8fafc');
+    }
     nodes.forEach(function(node) {
+      if (String(node.tagName || '').toLowerCase() === 'style') {
+        var css = String(node.textContent || '')
+          .replace(/@import\b[^;]*;?/gi, '')
+          .replace(/url\(\s*['"]?(?:https?:|\/\/|javascript:|data:\s*text\/html)[^)]*\)/gi, 'none');
+        node.textContent = resolveSvgCssVars(css);
+      }
       Array.from(node.attributes).forEach(function(attr) {
         var name = attr.name.toLowerCase();
         if (name.indexOf('on') === 0) { node.removeAttribute(attr.name); return; }
         if ((name === 'href' || name === 'xlink:href') && String(attr.value).charAt(0) !== '#') node.removeAttribute(attr.name);
         // Freeze host CSS variables in attribute values (presentation attrs + style).
         var v = String(attr.value || '');
-        var next = v
-          .replace(/var\(--[^),]*(?:text|fg|foreground|prose|ink|label|primary)[^)]*\)/gi, '#1f2937')
-          .replace(/var\(--[^),]*(?:muted|secondary|caption|sub)[^)]*\)/gi, '#64748b')
-          .replace(/var\(--[^),]*(?:border|line|grid|divider|stroke)[^)]*\)/gi, '#cbd5e1')
-          .replace(/var\(--[^),]*(?:bg|background|surface|card|fill)[^)]*\)/gi, '#f8fafc');
+        var next = resolveSvgCssVars(v);
         if (next !== v) node.setAttribute(attr.name, next);
       });
     });
@@ -576,5 +655,5 @@ window.ChatSavorMarkdown = (function() {
     return original;
   }
 
-  return { extract: extract, getTurndown: getTurndown, getMarked: getMarked, render: render, getFormulas: getFormulas, copy: copy, copyText: copyText, collectCitations: collectCitations, footnotes: footnotes, applyThinkingMode: applyThinkingMode, applyQuestionMode: applyQuestionMode, stripQuestionBlock: stripQuestionBlock };
+  return { extract: extract, freezeSvgStyles: freezeSvgStyles, getTurndown: getTurndown, getMarked: getMarked, render: render, getFormulas: getFormulas, copy: copy, copyText: copyText, collectCitations: collectCitations, footnotes: footnotes, applyThinkingMode: applyThinkingMode, applyQuestionMode: applyQuestionMode, stripQuestionBlock: stripQuestionBlock };
 })();

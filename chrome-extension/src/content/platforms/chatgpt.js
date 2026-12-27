@@ -297,6 +297,9 @@
 
   function extractReply(el) {
     var clone = dom ? dom.clone(el) : el.cloneNode(true);
+    if (window.ChatSavorMarkdown && typeof window.ChatSavorMarkdown.freezeSvgStyles === 'function') {
+      window.ChatSavorMarkdown.freezeSvgStyles(el, clone);
+    }
     // The transcript's <li> is page structure, not a bullet in the assistant's answer.
     if (clone.matches('li[data-message-role="assistant"]')) {
       var content = document.createElement('div');
