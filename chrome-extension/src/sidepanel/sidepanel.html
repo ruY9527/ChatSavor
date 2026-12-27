@@ -256,6 +256,17 @@
           <input id="sp-kb-unified-search" class="sp-kb-input" type="text" placeholder="全库检索：同时搜索历史 / 高亮 / 知识篮">
           <button id="sp-kb-unified-export" class="sp-mini-btn sp-kb-unified-export" type="button">导出专题 .md</button>
         </div>
+        <div class="sp-kb-toolbar" style="margin-top:4px;">
+          <select id="sp-kb-unified-handoff-target" class="sp-select sp-kb-select" aria-label="全库接力目标平台">
+            <option value="gemini">Gemini</option>
+            <option value="chatgpt">ChatGPT</option>
+            <option value="claude">Claude</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="doubao">豆包</option>
+            <option value="kimi">Kimi</option>
+          </select>
+          <button id="sp-kb-unified-handoff" class="sp-mini-btn sp-kb-unified-handoff" type="button">接力深挖 →</button>
+        </div>
         <div id="sp-kb-unified-chips" class="sp-kb-chips"></div>
         <div id="sp-kb-unified-stats" class="sp-kb-summary" style="font-size:11.5px;color:var(--cs-muted);padding:2px 0;"></div>
         <div id="sp-kb-unified-list" class="sp-kb-list"></div>

@@ -1189,6 +1189,46 @@
       setTimeout(function () { try { URL.revokeObjectURL(url); } catch (ignored) {} }, 500);
       showToast('✓ 已导出 ' + fn);
     });
+    if ($('sp-kb-unified-handoff')) $('sp-kb-unified-handoff').addEventListener('click', function () {
+      var us = window.ChatSavorUnifiedSearch;
+      var handoffApi = window.ChatSavorHandoff;
+      if (!us || typeof us.formatUnifiedMarkdown !== 'function') return;
+      var q = ($('sp-kb-unified-search') && $('sp-kb-unified-search').value || '').trim();
+      var basket = typeof activeBasket === 'function' ? activeBasket() : null;
+      var out = us.searchAll(q, {
+        history: kbState.notes || [],
+        highlights: kbState.highlights || [],
+        basketItems: (basket && Array.isArray(basket.items)) ? basket.items : []
+      });
+      var md = us.formatUnifiedMarkdown(out, kbState.unifiedType || '');
+      var targetId = ($('sp-kb-unified-handoff-target') && $('sp-kb-unified-handoff-target').value) || 'gemini';
+      var filename = 'chatsavor-unified-' + new Date().toISOString().slice(0, 10) + '.md';
+      if (handoffApi && typeof handoffApi.startHandoff === 'function') {
+        handoffApi.startHandoff(targetId, md, {
+          sourcePlatform: 'ChatSavor KB',
+          title: '全库检索专题' + (q ? ('：' + q) : ''),
+          turnCount: out.total,
+          mode: 'file',
+          filename: filename
+        }).then(function (res) {
+          if (res && res.ok) showToast('✓ 正在打开目标平台并上传 ' + filename);
+          else copyLocalText(md).then(function () { showToast('接力失败，已复制专题 Markdown', 'error'); }).catch(function () {});
+        });
+      } else {
+        copyLocalText(md).then(function () { showToast('已复制专题 Markdown（请粘贴到目标平台）'); }).catch(function () {});
+      }
+    });
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', function (ev) {
+        if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && String(ev.key || '').toLowerCase() === 'f') {
+          ev.preventDefault();
+          if (typeof switchTopView === 'function') switchTopView('kb');
+          if (typeof switchKbSubView === 'function') switchKbSubView('unified');
+          var inputEl = $('sp-kb-unified-search');
+          if (inputEl && typeof inputEl.focus === 'function') inputEl.focus();
+        }
+      });
+    }
     ['sp-kb-hl-search', 'sp-kb-hl-color', 'sp-kb-hl-only-notes'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener(id === 'sp-kb-hl-search' ? 'input' : 'change', renderKbHighlights);

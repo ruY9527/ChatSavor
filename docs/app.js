@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v5.3.0 · 100% 本地离线 · 713/713 回归测试通过',
+      'hero.badge': 'v5.4.0 · 100% 本地离线 · 716/716 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '713 项自动化测试护航',
+      'sec.b4Title': '716 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v5.3.0 · 100% Local Offline · 713/713 Tests Passing',
+      'hero.badge': 'v5.4.0 · 100% Local Offline · 716/716 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '713 Automated Regression Tests',
+      'sec.b4Title': '716 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
       items: [
         {
-          version: 'v5.3.0',
+          version: 'v5.4.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '全库直达接力、工作流排序分享与快捷聚焦',
+          titleEn: 'Unified Search Handoff, Workflow Sort/Share & Quick Focus',
+          pointsZh: [
+            'Side Panel 全库统一检索新增目标平台选择与「接力深挖 →」一键上传专题 .md',
+            'Options 自定义工作流支持 ↑/↓ 排序与 JSON 导出/导入分享',
+            'Side Panel 支持 Ctrl/Cmd + Shift + F 一键切换并聚焦全库搜索（716/716 测试通过）',
+          ],
+          pointsEn: [
+            'Added direct target selection and .md handoff button in Side Panel unified search',
+            'Added up/down sorting and JSON export/import sharing for custom workflows in Options',
+            'Added Ctrl/Cmd + Shift + F shortcut to focus Side Panel unified search (716/716 tests passing)',
+          ],
+        },
+        {
+          version: 'v5.3.0',
           titleZh: '命令面板直达工作流、全库专题 .md 导出与备份工作流统计',
           titleEn: 'Palette Workflow Actions, Unified .md Export & Backup Workflow Count',
           pointsZh: [

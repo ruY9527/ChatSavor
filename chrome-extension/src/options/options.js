@@ -2109,6 +2109,30 @@
         var label = document.createElement('span');
         label.style.cssText = 'flex:1;color:var(--cs-text);';
         label.textContent = '★ ' + wf.name + '（' + (wf.description || (wf.steps || []).length + ' 步') + '）';
+        var upBtn = document.createElement('button');
+        upBtn.type = 'button'; upBtn.className = 'btn secondary wf-btn-up';
+        upBtn.style.cssText = 'padding:2px 6px;font-size:11px;flex:none;';
+        upBtn.textContent = '↑';
+        upBtn.disabled = idx === 0;
+        upBtn.addEventListener('click', function() {
+          if (idx === 0) return;
+          var next = flows.slice();
+          var tmp = next[idx - 1]; next[idx - 1] = next[idx]; next[idx] = tmp;
+          prefs.customWorkflows = next;
+          save('prefs', prefs, renderCustomWorkflowsList);
+        });
+        var downBtn = document.createElement('button');
+        downBtn.type = 'button'; downBtn.className = 'btn secondary wf-btn-down';
+        downBtn.style.cssText = 'padding:2px 6px;font-size:11px;flex:none;';
+        downBtn.textContent = '↓';
+        downBtn.disabled = idx === flows.length - 1;
+        downBtn.addEventListener('click', function() {
+          if (idx >= flows.length - 1) return;
+          var next = flows.slice();
+          var tmp = next[idx + 1]; next[idx + 1] = next[idx]; next[idx] = tmp;
+          prefs.customWorkflows = next;
+          save('prefs', prefs, renderCustomWorkflowsList);
+        });
         var delBtn = document.createElement('button');
         delBtn.type = 'button'; delBtn.className = 'btn secondary';
         delBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
@@ -2123,11 +2147,56 @@
           });
         });
         row.appendChild(label);
+        row.appendChild(upBtn);
+        row.appendChild(downBtn);
         row.appendChild(delBtn);
         listEl.appendChild(row);
       });
     }
     renderCustomWorkflowsList();
+    if ($('exportWorkflowsBtn')) $('exportWorkflowsBtn').addEventListener('click', function() {
+      var flows = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows : [];
+      var payload = { type: 'chatsavor-workflows', exportedAt: new Date().toISOString(), workflows: flows };
+      var fn = 'chatsavor-workflows-' + new Date().toISOString().slice(0, 10) + '.json';
+      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), fn);
+      if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已导出 ' + flows.length + ' 个自定义工作流到 ' + fn + '。';
+    });
+    if ($('importWorkflowsBtn') && $('importWorkflowsFile')) {
+      $('importWorkflowsBtn').addEventListener('click', function() { $('importWorkflowsFile').click(); });
+      $('importWorkflowsFile').addEventListener('change', function(ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function() {
+          try {
+            var parsed = JSON.parse(reader.result);
+            var incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.workflows) ? parsed.workflows : []);
+            var wfApi = globalThis.ChatSavorWorkflow;
+            var current = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows.slice() : [];
+            var seen = {};
+            current.forEach(function(w) { if (w && w.id) seen[w.id] = true; });
+            var added = 0;
+            incoming.forEach(function(raw) {
+              var norm = wfApi && typeof wfApi.normalizeWorkflow === 'function' ? wfApi.normalizeWorkflow(raw) : (raw && raw.id && raw.name && Array.isArray(raw.steps) ? raw : null);
+              if (!norm || seen[norm.id]) return;
+              norm.builtin = false;
+              seen[norm.id] = true;
+              current.push(norm);
+              added += 1;
+            });
+            prefs.customWorkflows = current;
+            save('prefs', prefs, function() {
+              renderCustomWorkflowsList();
+              if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已导入 ' + added + ' 个自定义工作流（跳过重复或无效条目）。';
+            });
+          } catch (err) {
+            if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '导入失败：文件不是合法 JSON。';
+          }
+        };
+        reader.readAsText(file);
+        ev.target.value = '';
+      });
+    }
     if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').addEventListener('click', function() {
       var name = ($('wfName') && $('wfName').value || '').trim();
       if (!name) {
