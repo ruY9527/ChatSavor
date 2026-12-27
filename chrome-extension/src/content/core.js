@@ -1024,7 +1024,12 @@ window.ChatSavorCore = (function() {
       bar.className = 'structured-bar';
       var barLabel = document.createElement('strong');
       barLabel.textContent = '共 ' + tableBlocks.length + ' 张表格';
+      var copyAllTablesMd = makeBtn('复制全部表格 MD', 'btn btn-secondary', function() {
+        var allMd = tableBlocks.map(function(t) { return structuredApi.tableToMarkdown(t); }).filter(Boolean).join('\n\n');
+        copyWithFeedback(copyAllTablesMd, function() { return window.ChatSavorMarkdown.copyText(allMd).then(function() { return true; }); });
+      });
       bar.appendChild(barLabel);
+      bar.appendChild(copyAllTablesMd);
       tableDiv.appendChild(bar);
       tableBlocks.forEach(function(table) {
         var card = document.createElement('div');
@@ -1035,6 +1040,9 @@ window.ChatSavorCore = (function() {
         name.textContent = '表格 ' + table.index + ' · ' + table.rowCount + ' 行 × ' + table.colCount + ' 列';
         var spacer = document.createElement('span');
         spacer.className = 'spacer';
+        var copyMd = makeBtn('复制 MD', 'btn btn-secondary', function() {
+          copyWithFeedback(copyMd, function() { return window.ChatSavorMarkdown.copyText(structuredApi.tableToMarkdown(table)).then(function() { return true; }); });
+        });
         var copyTsv = makeBtn('复制 TSV (Excel)', 'btn btn-secondary', function() {
           copyWithFeedback(copyTsv, function() { return window.ChatSavorMarkdown.copyText(structuredApi.tableToTsv(table)).then(function() { return true; }); });
         });
@@ -1043,7 +1051,7 @@ window.ChatSavorCore = (function() {
           var baseName = metaApi().buildFilename(meta, 'csv').replace(/\.csv$/i, '');
           saveBlob(new Blob([structuredApi.tableToCsv(table)], { type: 'text/csv;charset=utf-8' }), baseName + '_table' + table.index + '.csv');
         });
-        head.appendChild(name); head.appendChild(spacer); head.appendChild(copyTsv); head.appendChild(downloadCsv);
+        head.appendChild(name); head.appendChild(spacer); head.appendChild(copyMd); head.appendChild(copyTsv); head.appendChild(downloadCsv);
         var scroll = document.createElement('div');
         scroll.className = 'structured-scroll';
         var domTable = document.createElement('table');
@@ -1118,10 +1126,10 @@ window.ChatSavorCore = (function() {
         });
         bar.appendChild(filterBtn);
       }
-      var copyAllFormulas = makeBtn('复制全部 LaTeX', 'btn btn-secondary', function() {
+      var copyAllFormulas = makeBtn('复制全部 MD', 'btn btn-secondary', function() {
         var list = onlyDisplayFormulas ? nextFormulas.filter(function(f) { return f.display; }) : nextFormulas;
-        var allLatex = list.map(function(f) { return f.display ? ('$$\n' + f.latex + '\n$$') : ('$' + f.latex + '$'); }).join('\n\n');
-        copyWithFeedback(copyAllFormulas, function() { return window.ChatSavorMarkdown.copyText(allLatex); });
+        var allMd = list.map(function(f) { return f.display ? ('$$\n' + f.latex + '\n$$') : ('$' + f.latex + '$'); }).join('\n\n');
+        copyWithFeedback(copyAllFormulas, function() { return window.ChatSavorMarkdown.copyText(allMd); });
       });
       bar.appendChild(copyAllFormulas);
       formulaDiv.appendChild(bar);
@@ -1136,10 +1144,18 @@ window.ChatSavorCore = (function() {
         label.textContent = (formula.display ? '独立公式 ' : '行内公式 ') + (index + 1);
         var spacer = document.createElement('span');
         spacer.className = 'spacer';
+        var formulaMd = formula.display ? ('$$\n' + formula.latex + '\n$$') : ('$' + formula.latex + '$');
+        var copyFormulaMd = makeBtn('复制 MD', 'btn btn-secondary', function() {
+          copyWithFeedback(copyFormulaMd, function() { return window.ChatSavorMarkdown.copyText(formulaMd); });
+        });
         var copyFormula = makeBtn('复制 LaTeX', 'btn btn-secondary', function() {
           copyWithFeedback(copyFormula, function() { return window.ChatSavorMarkdown.copyText(formula.latex); });
         });
-        head.appendChild(label); head.appendChild(spacer); head.appendChild(copyFormula);
+        var copyFormulaPpt = makeBtn('复制 PPT', 'btn btn-secondary', function() {
+          copyWithFeedback(copyFormulaPpt, function() { return window.ChatSavorMarkdown.copyFormulaForPpt(formula.latex, formula.display); });
+        });
+        copyFormulaPpt.setAttribute('title', '复制为 Office MathML，可直接粘贴到 PowerPoint / Word 变成可编辑公式');
+        head.appendChild(label); head.appendChild(spacer); head.appendChild(copyFormulaMd); head.appendChild(copyFormula); head.appendChild(copyFormulaPpt);
         item.appendChild(head);
 
         var renderedHtml = renderFormulaPreviewHtml(formula);

@@ -188,4 +188,19 @@ test('REG table/formula tabs prevent flex-shrink clipping, render KaTeX preview,
   const formulaItems = shadow.querySelectorAll('.formula-item');
   assert.equal(formulaItems.length, 3, 'renders 1 display + 2 inline formulas');
   assert.ok(formulaItems[0].querySelector('.formula-preview math'), 'renders KaTeX MathML preview inside formula card');
+
+  // 4) Formula MD & PPT copy buttons + Office MathML output
+  const formulaBtns = [...formulaItems[0].querySelectorAll('.structured-head button')].map(b => b.textContent);
+  assert.deepEqual(formulaBtns, ['复制 MD', '复制 LaTeX', '复制 PPT']);
+  const officeMathML = window.ChatSavorMarkdown.toOfficeMathML('\\frac{1}{N}\\sum_{i=1}^N x_i', true);
+  assert.ok(officeMathML.startsWith('<math ') && officeMathML.includes('xmlns="http://www.w3.org/1998/Math/MathML"'), 'valid Office MathML root');
+  assert.ok(!officeMathML.includes('<annotation') && !officeMathML.includes('<semantics'), 'strips KaTeX annotation/semantics wrappers for PowerPoint');
+
+  // 5) Table MD copy helper & button
+  const mdTable = window.ChatSavorStructured.tableToMarkdown({ headers: ['模型', '指标'], rows: [['EMR-Diff', 'PSNR | SAM']] });
+  assert.equal(mdTable, '| 模型 | 指标 |\n| --- | --- |\n| EMR-Diff | PSNR \\| SAM |');
+  window.ChatSavorCore.showPreviewModal('| A | B |\n| --- | --- |\n| 1 | 2 |', {});
+  const shadow2 = window.document.querySelector('.ai-saver-modal-host').shadowRoot;
+  const tableBtns = [...shadow2.querySelectorAll('.table-card .structured-head button')].map(b => b.textContent);
+  assert.deepEqual(tableBtns, ['复制 MD', '复制 TSV (Excel)', '下载 .csv']);
 });

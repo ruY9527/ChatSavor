@@ -305,6 +305,25 @@
     return lines.join('\n');
   }
 
+  function mdTableCell(value) {
+    return String(value == null ? '' : value).replace(/\r?\n/g, '<br>').replace(/\|/g, '\\|').trim();
+  }
+
+  function tableToMarkdown(table) {
+    var headers = (table && table.headers) || [];
+    var rows = (table && table.rows) || [];
+    if (!headers.length) return '';
+    var lines = [
+      '| ' + headers.map(mdTableCell).join(' | ') + ' |',
+      '| ' + headers.map(function () { return '---'; }).join(' | ') + ' |',
+    ];
+    rows.forEach(function (row) {
+      var cells = headers.map(function (_, idx) { return mdTableCell(row && row[idx]); });
+      lines.push('| ' + cells.join(' | ') + ' |');
+    });
+    return lines.join('\n');
+  }
+
   // ── Structured JSON / JSONL corpus ────────────────────────────────────────
   function normalizeCitations(list) {
     return (Array.isArray(list) ? list : []).map(function (item, i) {
@@ -366,6 +385,7 @@
     extractTables: extractTables,
     tableToCsv: tableToCsv,
     tableToTsv: tableToTsv,
+    tableToMarkdown: tableToMarkdown,
     buildStructuredExport: buildStructuredExport,
     parseInfoString: parseInfoString,
     safePath: safePath,

@@ -589,6 +589,52 @@ window.ChatSavorMarkdown = (function() {
     return Promise.resolve().then(fallback);
   }
 
+  // Convert LaTeX to clean presentation MathML (no <annotation>/<semantics> wrapper)
+  // that Microsoft PowerPoint & Word natively paste as editable Office equations.
+  function toOfficeMathML(latex, display) {
+    var clean = normalizeLatex(latex || '');
+    if (!clean || !window.katex || typeof window.katex.renderToString !== 'function') return '';
+    try {
+      var raw = window.katex.renderToString(clean, {
+        displayMode: !!display,
+        output: 'mathml',
+        throwOnError: true,
+        trust: false,
+        strict: 'ignore',
+      });
+      var holder = document.createElement('div');
+      holder.innerHTML = raw;
+      var math = holder.querySelector('math');
+      if (!math) return '';
+      math.setAttribute('xmlns', 'http://www.w3.org/1998/Math/MathML');
+      if (display) math.setAttribute('display', 'block');
+      else math.removeAttribute('display');
+      math.querySelectorAll('annotation, annotation-xml').forEach(function(n) { n.remove(); });
+      Array.from(math.querySelectorAll('semantics')).forEach(function(sem) {
+        var parent = sem.parentNode;
+        if (!parent) return;
+        while (sem.firstChild) parent.insertBefore(sem.firstChild, sem);
+        parent.removeChild(sem);
+      });
+      return math.outerHTML;
+    } catch (ignored) { return ''; }
+  }
+
+  function copyFormulaForPpt(latex, display) {
+    var mathml = toOfficeMathML(latex, display);
+    if (!mathml) return Promise.reject(new Error('无法将公式转换为 PPT MathML 格式'));
+    var html = '<html><body><!--StartFragment-->' + mathml + '<!--EndFragment--></body></html>';
+    if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem === 'function') {
+      return navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([mathml], { type: 'text/plain' }),
+      })]).then(function() { return { mode: 'ppt-mathml', mathml: mathml }; }, function() {
+        return copyText(mathml).then(function() { return { mode: 'ppt-mathml-text', mathml: mathml }; });
+      });
+    }
+    return copyText(mathml).then(function() { return { mode: 'ppt-mathml-text', mathml: mathml }; });
+  }
+
   function copy(markdown, rich) {
     if (rich && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
       try {
@@ -661,5 +707,5 @@ window.ChatSavorMarkdown = (function() {
     return original;
   }
 
-  return { extract: extract, freezeSvgStyles: freezeSvgStyles, getTurndown: getTurndown, getMarked: getMarked, render: render, getFormulas: getFormulas, copy: copy, copyText: copyText, collectCitations: collectCitations, footnotes: footnotes, applyThinkingMode: applyThinkingMode, applyQuestionMode: applyQuestionMode, stripQuestionBlock: stripQuestionBlock };
+  return { extract: extract, freezeSvgStyles: freezeSvgStyles, getTurndown: getTurndown, getMarked: getMarked, render: render, getFormulas: getFormulas, toOfficeMathML: toOfficeMathML, copyFormulaForPpt: copyFormulaForPpt, copy: copy, copyText: copyText, collectCitations: collectCitations, footnotes: footnotes, applyThinkingMode: applyThinkingMode, applyQuestionMode: applyQuestionMode, stripQuestionBlock: stripQuestionBlock };
 })();
