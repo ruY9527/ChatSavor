@@ -151,10 +151,15 @@ test('v4.4.0: options pruneOldHistory removes expired unstarred items and preser
 
   w.document.getElementById('pruneHistoryDays').value = '90';
   w.document.getElementById('pruneKeepStarred').checked = true;
-  w.document.getElementById('pruneHistoryBtn').click();
+  const pruneBtn = w.document.getElementById('pruneHistoryBtn');
+  // First click arms inline 2-click confirmation (no native window.confirm)
+  pruneBtn.click();
+  await flush(30);
+  assert.equal(confirmMsg, '', 'never triggers native window.confirm');
+  assert.ok(pruneBtn.textContent.includes('确认清理 (1)'), 'shows exact inline count preview');
+  // Second click executes prune
+  pruneBtn.click();
   await flush(40);
-
-  assert.ok(confirmMsg.includes('1 条'), 'confirm previews exact count to prune');
   const remaining = JSON.parse(store.history);
   assert.deepEqual(remaining.map(x => x.id).sort(), ['fresh_normal', 'old_star']);
 });

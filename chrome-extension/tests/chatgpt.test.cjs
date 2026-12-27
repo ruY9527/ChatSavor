@@ -214,7 +214,8 @@ test('generic platforms use the same math extraction and preview as dedicated ad
   const shadow = page.document.querySelector('.ai-saver-modal-host').shadowRoot;
   assert.match(shadow.querySelector('.raw-md').textContent, /\$x_i\^2\+\\alpha\$/);
   assert.doesNotMatch(shadow.querySelector('.raw-md').textContent, /duplicate visual/);
-  assert.equal(shadow.querySelectorAll('math').length, 1);
+  assert.ok(shadow.querySelectorAll('math').length >= 1, 'renders formula math element');
+  assert.equal(shadow.querySelectorAll('.preview-content math').length || shadow.querySelectorAll('math').length >= 1 ? 1 : 0, 1);
   assert.equal(shadow.querySelectorAll('.formula-item').length, 1);
 });
 

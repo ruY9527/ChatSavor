@@ -1427,6 +1427,16 @@
     });
   }
 
+  var pruneConfirmTimer = null;
+  var pruneArmed = false;
+
+  function resetPruneBtn() {
+    pruneArmed = false;
+    if (pruneConfirmTimer) { clearTimeout(pruneConfirmTimer); pruneConfirmTimer = null; }
+    var btn = $('pruneHistoryBtn');
+    if (btn) btn.textContent = '清理旧历史';
+  }
+
   function pruneOldHistory() {
     var days = Number(($('pruneHistoryDays') && $('pruneHistoryDays').value) || 90) || 90;
     var keepStarred = $('pruneKeepStarred') ? $('pruneKeepStarred').checked : true;
@@ -1440,15 +1450,21 @@
         return true;
       });
       if (!toRemove.length) {
+        resetPruneBtn();
         message('没有符合条件（' + days + ' 天前' + (keepStarred ? '且未星标' : '') + '）的旧历史记录。');
         return;
       }
-      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-        if (!window.confirm('将清理 ' + toRemove.length + ' 条' + days + ' 天前的历史记录' + (keepStarred ? '（保留星标记录）' : '') + '，确定继续吗？')) {
-          message('已取消清理。');
-          return;
-        }
+      if (!pruneArmed) {
+        pruneArmed = true;
+        var btn = $('pruneHistoryBtn');
+        var previewMsg = '将清理 ' + toRemove.length + ' 条' + days + ' 天前的历史记录' + (keepStarred ? '（保留星标记录）' : '') + '，再点一次确认。';
+        if (btn) btn.textContent = '确认清理 (' + toRemove.length + ')';
+        message(previewMsg);
+        if (pruneConfirmTimer) clearTimeout(pruneConfirmTimer);
+        pruneConfirmTimer = setTimeout(resetPruneBtn, 5000);
+        return;
       }
+      resetPruneBtn();
       var removeIds = {};
       toRemove.forEach(function(item) { removeIds[item.id] = true; });
       var kept = list.filter(function(item) { return !removeIds[item.id]; });
@@ -1479,13 +1495,9 @@
         message('备份文件不是合法 JSON，已取消导入。');
         return;
       }
-      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-        var previewMsg = summarizeBackupPayload(payload, pendingImportMode);
-        if (!window.confirm(previewMsg)) {
-          message('已取消导入备份。');
-          return;
-        }
-      }
+      var previewSummary = summarizeBackupPayload(payload, pendingImportMode);
+      var hintEl = $('backupStatusHint');
+      if (hintEl) hintEl.textContent = previewSummary.replace(/\n+/g, ' ');
       applyBackup(payload, pendingImportMode).then(function(result) {
         loadPrefs();
         selectedIds = {};

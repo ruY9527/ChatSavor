@@ -86,9 +86,11 @@ test('v4.2.0: options backup status hint, dev reload tip, baskets backup, and im
   Object.defineProperty(input, 'files', { value: [{ name: 'b.json' }], configurable: true });
   input.dispatchEvent(new w.Event('change'));
   await flush(40);
-  assert.ok(confirmText.includes('历史记录：1 条'), 'confirm preview includes history count');
-  assert.ok(confirmText.includes('高亮与批注：1 条'), 'confirm preview includes highlights count');
-  assert.ok(confirmText.includes('知识篮：1 个'), 'confirm preview includes baskets count');
+  const importedHistory = JSON.parse(store.history || '[]');
+  assert.ok(importedHistory.some(x => x.id === 'h2'), 'import merges new history record without native confirm');
+  const importedHighlights = JSON.parse(store.chatsavor_highlights || '[]');
+  assert.ok(importedHighlights.some(x => x.id === 'hl2'), 'import merges new highlight record');
+  assert.ok(confirmText === '', 'never triggers native window.confirm');
 });
 
 test('v4.2.0: sidepanel highlight source link reuses already-open tab ignoring hash', async t => {

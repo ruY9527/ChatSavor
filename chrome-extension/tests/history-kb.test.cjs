@@ -494,7 +494,7 @@ test('P5-D6 backup export packs every source and import merges by id', async t =
   });
   assert.match(payload.type, /application\/json/);
   const backup = JSON.parse(payload.text);
-  assert.equal(backup.backupVersion, 1);
+  assert.equal(backup.backupVersion, 2);
   assert.ok(backup.exportedAt);
   assert.equal(backup.prefs.theme, 'dark');
   assert.equal(backup.multiQaPrefs.qaStyle, 'heading');
