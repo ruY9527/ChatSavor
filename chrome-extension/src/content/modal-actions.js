@@ -116,6 +116,22 @@
       var label = btn.textContent.trim().replace(/\s+/g, ' ');
       return { label: label, el: btn, recentIndex: recentLabels.indexOf(label) };
     });
+    var wfSel = modalEl.querySelector('.cs-workflow-select');
+    var wfRun = modalEl.querySelector('.cs-workflow-run');
+    if (wfSel && wfRun && wfSel.options) {
+      Array.from(wfSel.options).forEach(function(opt) {
+        var wfVal = opt.value;
+        var wfLabel = '工作流：' + String(opt.textContent || wfVal).trim();
+        rawCommands.push({
+          label: wfLabel,
+          recentIndex: recentLabels.indexOf(wfLabel),
+          run: function() {
+            wfSel.value = wfVal;
+            wfRun.click();
+          }
+        });
+      });
+    }
     var commands = rawCommands.slice().sort(function(a, b) {
       var ar = a.recentIndex >= 0 ? a.recentIndex : 999;
       var br = b.recentIndex >= 0 ? b.recentIndex : 999;
@@ -147,7 +163,8 @@
       if (!cmd) return;
       if (onRun) { try { onRun(cmd.label); } catch (ignored) {} }
       close();
-      cmd.el.click();
+      if (typeof cmd.run === 'function') cmd.run();
+      else if (cmd.el && typeof cmd.el.click === 'function') cmd.el.click();
     }
     function render() {
       list.innerHTML = '';

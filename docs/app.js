@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v5.2.0 · 100% 本地离线 · 710/710 回归测试通过',
+      'hero.badge': 'v5.3.0 · 100% 本地离线 · 713/713 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '710 项自动化测试护航',
+      'sec.b4Title': '713 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v5.2.0 · 100% Local Offline · 710/710 Tests Passing',
+      'hero.badge': 'v5.3.0 · 100% Local Offline · 713/713 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '710 Automated Regression Tests',
+      'sec.b4Title': '713 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
       items: [
         {
-          version: 'v5.2.0',
+          version: 'v5.3.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '命令面板直达工作流、全库专题 .md 导出与备份工作流统计',
+          titleEn: 'Palette Workflow Actions, Unified .md Export & Backup Workflow Count',
+          pointsZh: [
+            'Ctrl/Cmd + K 命令面板自动注册 4 套内置流与全部自定义工作流，键盘回车直达运行',
+            'Side Panel 全库统一检索新增「导出专题 .md」一键生成结构化 Markdown 笔记',
+            '备份导入预览摘要展示自定义工作流数量（713/713 测试通过）',
+          ],
+          pointsEn: [
+            'Registered builtin and custom workflows directly inside the Ctrl/Cmd + K command palette',
+            'Added one-click topic .md export in Side Panel unified search',
+            'Added custom workflow counts to backup import confirmation summary (713/713 tests passing)',
+          ],
+        },
+        {
+          version: 'v5.2.0',
           titleZh: '自定义工作流管理器、全库检索增强与偏好记忆',
           titleEn: 'Custom Workflow Manager, Enhanced Unified Search & Dock Memory',
           pointsZh: [

@@ -131,9 +131,31 @@
     };
   }
 
+  function formatUnifiedMarkdown(result, activeType) {
+    var data = result || { query: '', items: [] };
+    var list = Array.isArray(data.items) ? data.items : [];
+    if (activeType) list = list.filter(function (x) { return x.type === activeType; });
+    var typeLabel = { history: '历史笔记', highlight: '划词高亮', basket: '知识篮' };
+    var lines = [
+      '# ChatSavor 全库检索专题' + (data.query ? ('：' + data.query) : ''),
+      '',
+      '> 共 ' + list.length + ' 条结果 · 导出日期：' + new Date().toISOString().slice(0, 10),
+      ''
+    ];
+    list.forEach(function (hit, idx) {
+      lines.push('## ' + (idx + 1) + '. [' + (typeLabel[hit.type] || hit.type) + '] ' + (hit.title || '未命名'));
+      if (hit.platform) lines.push('- **平台**：' + hit.platform);
+      if (hit.sourceUrl) lines.push('- **来源**：' + hit.sourceUrl);
+      if (hit.snippet) lines.push('', '> ' + String(hit.snippet).split(/\r?\n/).join('\n> '));
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
   root.ChatSavorUnifiedSearch = {
     tokenize: tokenize,
     makeSnippet: makeSnippet,
-    searchAll: searchAll
+    searchAll: searchAll,
+    formatUnifiedMarkdown: formatUnifiedMarkdown
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

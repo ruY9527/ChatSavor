@@ -21,11 +21,18 @@
     var histCount = Array.isArray(payload && payload.history) ? payload.history.length : 0;
     var hlCount = Array.isArray(payload && payload.highlights) ? payload.highlights.length : 0;
     var basketCount = Array.isArray(payload && payload.baskets) ? payload.baskets.length : 0;
+    var wfCount = 0;
+    var rawPrefs = payload && payload.prefs;
+    if (typeof rawPrefs === 'string') {
+      try { rawPrefs = JSON.parse(rawPrefs); } catch (ignored) { rawPrefs = null; }
+    }
+    if (rawPrefs && Array.isArray(rawPrefs.customWorkflows)) wfCount = rawPrefs.customWorkflows.length;
     var modeLabel = mode === 'overwrite' ? '覆盖现有数据' : '合并去重';
     return '准备导入备份（' + modeLabel + '）：\n' +
       '• 历史记录：' + histCount + ' 条\n' +
       '• 高亮与批注：' + hlCount + ' 条\n' +
       (basketCount ? ('• 知识篮：' + basketCount + ' 个\n') : '') +
+      (wfCount ? ('• 自定义工作流：' + wfCount + ' 个\n') : '') +
       '确定继续导入吗？';
   }
 

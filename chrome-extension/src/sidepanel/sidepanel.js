@@ -1170,6 +1170,25 @@
       if (el) el.addEventListener(id === 'sp-kb-search' ? 'input' : 'change', renderKbNotes);
     });
     if ($('sp-kb-unified-search')) $('sp-kb-unified-search').addEventListener('input', renderKbUnifiedSearch);
+    if ($('sp-kb-unified-export')) $('sp-kb-unified-export').addEventListener('click', function () {
+      var us = window.ChatSavorUnifiedSearch;
+      if (!us || typeof us.formatUnifiedMarkdown !== 'function') return;
+      var q = ($('sp-kb-unified-search') && $('sp-kb-unified-search').value || '').trim();
+      var basket = typeof activeBasket === 'function' ? activeBasket() : null;
+      var out = us.searchAll(q, {
+        history: kbState.notes || [],
+        highlights: kbState.highlights || [],
+        basketItems: (basket && Array.isArray(basket.items)) ? basket.items : []
+      });
+      var md = us.formatUnifiedMarkdown(out, kbState.unifiedType || '');
+      var fn = 'chatsavor-unified-' + new Date().toISOString().slice(0, 10) + '.md';
+      var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = fn;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (ignored) {} }, 500);
+      showToast('✓ 已导出 ' + fn);
+    });
     ['sp-kb-hl-search', 'sp-kb-hl-color', 'sp-kb-hl-only-notes'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener(id === 'sp-kb-hl-search' ? 'input' : 'change', renderKbHighlights);
