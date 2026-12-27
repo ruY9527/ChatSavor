@@ -7,9 +7,17 @@
     var list = Array.isArray(items) ? items.slice() : [];
     var sortMode = String(mode || 'newest');
     list.sort(function (a, b) {
-      if (sortMode === 'oldest') return (a.timestamp || 0) - (b.timestamp || 0);
-      if (sortMode === 'chars-desc') return String(b.markdown || '').length - String(a.markdown || '').length;
-      if (sortMode === 'title-asc') return String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN');
+      if (sortMode === 'oldest') {
+        if (a && b && (a.time || b.time)) return String(a.time || '').localeCompare(String(b.time || ''));
+        return (a.timestamp || 0) - (b.timestamp || 0);
+      }
+      if (sortMode === 'chars-desc' || sortMode === 'longest') {
+        return String(b.markdown || '').length - String(a.markdown || '').length;
+      }
+      if (sortMode === 'title-asc' || sortMode === 'title') {
+        return String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN');
+      }
+      if (a && b && (a.time || b.time)) return String(b.time || '').localeCompare(String(a.time || ''));
       return (b.timestamp || 0) - (a.timestamp || 0);
     });
     return list;

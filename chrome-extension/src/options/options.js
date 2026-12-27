@@ -794,12 +794,16 @@
         });
       }
       var sortMode = $('historySort') ? $('historySort').value : 'newest';
-      records = (records || []).slice().sort(function(a, b) {
-        if (sortMode === 'oldest') return String(a.time || '').localeCompare(String(b.time || ''));
-        if (sortMode === 'longest') return String(b.markdown || '').length - String(a.markdown || '').length;
-        if (sortMode === 'title') return String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN');
-        return String(b.time || '').localeCompare(String(a.time || ''));
-      });
+      if (historyUiMod && typeof historyUiMod.sortHistoryItems === 'function') {
+        records = historyUiMod.sortHistoryItems(records || [], sortMode);
+      } else {
+        records = (records || []).slice().sort(function(a, b) {
+          if (sortMode === 'oldest') return String(a.time || '').localeCompare(String(b.time || ''));
+          if (sortMode === 'longest') return String(b.markdown || '').length - String(a.markdown || '').length;
+          if (sortMode === 'title') return String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN');
+          return String(b.time || '').localeCompare(String(a.time || ''));
+        });
+      }
       currentRecords = records;
       platformOptions(rawRecords);
       renderTagChips(rawRecords);
@@ -1902,7 +1906,10 @@
 
     if ($('saveLocalAi')) $('saveLocalAi').addEventListener('click', function() {
       var next = readAiForm();
-      if (aiApi && next.provider !== 'prompt-api' && !aiApi.isAllowedEndpoint(next.baseUrl)) {
+      var isLoopbackOk = ecoAiMod && typeof ecoAiMod.isSafeLoopbackUrl === 'function'
+        ? ecoAiMod.isSafeLoopbackUrl(next.baseUrl)
+        : (aiApi ? aiApi.isAllowedEndpoint(next.baseUrl) : true);
+      if (next.provider !== 'prompt-api' && !isLoopbackOk) {
         setAiStatus('安全限制：仅允许本机地址（127.0.0.1 / localhost / [::1]）。', true);
         return;
       }

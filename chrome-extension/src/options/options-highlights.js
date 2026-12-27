@@ -46,9 +46,24 @@
     return { total: list.length, withNotes: withNotes, platforms: platforms };
   }
 
+  function formatHighlightCallout(item) {
+    var h = item || {};
+    var title = String(h.title || h.platform || '划词高亮').trim();
+    var platform = String(h.platform || '').trim();
+    var src = String(h.sourceUrl || '').trim();
+    var quoteLines = String(h.quote || '').split(/\r?\n/).map(function (line) { return '> ' + line; });
+    var note = String(h.note || '').trim();
+    var header = '> [!quote] ' + title + (platform && platform !== title ? (' · ' + platform) : '');
+    var parts = [header].concat(quoteLines);
+    if (note) parts.push('> ', '> **批注**：' + note);
+    if (src) parts.push('> ', '> 来源：' + src);
+    return parts.join('\n');
+  }
+
   root.ChatSavorOptionsHighlights = {
     filterHighlights: filterHighlights,
     formatHighlightMarkdown: formatHighlightMarkdown,
+    formatHighlightCallout: formatHighlightCallout,
     summarizeHighlightStats: summarizeHighlightStats
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

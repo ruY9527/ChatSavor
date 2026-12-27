@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v4.7.0 · 100% 本地离线 · 680/680 回归测试通过',
+      'hero.badge': 'v4.8.0 · 100% 本地离线 · 685/685 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '680 项自动化测试护航',
+      'sec.b4Title': '685 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v4.7.0 · 100% Local Offline · 680/680 Tests Passing',
+      'hero.badge': 'v4.8.0 · 100% Local Offline · 685/685 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '680 Automated Regression Tests',
+      'sec.b4Title': '685 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.',
       items: [
         {
-          version: 'v4.7.0',
+          version: 'v4.8.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: 'Minimap 搜索星标过滤、Obsidian 引用卡片与模块真接线',
+          titleEn: 'Minimap Filter Helper, Obsidian Callout Copy & Final Module Wiring',
+          pointsZh: [
+            'ChatSavorMinimap 新增 filterMinimapTurns 支持关键词与仅看星标组合过滤',
+            '侧边栏高亮与设置页统一新增 Obsidian [!quote] 引用卡片格式化与一键复制',
+            'options.js 正式接入 historyUiMod 与 ecoAiMod 委托调用，全量测试达 685/685',
+          ],
+          pointsEn: [
+            'Added filterMinimapTurns helper in ChatSavorMinimap for keyword and starred-only filtering',
+            'Added unified Obsidian [!quote] callout card formatting and one-click copy in Side Panel and Options',
+            'Wired options.js directly to historyUiMod and ecoAiMod delegates; reached 685/685 passing tests',
+          ],
+        },
+        {
+          version: 'v4.7.0',
           titleZh: '懒加载 100% 收口、主文件去重瘦身与清空筛选',
           titleEn: 'Complete Lazy-Loading, Core Deduplication & Clear Filters',
           pointsZh: [

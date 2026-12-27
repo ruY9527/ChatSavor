@@ -1835,6 +1835,22 @@
     };
   }
 
+  function filterMinimapTurns(turns, options) {
+    var opts = options || {};
+    var q = String(opts.query || '').trim().toLowerCase();
+    var onlyStarred = !!opts.onlyStarred;
+    var starredMap = opts.starredMap || {};
+    return (Array.isArray(turns) ? turns : []).filter(function (item) {
+      if (!item) return false;
+      if (onlyStarred && !item.starred && !starredMap[item.starHash || item.id]) return false;
+      if (q) {
+        var hay = [item.question, item.questionPreview, item.answerPreview, item.title, item.summary].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
   var api = {
     attach: attach,
     sync: sync,
@@ -1845,6 +1861,7 @@
     collapse: close,
     dispose: dispose,
     onRouteChange: onRouteChange,
+    filterMinimapTurns: filterMinimapTurns,
     refresh: function () { sync(true); },
     status: status,
     getState: getState,

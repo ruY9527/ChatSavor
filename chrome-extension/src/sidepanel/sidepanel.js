@@ -1995,6 +1995,16 @@
         copyLocalText(txt).then(function () { showToast('✓ 已复制高亮与批注'); })
           .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
       });
+      var calloutBtn = document.createElement('button');
+      calloutBtn.type = 'button'; calloutBtn.className = 'sp-mini-btn sp-kb-hl-callout'; calloutBtn.textContent = '引用卡';
+      calloutBtn.title = '复制 Obsidian [!quote] Callout 引用卡片';
+      calloutBtn.addEventListener('click', function () {
+        var out = spHlMod && typeof spHlMod.formatHighlightCallout === 'function'
+          ? spHlMod.formatHighlightCallout(h)
+          : ('> [!quote] ' + (h.title || h.platform || '划词高亮') + '\n> ' + String(h.quote || '').split(/\r?\n/).join('\n> '));
+        copyLocalText(out).then(function () { showToast('✓ 已复制 Obsidian 引用卡片'); })
+          .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
+      });
       var addBtn = document.createElement('button');
       addBtn.type = 'button'; addBtn.className = 'sp-mini-btn sp-kb-hl-basket'; addBtn.textContent = '🧺 入篮';
       addBtn.addEventListener('click', function () {
@@ -2017,7 +2027,7 @@
           });
         }
       });
-      actions.appendChild(editBtn); actions.appendChild(copyBtn); actions.appendChild(addBtn);
+      actions.appendChild(editBtn); actions.appendChild(copyBtn); actions.appendChild(calloutBtn); actions.appendChild(addBtn);
       if (h.sourceUrl && /^https?:\/\//i.test(h.sourceUrl)) {
         var link = document.createElement('a');
         link.className = 'sp-mini-btn sp-review-link';
