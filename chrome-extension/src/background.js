@@ -542,7 +542,16 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/social-formatter.js': true,
         'src/lib/anki-builder.js': true,
         'src/lib/digest-report.js': true,
-        'src/lib/card-image.js': true
+        'src/lib/card-image.js': true,
+        'src/lib/knowledge-graph.js': true,
+        'src/lib/local-rag.js': true,
+        'src/lib/eco-pack.js': true,
+        'src/lib/local-ai.js': true,
+        'src/lib/scholar-tools.js': true,
+        'src/lib/dev-hub.js': true,
+        'src/lib/logseq-builder.js': true,
+        'src/lib/research-enhancer.js': true,
+        'src/lib/platform-health.js': true
       };
       var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
       var targetTabId = sender && sender.tab && sender.tab.id;

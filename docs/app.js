@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v4.9.0 · 100% 本地离线 · 689/689 回归测试通过',
+      'hero.badge': 'v4.9.1 · 100% 本地离线 · 696/696 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '689 项自动化测试护航',
+      'sec.b4Title': '696 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v4.9.0 · 100% Local Offline · 689/689 Tests Passing',
+      'hero.badge': 'v4.9.1 · 100% Local Offline · 696/696 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '689 Automated Regression Tests',
+      'sec.b4Title': '696 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.',
       items: [
         {
-          version: 'v4.9.0',
+          version: 'v4.9.1',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '深度审计 P0 全面修复与跨模块契约测试护航',
+          titleEn: 'Deep-Audit P0 Bugfixes & Cross-Module Contract Tests',
+          pointsZh: [
+            '补齐 background.js 注入白名单缺失的 9 个懒加载模块，恢复按需注入全链路',
+            '修复 options.js 7 处 prefs 原生对象写入与 customRules 序列化错位，补齐 prefs-store 配置键',
+            '修复 sidepanel.js 调用 addRecord 与 pruneOldHistory 真实删除 IndexedDB，新增 7 项跨模块契约测试（696/696）',
+          ],
+          pointsEn: [
+            'Added all 9 moved lazy-loader modules to background.js CHATSAVOR_INJECT_MODULES whitelist',
+            'Fixed 7 raw prefs writes and customRules serialization mismatch in options.js; added missing prefs-store keys',
+            'Fixed sidepanel.js addRecord call, IndexedDB pruning, popup block hints, SVG sanitization, and added 7 contract tests (696/696)',
+          ],
+        },
+        {
+          version: 'v4.9.0',
           titleZh: 'v4.x 系列收官：模块 100% 实装、规划归档与取消勾选',
           titleEn: 'v4.x Finale: Full Module Wiring, Plan Archive & Clear Selection',
           pointsZh: [

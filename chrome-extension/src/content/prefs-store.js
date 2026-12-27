@@ -36,6 +36,9 @@ window.ChatSavorPrefs = (function() {
     minimapDefaultExpanded: false,
     highlighterEnabled: true,
     sidePanelActionClick: false,
+    localAi: null,
+    autoRules: [],
+    redactionPolicyRules: [],
   };
 
   var cached = {};

@@ -569,9 +569,10 @@
   function recordHistory(markdown) {
     var basket = activeBasket();
     if (!basket || uiState.prefs.historyEnabled === false) return;
-    if (window.ChatSavorHistoryDB && typeof window.ChatSavorHistoryDB.add === 'function') {
+    var db = window.ChatSavorHistoryDB;
+    if (db && typeof db.addRecord === 'function') {
       try {
-        window.ChatSavorHistoryDB.add({
+        db.addRecord({
           title: (basket.mode === 'compare' ? '多模型对比：' : '专题合集：') + basket.name,
           platform: 'Multi-Model',
           mode: basket.mode || 'compare',
@@ -1912,9 +1913,13 @@
           }
         });
       });
-      batchBar.appendChild(targetSel);
-      batchBar.appendChild(capBadge);
-      batchBar.appendChild(handoffBtn);
+      var handoffRow = document.createElement('div');
+      handoffRow.className = 'sp-kb-batch-handoff-row';
+      handoffRow.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;margin-top:4px;';
+      handoffRow.appendChild(targetSel);
+      handoffRow.appendChild(capBadge);
+      handoffRow.appendChild(handoffBtn);
+      batchBar.appendChild(handoffRow);
     }
     list.appendChild(batchBar);
     var hlStore = window.ChatSavorHighlightStore;

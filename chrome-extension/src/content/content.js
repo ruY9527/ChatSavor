@@ -76,7 +76,9 @@
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
         chrome.storage.local.get('customRules', function(result) {
           var rules = [];
-          try { rules = JSON.parse(result && result.customRules || '[]'); } catch (ignored) {}
+          var rawRules = result && result.customRules;
+          if (Array.isArray(rawRules)) rules = rawRules;
+          else { try { rules = JSON.parse(rawRules || '[]'); } catch (ignored) {} }
           var host = getHost();
           var rule = (rules || []).find(function(r) {
             if (!r || !r.hostPattern) return false;

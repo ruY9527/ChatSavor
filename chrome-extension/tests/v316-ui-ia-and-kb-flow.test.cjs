@@ -156,8 +156,9 @@ test('v3.16.0: visual auto-rule form validates path traversal and adds valid rul
   doc.getElementById('addAutoRuleBtn').click();
   await flush();
 
-  assert.equal(storage.prefs.autoRules.length, 1);
-  const rule = storage.prefs.autoRules[0];
+  const savedPrefs = typeof storage.prefs === 'string' ? JSON.parse(storage.prefs) : storage.prefs;
+  assert.equal(savedPrefs.autoRules.length, 1);
+  const rule = savedPrefs.autoRules[0];
   assert.equal(rule.name, '算法归档');
   assert.deepEqual(Array.from(rule.when.platform), ['chatgpt', 'claude']);
   assert.equal(rule.when.hasCode, true);

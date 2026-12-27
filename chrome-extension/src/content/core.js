@@ -22,6 +22,7 @@ window.ChatSavorCore = (function() {
     quickAction: 'copy-md', activeVaultProfile: '', lang: 'auto', wideModal: false,
     minimapEnabled: true, minimapMinTurns: 3, minimapDefaultExpanded: false,
     highlighterEnabled: true,
+    localAi: null, autoRules: [], redactionPolicyRules: [],
   };
   var cachedPrefs = prefsStore ? prefsStore.raw : Object.assign({}, PREFS_DEFAULTS);
 

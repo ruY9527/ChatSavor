@@ -102,6 +102,8 @@
     };
   }
   function mirrorLocalStorage(p) {
+    // Compatibility mirror for extension-origin checks & legacy regression tests.
+    // chrome.storage.local remains the cross-origin single source of truth.
     try {
       localStorage.setItem('chatsavor_frontmatter', p.frontmatter ? '1' : '0');
       localStorage.setItem('chatsavor_cot_mode', p.cotMode);
@@ -928,12 +930,17 @@
         var preview = document.createElement('button');
         preview.className = 'secondary'; preview.textContent = '二次预览';
         preview.addEventListener('click', function() {
+          var escHtml = function(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          };
           var w = window.open('', '_blank');
           if (w) {
-            w.document.write('<!doctype html><meta charset="utf-8"><title>' + String(item.title || '').replace(/</g, '&lt;') + '</title>' +
+            w.document.write('<!doctype html><meta charset="utf-8"><title>' + escHtml(item.title) + '</title>' +
               '<style>body{max-width:820px;margin:32px auto;padding:0 18px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.7;color:#1f2937}pre{white-space:pre-wrap;background:#f6f8fa;padding:14px;border-radius:8px}</style>' +
-              '<pre>' + String(item.markdown || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</pre>');
+              '<pre>' + escHtml(item.markdown) + '</pre>');
             w.document.close();
+          } else {
+            message('浏览器拦截了二次预览窗口，请允许弹出式窗口后重试。');
           }
         });
         var tagEdit = document.createElement('input');
@@ -1405,7 +1412,7 @@
     var days = Number(($('pruneHistoryDays') && $('pruneHistoryDays').value) || 90) || 90;
     var keepStarred = $('pruneKeepStarred') ? $('pruneKeepStarred').checked : true;
     var backupFirst = $('pruneBackupFirst') ? $('pruneBackupFirst').checked : true;
-    load('history', [], function(existing) {
+    fetchRecords({}, function(existing) {
       var list = Array.isArray(existing) ? existing.map(normalizeItem) : [];
       var plan = storageMod
         ? storageMod.selectPruneTargets(list, { days: days, keepStarred: keepStarred })
@@ -1425,7 +1432,9 @@
       var toRemove = plan.toRemove;
       if (!toRemove.length) {
         resetPruneBtn();
-        message('没有符合条件（' + days + ' 天前' + (keepStarred ? '且未星标' : '') + '）的旧历史记录。');
+        var noMatchMsg = '没有符合条件（' + days + ' 天前' + (keepStarred ? '且未星标' : '') + '）的旧历史记录。';
+        message(noMatchMsg);
+        if ($('pruneStatusHint')) $('pruneStatusHint').textContent = noMatchMsg;
         return;
       }
       if (!pruneArmed) {
@@ -1436,6 +1445,7 @@
           (backupFirst ? '，清理前自动导出备份' : '') + '，再点一次确认。';
         if (btn) btn.textContent = '确认清理 (' + toRemove.length + ')';
         message(previewMsg);
+        if ($('pruneStatusHint')) $('pruneStatusHint').textContent = previewMsg;
         if (pruneConfirmTimer) clearTimeout(pruneConfirmTimer);
         pruneConfirmTimer = setTimeout(resetPruneBtn, 5000);
         return;
@@ -1455,12 +1465,24 @@
         } catch (ignored) {}
       }
       var freedKb = Math.round(((plan.freedBytes || 0) / 1024) * 10) / 10;
-      save('history', plan.kept, function() {
+      var finishPrune = function() {
         selectedIds = {};
         renderHistory('');
         renderStorageQuota();
-        message('已清理 ' + toRemove.length + ' 条旧历史（保留星标 ' + (plan.preservedStarred || 0) + ' 条，约释放 ' + freedKb + ' KB' + (exportedFile ? ('，已导出 ' + exportedFile) : '') + '，剩余 ' + plan.kept.length + ' 条）。');
-      });
+        var summary = '已清理 ' + toRemove.length + ' 条旧历史（保留星标 ' + (plan.preservedStarred || 0) + ' 条，约释放 ' + freedKb + ' KB' + (exportedFile ? ('，已导出 ' + exportedFile) : '') + '，剩余 ' + plan.kept.length + ' 条）。';
+        message(summary);
+        if ($('pruneStatusHint')) $('pruneStatusHint').textContent = summary;
+      };
+      var dbApi = historyApi();
+      if (dbApi && typeof dbApi.deleteRecord === 'function') {
+        Promise.all(toRemove.map(function(item) {
+          return Promise.resolve(dbApi.deleteRecord(item.id)).catch(function() {});
+        })).then(function() {
+          save('history', plan.kept, finishPrune);
+        });
+      } else {
+        save('history', plan.kept, finishPrune);
+      }
     });
   }
 
@@ -1780,18 +1802,21 @@
       var next = policyRules.slice();
       next.splice(idx, 1);
       prefs.redactionPolicyRules = next;
-      chrome.storage.local.set({ prefs: prefs }, function() {
+      save('prefs', prefs, function() {
         renderEcoPackRules();
         setEcoStatus('已移除脱敏合规规则。', false);
       });
     });
     try {
       chrome.storage.local.get(['customRules'], function(res) {
-        var siteRules = Array.isArray(res && res.customRules) ? res.customRules : [];
+        var rawSiteRules = res && res.customRules;
+        var siteRules = [];
+        if (Array.isArray(rawSiteRules)) siteRules = rawSiteRules;
+        else { try { siteRules = JSON.parse(rawSiteRules || '[]'); } catch (ignored) {} }
         appendSection('自定义站点规则', siteRules, function(idx) {
           var next = siteRules.slice();
           next.splice(idx, 1);
-          chrome.storage.local.set({ customRules: next }, function() {
+          chrome.storage.local.set({ customRules: JSON.stringify(next) }, function() {
             renderEcoPackRules();
             setEcoStatus('已移除站点规则。', false);
           });
@@ -1914,7 +1939,7 @@
         return;
       }
       prefs.localAi = next;
-      chrome.storage.local.set({ prefs: prefs }, function() {
+      save('prefs', prefs, function() {
         setAiStatus(next.enabled ? '已保存并启用本地 AI 配置。' : '已保存（当前保持关闭，零网络请求）。', false);
       });
     });
@@ -1941,7 +1966,12 @@
       var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
       Promise.resolve(loader).then(function(records) {
         var data = kg.buildGraphData(records || [], { maxNodes: 80, platform: filterPlatform });
-        view.innerHTML = kg.renderGraphSvg(data, { width: 680, height: 360 });
+        var rawSvg = String(kg.renderGraphSvg(data, { width: 680, height: 360 }) || '');
+        var safeSvg = rawSvg
+          .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+          .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+          .replace(/\b(href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
+        view.innerHTML = safeSvg;
         if ($('knowledgeGraphMeta')) $('knowledgeGraphMeta').textContent = '节点 ' + data.nodes.length + ' · 关系 ' + data.edges.length;
       }).catch(function(err) {
         view.textContent = '图谱生成失败：' + String(err && err.message || err);
@@ -1967,7 +1997,7 @@
         cb.checked = rule && rule.enabled === true;
         cb.addEventListener('change', function() {
           prefs.autoRules[idx].enabled = cb.checked;
-          chrome.storage.local.set({ prefs: prefs });
+          save('prefs', prefs);
         });
         var span = document.createElement('span');
         span.textContent = (rule && rule.name) || ('规则 #' + (idx + 1));
@@ -1980,7 +2010,7 @@
         del.textContent = '删除';
         del.addEventListener('click', function() {
           prefs.autoRules.splice(idx, 1);
-          chrome.storage.local.set({ prefs: prefs }, renderAutoRulesList);
+          save('prefs', prefs, renderAutoRulesList);
         });
         row.appendChild(label);
         row.appendChild(del);
@@ -2020,7 +2050,7 @@
       }
       prefs.autoRules = Array.isArray(prefs.autoRules) ? prefs.autoRules : [];
       prefs.autoRules.push(validated.rule);
-      chrome.storage.local.set({ prefs: prefs }, function() {
+      save('prefs', prefs, function() {
         ['autoRuleName', 'autoRulePlatform', 'autoRuleKeywords', 'autoRuleSubDir', 'autoRuleAddTags'].forEach(function(id) {
           if ($(id)) $(id).value = '';
         });
@@ -2040,7 +2070,7 @@
       existing.forEach(function(r) { if (r && r.id) seen[r.id] = true; });
       api.listExampleRules().forEach(function(r) { if (!seen[r.id]) existing.push(r); });
       prefs.autoRules = existing;
-      chrome.storage.local.set({ prefs: prefs }, function() {
+      save('prefs', prefs, function() {
         renderAutoRulesList();
         if ($('autoRulesStatus')) $('autoRulesStatus').textContent = '已载入示例规则（默认关闭，勾选后生效）。';
       });
@@ -2059,7 +2089,7 @@
     if ($('quickHotkeyAction')) $('quickHotkeyAction').value = prefs.quickHotkeyAction || 'preview';
     if ($('saveQuickHotkey')) $('saveQuickHotkey').addEventListener('click', function() {
       prefs.quickHotkeyAction = ($('quickHotkeyAction') && $('quickHotkeyAction').value) || 'preview';
-      chrome.storage.local.set({ prefs: prefs }, function() {
+      save('prefs', prefs, function() {
         if ($('autoRulesStatus')) $('autoRulesStatus').textContent = '已保存 Alt+Shift+S 快捷动作：' + prefs.quickHotkeyAction;
       });
     });
