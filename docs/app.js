@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v5.7.0 · 100% 本地离线 · 725/725 回归测试通过',
+      'hero.badge': 'v5.8.0 · 100% 本地离线 · 729/729 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '725 项自动化测试护航',
+      'sec.b4Title': '729 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v5.7.0 · 100% Local Offline · 725/725 Tests Passing',
+      'hero.badge': 'v5.8.0 · 100% Local Offline · 729/729 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '725 Automated Regression Tests',
+      'sec.b4Title': '729 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
       items: [
         {
-          version: 'v5.7.0',
+          version: 'v5.8.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '双端全库终极对称、工作流专业化与重复检测引擎',
+          titleEn: 'Full Search Parity, Pro Workflow UX & Duplicate Detection',
+          pointsZh: [
+            'Options 大屏全库新增类型筛选胶囊、安全 <mark> 关键词高亮、一键清空与联动导出',
+            '自定义工作流支持「取消编辑」、「复制为副本」与默认输出格式（.md/.pdf/.docx/.tex 等）',
+            'options-history-ui.js 新增 findDuplicateRecords() 本地重复检测，新增跨端资产契约测试（729/729）',
+          ],
+          pointsEn: [
+            'Added type filter chips, safe <mark> highlights, Clear button, and filtered topic export in Options unified search',
+            'Added Cancel Edit, Duplicate clone, and optional default export format to custom workflows',
+            'Added local findDuplicateRecords() helper and cross-surface unified search contract tests (729/729)',
+          ],
+        },
+        {
+          version: 'v5.7.0',
           titleZh: '大屏全库接入知识篮、专题导出与工作流模块抽离',
           titleEn: 'Options Full KB Search with Baskets, Export & Workflow Module',
           pointsZh: [

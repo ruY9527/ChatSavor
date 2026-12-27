@@ -41,8 +41,34 @@
     };
   }
 
+  function findDuplicateRecords(items) {
+    var list = Array.isArray(items) ? items : [];
+    var buckets = Object.create(null);
+    list.forEach(function (item) {
+      if (!item) return;
+      var rawUrl = String(item.url || item.sourceUrl || '').trim().split('#')[0].toLowerCase();
+      var titleKey = String(item.title || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      var bodyHead = String(item.markdown || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 200);
+      var key = rawUrl ? ('url:' + rawUrl) : ('fp:' + titleKey + '|' + bodyHead);
+      if (!buckets[key]) buckets[key] = [];
+      buckets[key].push(item);
+    });
+    var groups = [];
+    Object.keys(buckets).forEach(function (key) {
+      if (buckets[key].length > 1) {
+        groups.push({ key: key, count: buckets[key].length, items: buckets[key] });
+      }
+    });
+    return {
+      groupCount: groups.length,
+      duplicateCount: groups.reduce(function (sum, g) { return sum + (g.count - 1); }, 0),
+      groups: groups
+    };
+  }
+
   root.ChatSavorOptionsHistoryUI = {
     sortHistoryItems: sortHistoryItems,
-    summarizeSelectedStats: summarizeSelectedStats
+    summarizeSelectedStats: summarizeSelectedStats,
+    findDuplicateRecords: findDuplicateRecords
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

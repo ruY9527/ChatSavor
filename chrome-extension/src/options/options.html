@@ -582,9 +582,11 @@
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--cs-border);">
         <div class="row" style="gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
           <input type="text" id="kbUnifiedSearch" placeholder="全库统一检索（同时搜历史 / 高亮批注 / 知识篮）" style="flex:1;min-width:220px;">
+          <button id="kbUnifiedClear" class="btn secondary" type="button" hidden>清空</button>
           <button id="kbUnifiedExportBtn" class="btn secondary" type="button">导出专题 .md</button>
           <span id="kbUnifiedStats" style="font-size:12px;color:var(--cs-muted);"></span>
         </div>
+        <div id="kbUnifiedChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>
         <div id="kbUnifiedResults" style="font-size:12px;color:var(--cs-muted);"></div>
       </div>
         </div>
@@ -644,6 +646,18 @@
             <option value="social">自媒体分发</option>
             <option value="handoff">跨平台接力</option>
           </select>
+          <select id="wfFormat" aria-label="默认输出格式" style="max-width:140px;">
+            <option value="">默认格式</option>
+            <option value="md">.md</option>
+            <option value="pdf">.pdf</option>
+            <option value="docx">.docx</option>
+            <option value="tex">.tex</option>
+            <option value="html">.html</option>
+            <option value="zip">.zip</option>
+            <option value="epub">.epub</option>
+            <option value="pptx">.pptx</option>
+            <option value="slides">.slides.html</option>
+          </select>
         </div>
         <div class="row" style="flex-wrap:wrap;gap:12px;font-size:12px;color:var(--cs-muted);align-items:center;">
           <label><input type="checkbox" id="wfStepRedact" checked> 脱敏</label>
@@ -651,7 +665,8 @@
           <label><input type="checkbox" id="wfStepPreflight"> 公式预检</label>
           <label><input type="checkbox" id="wfStepIncludeQ"> 包含提问</label>
           <label><input type="checkbox" id="wfStepFrontmatter" checked> Frontmatter</label>
-          <button id="addCustomWorkflowBtn" class="btn" type="button" style="margin-left:auto;margin-right:0;">新增工作流</button>
+          <button id="cancelCustomWorkflowBtn" class="btn secondary" type="button" style="margin-left:auto;" hidden>取消编辑</button>
+          <button id="addCustomWorkflowBtn" class="btn" type="button" style="margin-right:0;">新增工作流</button>
         </div>
       </div>
       <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap;">

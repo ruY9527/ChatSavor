@@ -58,13 +58,17 @@
       ? raw.steps.filter(function (s) { return s && typeof s === 'object' && typeof s.type === 'string'; }).slice(0, 12)
       : [];
     if (!steps.length) return null;
-    return {
+    var format = String(raw.format || '').trim().toLowerCase();
+    var validFormat = /^(md|pdf|docx|tex|html|zip|epub|pptx|slides)$/.test(format) ? format : '';
+    var normalized = {
       id: id,
       name: name,
       description: String(raw.description || '').trim().slice(0, 120),
       builtin: raw.builtin === true,
       steps: steps
     };
+    if (validFormat) normalized.format = validFormat;
+    return normalized;
   }
 
   function listWorkflows(customWorkflows) {

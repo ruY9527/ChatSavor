@@ -2127,13 +2127,33 @@
             if (s.type === 'output' && s.target) target = s.target;
           });
           if ($('wfTarget')) $('wfTarget').value = target;
+          if ($('wfFormat')) $('wfFormat').value = wf.format || '';
           if ($('wfStepRedact')) $('wfStepRedact').checked = !!stepTypes.redact;
           if ($('wfStepClean')) $('wfStepClean').checked = !!stepTypes['clean-copy'];
           if ($('wfStepPreflight')) $('wfStepPreflight').checked = !!stepTypes['preflight-math'];
           if ($('wfStepIncludeQ')) $('wfStepIncludeQ').checked = !!prefPatch.includeQuestion;
           if ($('wfStepFrontmatter')) $('wfStepFrontmatter').checked = !!prefPatch.frontmatter;
           if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').textContent = '保存修改';
+          if ($('cancelCustomWorkflowBtn')) $('cancelCustomWorkflowBtn').hidden = false;
           if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '正在编辑「' + wf.name + '」，修改后点击「保存修改」。';
+        });
+        var dupBtn = document.createElement('button');
+        dupBtn.type = 'button'; dupBtn.className = 'btn secondary wf-btn-dup';
+        dupBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+        dupBtn.textContent = '复制';
+        dupBtn.addEventListener('click', function() {
+          var next = flows.slice();
+          var clone = Object.assign({}, wf, {
+            id: 'custom-' + Date.now().toString(36) + '-' + idx,
+            name: (String(wf.name || '工作流').slice(0, 34)) + ' (副本)',
+            steps: Array.isArray(wf.steps) ? wf.steps.slice() : []
+          });
+          next.splice(idx + 1, 0, clone);
+          prefs.customWorkflows = next;
+          save('prefs', prefs, function() {
+            renderCustomWorkflowsList();
+            if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已复制工作流「' + clone.name + '」。';
+          });
         });
         var upBtn = document.createElement('button');
         upBtn.type = 'button'; upBtn.className = 'btn secondary wf-btn-up';
@@ -2176,6 +2196,7 @@
         });
         row.appendChild(label);
         row.appendChild(editBtn);
+        row.appendChild(dupBtn);
         row.appendChild(upBtn);
         row.appendChild(downBtn);
         row.appendChild(delBtn);
@@ -2183,6 +2204,14 @@
       });
     }
     renderCustomWorkflowsList();
+    if ($('cancelCustomWorkflowBtn')) $('cancelCustomWorkflowBtn').addEventListener('click', function() {
+      editingWorkflowId = null;
+      if ($('wfName')) $('wfName').value = '';
+      if ($('wfFormat')) $('wfFormat').value = '';
+      if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').textContent = '新增工作流';
+      $('cancelCustomWorkflowBtn').hidden = true;
+      if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已取消编辑。';
+    });
     if ($('exportWorkflowsBtn')) $('exportWorkflowsBtn').addEventListener('click', function() {
       var flows = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows : [];
       var payload = { type: 'chatsavor-workflows', exportedAt: new Date().toISOString(), workflows: flows };
@@ -2224,6 +2253,7 @@
         return;
       }
       var target = ($('wfTarget') && $('wfTarget').value) || 'obsidian';
+      var format = ($('wfFormat') && $('wfFormat').value) || '';
       var steps = [];
       if ($('wfStepRedact') && $('wfStepRedact').checked) steps.push({ type: 'redact' });
       if ($('wfStepClean') && $('wfStepClean').checked) steps.push({ type: 'clean-copy' });
@@ -2241,9 +2271,10 @@
       var entry = {
         id: targetId,
         name: name.slice(0, 40),
-        description: steps.length + ' 步 → ' + target,
+        description: steps.length + ' 步 → ' + target + (format ? (' (.' + format + ')') : ''),
         steps: steps
       };
+      if (format) entry.format = format;
       var existIdx = list.findIndex(function(w) { return w && w.id === targetId; });
       if (existIdx >= 0) list[existIdx] = entry;
       else list.push(entry);
@@ -2252,7 +2283,9 @@
       prefs.customWorkflows = list;
       save('prefs', prefs, function() {
         if ($('wfName')) $('wfName').value = '';
+        if ($('wfFormat')) $('wfFormat').value = '';
         if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').textContent = '新增工作流';
+        if ($('cancelCustomWorkflowBtn')) $('cancelCustomWorkflowBtn').hidden = true;
         renderCustomWorkflowsList();
         if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = (wasEditing ? '已更新' : '已保存') + '自定义工作流「' + name + '」。';
       });
@@ -2278,17 +2311,114 @@
       });
     }
     var lastUnifiedResult = null;
+    var unifiedActiveType = '';
+    function appendSafeMarked(container, text, query) {
+      var raw = String(text == null ? '' : text);
+      var q = String(query || '').trim().split(/\s+/)[0] || '';
+      if (!q) { container.textContent = raw; return; }
+      var lr = raw.toLowerCase(); var lq = q.toLowerCase();
+      var cursor = 0; var idx = lr.indexOf(lq, cursor);
+      container.textContent = '';
+      while (idx !== -1) {
+        if (idx > cursor) container.appendChild(document.createTextNode(raw.slice(cursor, idx)));
+        var mk = document.createElement('mark');
+        mk.className = 'kb-search-hit';
+        mk.textContent = raw.slice(idx, idx + q.length);
+        container.appendChild(mk);
+        cursor = idx + q.length;
+        idx = lr.indexOf(lq, cursor);
+      }
+      if (cursor < raw.length) container.appendChild(document.createTextNode(raw.slice(cursor)));
+    }
+    function renderOptionsUnifiedView(out, q) {
+      var resBox = $('kbUnifiedResults');
+      var statBox = $('kbUnifiedStats');
+      var chipsBox = $('kbUnifiedChips');
+      if (!resBox) return;
+      if ($('kbUnifiedClear')) $('kbUnifiedClear').hidden = !(q || unifiedActiveType);
+      if (chipsBox) {
+        chipsBox.textContent = '';
+        if (out && out.total > 0) {
+          [
+            ['全部 (' + out.total + ')', ''],
+            ['历史 (' + out.counts.history + ')', 'history'],
+            ['高亮 (' + out.counts.highlight + ')', 'highlight'],
+            ['知识篮 (' + out.counts.basket + ')', 'basket']
+          ].forEach(function(pair) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn secondary kb-unified-chip' + (unifiedActiveType === pair[1] ? ' is-active' : '');
+            btn.style.cssText = 'padding:2px 8px;font-size:11px;';
+            btn.textContent = pair[0];
+            btn.setAttribute('data-unified-type', pair[1]);
+            btn.addEventListener('click', function() {
+              unifiedActiveType = (unifiedActiveType === pair[1] && pair[1]) ? '' : pair[1];
+              renderOptionsUnifiedView(lastUnifiedResult, q);
+            });
+            chipsBox.appendChild(btn);
+          });
+        }
+      }
+      if (statBox) {
+        statBox.textContent = out ? ('命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）') : '';
+      }
+      resBox.textContent = '';
+      if (!q) return;
+      var visible = (out && Array.isArray(out.items) ? out.items : []).filter(function(h) {
+        return !unifiedActiveType || h.type === unifiedActiveType;
+      });
+      if (!visible.length) {
+        resBox.textContent = '没有匹配「' + q + '」的历史、高亮或知识篮条目。';
+        return;
+      }
+      var typeLabel = { history: '历史', highlight: '高亮', basket: '知识篮' };
+      visible.slice(0, 20).forEach(function(hit) {
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;margin-bottom:4px;background:var(--cs-bg);flex-wrap:wrap;';
+        var txt = document.createElement('span');
+        txt.style.cssText = 'flex:1;min-width:180px;color:var(--cs-text);';
+        appendSafeMarked(txt, '[' + (typeLabel[hit.type] || hit.type) + '] ' + (hit.title || '未命名') + (hit.snippet ? (' — ' + hit.snippet) : ''), q);
+        row.appendChild(txt);
+        if (hit.type === 'highlight' && highlightsMod && typeof highlightsMod.formatHighlightCallout === 'function') {
+          var cBtn = document.createElement('button');
+          cBtn.type = 'button'; cBtn.className = 'btn secondary kb-unified-callout';
+          cBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+          cBtn.textContent = '引用卡';
+          cBtn.addEventListener('click', function() {
+            var cardMd = highlightsMod.formatHighlightCallout(hit.raw || hit);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(cardMd).then(function() { message('已复制 Obsidian 引用卡片。'); }).catch(function() {});
+            }
+          });
+          row.appendChild(cBtn);
+        }
+        if (hit.sourceUrl && /^https?:\/\//i.test(hit.sourceUrl)) {
+          var link = document.createElement('a');
+          link.className = 'btn secondary';
+          link.style.cssText = 'padding:2px 8px;font-size:11px;text-decoration:none;flex:none;';
+          link.href = hit.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          link.textContent = '原对话';
+          row.appendChild(link);
+        }
+        resBox.appendChild(row);
+      });
+    }
+    if ($('kbUnifiedClear')) {
+      $('kbUnifiedClear').addEventListener('click', function() {
+        unifiedActiveType = '';
+        lastUnifiedResult = null;
+        if ($('kbUnifiedSearch')) $('kbUnifiedSearch').value = '';
+        renderOptionsUnifiedView(null, '');
+      });
+    }
     if ($('kbUnifiedSearch')) {
       $('kbUnifiedSearch').addEventListener('input', function() {
         var us = globalThis.ChatSavorUnifiedSearch;
-        var resBox = $('kbUnifiedResults');
-        var statBox = $('kbUnifiedStats');
-        if (!us || !resBox) return;
+        if (!us) return;
         var q = String($('kbUnifiedSearch').value || '').trim();
         if (!q) {
           lastUnifiedResult = null;
-          resBox.textContent = '';
-          if (statBox) statBox.textContent = '';
+          renderOptionsUnifiedView(null, '');
           return;
         }
         Promise.all([
@@ -2298,39 +2428,7 @@
         ]).then(function(triple) {
           var out = us.searchAll(q, { history: triple[0] || [], highlights: triple[1] || [], basketItems: triple[2] || [] });
           lastUnifiedResult = out;
-          if (statBox) statBox.textContent = '命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）';
-          resBox.textContent = '';
-          var typeLabel = { history: '历史', highlight: '高亮', basket: '知识篮' };
-          out.items.slice(0, 20).forEach(function(hit) {
-            var row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;margin-bottom:4px;background:var(--cs-bg);flex-wrap:wrap;';
-            var txt = document.createElement('span');
-            txt.style.cssText = 'flex:1;min-width:180px;color:var(--cs-text);';
-            txt.textContent = '[' + (typeLabel[hit.type] || hit.type) + '] ' + (hit.title || '未命名') + (hit.snippet ? (' — ' + hit.snippet) : '');
-            row.appendChild(txt);
-            if (hit.type === 'highlight' && highlightsMod && typeof highlightsMod.formatHighlightCallout === 'function') {
-              var cBtn = document.createElement('button');
-              cBtn.type = 'button'; cBtn.className = 'btn secondary kb-unified-callout';
-              cBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
-              cBtn.textContent = '引用卡';
-              cBtn.addEventListener('click', function() {
-                var cardMd = highlightsMod.formatHighlightCallout(hit.raw || hit);
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                  navigator.clipboard.writeText(cardMd).then(function() { message('已复制 Obsidian 引用卡片。'); }).catch(function() {});
-                }
-              });
-              row.appendChild(cBtn);
-            }
-            if (hit.sourceUrl && /^https?:\/\//i.test(hit.sourceUrl)) {
-              var link = document.createElement('a');
-              link.className = 'btn secondary';
-              link.style.cssText = 'padding:2px 8px;font-size:11px;text-decoration:none;flex:none;';
-              link.href = hit.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
-              link.textContent = '原对话';
-              row.appendChild(link);
-            }
-            resBox.appendChild(row);
-          });
+          renderOptionsUnifiedView(out, q);
         });
       });
     }
@@ -2343,7 +2441,7 @@
           message('请先输入关键词检索出结果后再导出专题 .md。');
           return;
         }
-        var md = us.formatUnifiedMarkdown(out, '');
+        var md = us.formatUnifiedMarkdown(out, unifiedActiveType || '');
         var fn = 'chatsavor-unified-' + new Date().toISOString().slice(0, 10) + '.md';
         downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), fn);
         message('已导出专题：' + fn);
