@@ -1766,12 +1766,58 @@
         link.className = 'sp-mini-btn sp-review-link';
         link.href = h.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
         link.textContent = '原对话';
+        link.addEventListener('click', function (ev) {
+          if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+            ev.preventDefault();
+            openOrFocusSourceUrl(h.sourceUrl);
+          }
+        });
         actions.appendChild(link);
       }
       actions.appendChild(delBtn);
       card.appendChild(actions);
       list.appendChild(card);
     });
+  }
+
+  function normalizeSourceUrl(raw) {
+    try {
+      var u = new URL(String(raw || ''));
+      u.hash = '';
+      return u.href;
+    } catch (ignored) {
+      return String(raw || '').split('#')[0];
+    }
+  }
+
+  function openOrFocusSourceUrl(rawUrl) {
+    var target = String(rawUrl || '').trim();
+    if (!/^https?:\/\//i.test(target)) return Promise.resolve(false);
+    var normTarget = normalizeSourceUrl(target);
+    if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+      return new Promise(function (resolve) {
+        chrome.tabs.query({}, function (tabs) {
+          var match = (tabs || []).find(function (t) {
+            return t && t.url && normalizeSourceUrl(t.url) === normTarget;
+          });
+          if (match && typeof match.id === 'number' && typeof chrome.tabs.update === 'function') {
+            chrome.tabs.update(match.id, { active: true });
+            if (typeof match.windowId === 'number' && chrome.windows && typeof chrome.windows.update === 'function') {
+              chrome.windows.update(match.windowId, { focused: true });
+            }
+            resolve(true);
+            return;
+          }
+          if (typeof chrome.tabs.create === 'function') {
+            chrome.tabs.create({ url: target });
+            resolve(true);
+            return;
+          }
+          resolve(false);
+        });
+      });
+    }
+    return Promise.resolve(false);
   }
 
   function refreshKbAll() {

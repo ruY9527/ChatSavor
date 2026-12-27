@@ -646,13 +646,15 @@
 
     <div class="settings-card nav-panel" data-panel="backup" hidden>
       <h2>备份、恢复与生态包</h2>
-      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px">备份包含偏好设置、多问答偏好、自定义站点规则、导出预设与全部历史记录（含星标与标签）。导入时可选保留现有记录的合并模式或整体覆盖。</p>
+      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px">备份包含偏好设置、多问答偏好、自定义站点规则、导出预设、知识篮、高亮批注与全部历史记录（含星标与标签）。导入时可选保留现有记录的合并模式或整体覆盖。</p>
+      <p id="backupStatusHint" class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:0 0 10px">正在检查最近备份状态…</p>
       <div class="row">
         <button id="exportBackup" class="btn">导出全量备份 (.json)</button>
         <button id="importBackupMerge" class="btn secondary">导入备份（合并去重）</button>
         <button id="importBackupOverwrite" class="btn secondary">导入备份（覆盖）</button>
         <input type="file" id="backupFile" accept="application/json" style="display:none">
       </div>
+      <p style="font-size:12px;color:var(--cs-muted);margin:10px 0 0">提示：更新本地未打包扩展时，请在 <code>chrome://extensions/</code> 点击 <strong>↻ 重新加载</strong>（不要移除重装，否则会分配新的扩展 ID 导致本地数据隔离）。</p>
       <hr style="border:none;border-top:1px solid var(--cs-border);margin:18px 0">
       <h2 style="font-size:15px">生态包（.chatsavor.json）与浏览器能力</h2>
       <p id="compatCapabilityHint" class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px"></p>

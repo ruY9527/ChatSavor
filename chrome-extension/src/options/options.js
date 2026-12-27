@@ -1263,6 +1263,40 @@
   // ---------- 全量备份 / 恢复 ----------
   function highlightStoreApi() { return window.ChatSavorHighlightStore || null; }
 
+  var LAST_BACKUP_KEY = 'chatsavor_last_backup_at';
+  var BASKETS_STORAGE_KEY = 'chatsavor_baskets';
+
+  function formatBackupStatus(isoOrTs) {
+    if (!isoOrTs) return '尚未导出过全量备份，建议定期备份历史记录、高亮批注与知识篮。';
+    var ts = typeof isoOrTs === 'number' ? isoOrTs : Date.parse(String(isoOrTs));
+    if (!ts || !isFinite(ts)) return '尚未导出过全量备份，建议定期备份历史记录、高亮批注与知识篮。';
+    var days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
+    var dateStr = new Date(ts).toISOString().slice(0, 10);
+    if (days >= 7) return '距上次备份（' + dateStr + '）已过去 ' + days + ' 天，建议立即导出一份最新备份。';
+    if (days === 0) return '今日已备份（' + dateStr + '）。';
+    return '上次备份：' + dateStr + '（' + days + ' 天前）。';
+  }
+
+  function renderBackupStatus() {
+    var el = $('backupStatusHint');
+    if (!el) return;
+    load(LAST_BACKUP_KEY, '', function(val) {
+      el.textContent = formatBackupStatus(val);
+    });
+  }
+
+  function summarizeBackupPayload(payload, mode) {
+    var histCount = Array.isArray(payload && payload.history) ? payload.history.length : 0;
+    var hlCount = Array.isArray(payload && payload.highlights) ? payload.highlights.length : 0;
+    var basketCount = Array.isArray(payload && payload.baskets) ? payload.baskets.length : 0;
+    var modeLabel = mode === 'overwrite' ? '覆盖现有数据' : '合并去重';
+    return '准备导入备份（' + modeLabel + '）：\n' +
+      '• 历史记录：' + histCount + ' 条\n' +
+      '• 高亮与批注：' + hlCount + ' 条\n' +
+      (basketCount ? ('• 知识篮：' + basketCount + ' 个\n') : '') +
+      '确定继续导入吗？';
+  }
+
   function exportBackup() {
     var api2 = historyApi();
     var hlStore = highlightStoreApi();
@@ -1277,21 +1311,26 @@
       hlStore && typeof hlStore.listAll === 'function'
         ? Promise.resolve(hlStore.listAll()).catch(function() { return []; })
         : new Promise(function(resolve) { load('chatsavor_highlights', [], resolve); }),
+      new Promise(function(resolve) { load(BASKETS_STORAGE_KEY, [], resolve); }),
     ];
     Promise.all(tasks).then(function(values) {
       var highlights = Array.isArray(values[5]) ? values[5] : [];
+      var baskets = Array.isArray(values[6]) ? values[6] : [];
+      var exportedAt = new Date().toISOString();
       var payload = {
-        backupVersion: 1,
-        exportedAt: new Date().toISOString(),
+        backupVersion: 2,
+        exportedAt: exportedAt,
         prefs: values[0] || {},
         multiQaPrefs: values[1] || {},
         customRules: values[2] || [],
         exportProfiles: values[3] || [],
         history: (values[4] || []).map(normalizeItem),
         highlights: highlights,
+        baskets: baskets,
       };
-      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'chatsavor-backup-' + new Date().toISOString().slice(0, 10) + '.json');
-      message('已导出全量备份（' + payload.history.length + ' 条历史' + (highlights.length ? '、' + highlights.length + ' 条高亮' : '') + '）。');
+      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'chatsavor-backup-' + exportedAt.slice(0, 10) + '.json');
+      save(LAST_BACKUP_KEY, exportedAt, function() { renderBackupStatus(); });
+      message('已导出全量备份（' + payload.history.length + ' 条历史' + (highlights.length ? '、' + highlights.length + ' 条高亮' : '') + (baskets.length ? '、' + baskets.length + ' 个知识篮' : '') + '）。');
     });
   }
 
@@ -1301,6 +1340,7 @@
     var hlStore = highlightStoreApi();
     var history = Array.isArray(payload.history) ? payload.history : [];
     var hasHighlights = Array.isArray(payload.highlights);
+    var hasBaskets = Array.isArray(payload.baskets);
     var restore = function() {
       var jobs = [];
       if (payload.prefs) jobs.push(new Promise(function(resolve) { save('prefs', payload.prefs, resolve); }));
@@ -1314,6 +1354,23 @@
         } else {
           jobs.push(new Promise(function(resolve) { save('chatsavor_highlights', incomingHighlights, resolve); }));
         }
+      }
+      if (hasBaskets) {
+        jobs.push(new Promise(function(resolve) {
+          if (mode === 'overwrite') {
+            save(BASKETS_STORAGE_KEY, payload.baskets, resolve);
+            return;
+          }
+          load(BASKETS_STORAGE_KEY, [], function(existing) {
+            var base = Array.isArray(existing) ? existing.slice() : [];
+            var seen = {};
+            base.forEach(function(b) { if (b && b.id) seen[b.id] = true; });
+            payload.baskets.forEach(function(b) {
+              if (b && b.id && !seen[b.id]) { seen[b.id] = true; base.push(b); }
+            });
+            save(BASKETS_STORAGE_KEY, base, resolve);
+          });
+        }));
       }
       return Promise.all(jobs);
     };
@@ -1337,6 +1394,7 @@
     });
   }
 
+  renderBackupStatus();
   var pendingImportMode = 'merge';
   if ($('exportBackup')) $('exportBackup').addEventListener('click', exportBackup);
   if ($('importBackupMerge')) $('importBackupMerge').addEventListener('click', function() { pendingImportMode = 'merge'; $('backupFile').click(); });
@@ -1353,11 +1411,19 @@
         message('备份文件不是合法 JSON，已取消导入。');
         return;
       }
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        var previewMsg = summarizeBackupPayload(payload, pendingImportMode);
+        if (!window.confirm(previewMsg)) {
+          message('已取消导入备份。');
+          return;
+        }
+      }
       applyBackup(payload, pendingImportMode).then(function(result) {
         loadPrefs();
         selectedIds = {};
         renderHistory('');
         renderHighlights();
+        renderBackupStatus();
         message('已导入备份（' + (result && result.mode === 'overwrite' ? '覆盖' : '合并') + '，历史 ' + historyCountText(result) + '）。');
       }).catch(function(error) {
         message('导入失败：' + (error && error.message || error));
