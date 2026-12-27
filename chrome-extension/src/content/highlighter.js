@@ -348,13 +348,22 @@
     });
   }
 
-  function appendNoteDot(mark, id) {
+  function noteTooltipText(note) {
+    var clean = String(note || '').trim();
+    return clean ? ('批注：' + clean) : '点击添加/编辑批注';
+  }
+
+  function appendNoteDot(mark, id, note) {
     if (!mark || !mark.parentNode) return null;
-    if (noteDotsFor(id).length) return noteDotsFor(id)[0];
+    var existing = noteDotsFor(id);
+    if (existing.length) {
+      existing[0].setAttribute('title', noteTooltipText(note));
+      return existing[0];
+    }
     var dot = document.createElement('span');
     dot.className = NOTE_CLASS;
     dot.setAttribute('data-cs-hl-id', id);
-    dot.setAttribute('title', '查看/编辑批注');
+    dot.setAttribute('title', noteTooltipText(note));
     dot.textContent = '✎';
     mark.parentNode.insertBefore(dot, mark.nextSibling);
     return dot;
@@ -406,6 +415,7 @@
       mark.className = MARK_CLASS;
       mark.setAttribute('data-cs-hl-id', record.id);
       mark.setAttribute('data-cs-hl-color', record.color || 'yellow');
+      mark.setAttribute('title', noteTooltipText(record.note));
       mark.style.backgroundColor = COLORS[record.color] || COLORS.yellow;
       mark.textContent = middle;
       var frag = document.createDocumentFragment();
@@ -415,7 +425,7 @@
       node.parentNode.replaceChild(frag, node);
       marks.push(mark);
     });
-    if (record.note && marks.length) appendNoteDot(marks[marks.length - 1], record.id);
+    if (record.note && marks.length) appendNoteDot(marks[marks.length - 1], record.id, record.note);
     return marks;
   }
 
@@ -949,9 +959,11 @@
       });
     }
     if (changes.note !== undefined) {
+      var tip = noteTooltipText(record.note);
+      var marks = marksFor(id);
+      marks.forEach(function (mark) { mark.setAttribute('title', tip); });
       if (record.note) {
-        var marks = marksFor(id);
-        if (marks.length && !noteDotsFor(id).length) appendNoteDot(marks[marks.length - 1], id);
+        if (marks.length) appendNoteDot(marks[marks.length - 1], id, record.note);
       } else {
         removeNoteDots(id);
       }

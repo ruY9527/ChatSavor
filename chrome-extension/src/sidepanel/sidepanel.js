@@ -711,26 +711,45 @@
     uiState.reviewItems.forEach(function (item) {
       var card = document.createElement('article'); card.className = 'sp-review-item';
       var quote = document.createElement('div'); quote.className = 'sp-review-quote'; quote.textContent = effectiveReviewText(item); card.appendChild(quote);
+      var noteText = String(item && item.note || '').trim();
+      if (noteText) {
+        var noteEl = document.createElement('div');
+        noteEl.className = 'sp-review-note';
+        noteEl.textContent = '✎ 批注：' + noteText;
+        card.appendChild(noteEl);
+      }
       var source = document.createElement('div'); source.className = 'sp-review-source'; source.textContent = item.platform + ' · ' + item.title; card.appendChild(source);
       var actions = document.createElement('div'); actions.className = 'sp-review-actions';
       var copy = document.createElement('button'); copy.type = 'button'; copy.className = 'sp-mini-btn sp-review-copy'; copy.textContent = '复制金句';
       copy.addEventListener('click', function () {
-        copyLocalText(effectiveReviewText(item)).then(function () { copy.textContent = '✓ 已复制'; setTimeout(function () { copy.textContent = '复制金句'; }, 1500); })
+        var combined = effectiveReviewText(item) + (noteText ? ('\n\n批注：' + noteText) : '');
+        copyLocalText(combined).then(function () { copy.textContent = '✓ 已复制'; setTimeout(function () { copy.textContent = '复制金句'; }, 1500); })
           .catch(function (error) { showToast('复制失败：' + String(error && error.message || error), 'error'); });
       });
       var add = document.createElement('button'); add.type = 'button'; add.className = 'sp-mini-btn sp-review-add'; add.textContent = '加入当前知识篮';
       add.addEventListener('click', function () {
         var basket = activeBasket();
         if (!basket || !store) { showToast('当前知识篮不可用', 'error'); return; }
+        var md = effectiveReviewText(item) + (noteText ? ('\n\n**批注**：' + noteText) : '');
         store.addItem({
           platform: item.platform, title: '每日回顾：' + item.title, sourceUrl: item.sourceUrl || '',
-          markdown: effectiveReviewText(item), question: '每日回顾', captureType: 'daily-review'
+          markdown: md, question: '每日回顾', captureType: 'daily-review'
         }, basket.id).then(function (res) {
           if (res && res.state) { uiState.storeState = res.state; render(); }
           showToast(res && res.ok ? '✅ 已加入当前知识篮' : ((res && res.error) || '入篮失败'), res && res.ok ? 'info' : 'error');
         });
       });
-      actions.appendChild(copy); actions.appendChild(add); card.appendChild(actions); list.appendChild(card);
+      actions.appendChild(copy); actions.appendChild(add);
+      if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) {
+        var link = document.createElement('a');
+        link.className = 'sp-mini-btn sp-review-link';
+        link.href = item.sourceUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = '原对话';
+        actions.appendChild(link);
+      }
+      card.appendChild(actions); list.appendChild(card);
     });
   }
 

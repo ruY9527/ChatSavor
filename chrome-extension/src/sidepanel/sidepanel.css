@@ -704,8 +704,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .sp-review-empty { color: var(--sp-muted); font-size: 11.5px; padding: 8px 0; }
 .sp-review-item { border: 1px solid var(--sp-border); border-radius: 8px; padding: 8px; background: var(--sp-bg); }
 .sp-review-quote { color: var(--sp-text-2); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.sp-review-note { margin-top: 6px; padding: 5px 8px; border-left: 2px solid var(--sp-accent); background: var(--sp-surface); border-radius: 0 6px 6px 0; color: var(--sp-text); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .sp-review-source { color: var(--sp-muted); font-size: 10.5px; margin-top: 5px; }
-.sp-review-actions { display: flex; gap: 5px; margin-top: 6px; }
+.sp-review-actions { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+.sp-review-link { text-decoration: none; display: inline-flex; align-items: center; }
 .sp-social-select { flex: 0 1 90px; width: 90px; height: 29px; }
 .sp-social-preview { flex: none; max-height: 42vh; overflow: hidden; display: flex; flex-direction: column; border-top: 1px solid var(--sp-border); background: var(--sp-surface); }
 .sp-social-preview[hidden] { display: none; }

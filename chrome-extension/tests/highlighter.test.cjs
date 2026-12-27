@@ -694,3 +694,69 @@ test('HL-12 buildDigestMarkdown preserves highlights with drifted turnHash and o
   await flush(30);
   assert.equal(cardRendered, true, 'lazy-loaded card renderer should run without ReferenceError');
 });
+
+test('HL-13 mark and note dot expose hover tooltip with annotation content and update live', async t => {
+  const p = setup(t, { html: '<div data-role="user">Q</div><div data-role="assistant"><p id="p">Tooltip preview target text.</p></div>' });
+  const rec = await createHighlight(p, p.document.getElementById('p'), 'Tooltip preview', 'yellow');
+  assert.equal(marks(p, rec.id)[0].getAttribute('title'), '点击添加/编辑批注');
+
+  p.hl.update(rec.id, { note: '这是悬停可见的批注' });
+  await flush(10);
+  assert.equal(marks(p, rec.id)[0].getAttribute('title'), '批注：这是悬停可见的批注');
+  assert.equal(noteDots(p)[0].getAttribute('title'), '批注：这是悬停可见的批注');
+});
+
+test('HL-14 options KB highlights panel renders, filters, edits inline and deletes highlights', async t => {
+  const html = read('src/options/options.html');
+  const dom = new JSDOM(html, { url: 'chrome-extension://test-id/src/options/options.html', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+  const w = dom.window;
+  t.after(() => w.close());
+  const store = {
+    chatsavor_highlights: JSON.stringify([
+      { id: 'hl_1', urlHash: 'u1', color: 'yellow', quote: 'Diffusion residual network', note: '核心架构思路', sourceUrl: 'https://grok.com/c/1', title: 'HSI-MSI 讨论', platform: 'Grok', createdAt: 1000, updatedAt: 2000 },
+      { id: 'hl_2', urlHash: 'u2', color: 'blue', quote: 'Mamba state space', note: '', sourceUrl: 'https://claude.ai/chat/2', title: 'Mamba 笔记', platform: 'Claude', createdAt: 1500, updatedAt: 1500 },
+    ]),
+  };
+  w.chrome = {
+    runtime: { lastError: null, sendMessage(_m, cb) { if (cb) cb({ ok: true }); } },
+    storage: {
+      local: {
+        get(key, cb) {
+          if (typeof key === 'string') { cb({ [key]: store[key] }); return; }
+          cb(Object.assign({}, store));
+        },
+        set(vals, cb) { Object.assign(store, vals); if (cb) cb(); },
+      },
+      onChanged: { addListener() {}, removeListener() {} },
+    },
+  };
+  w.eval(read('src/lib/highlight-store.js'));
+  w.eval(read('src/options/options.js'));
+  await flush(40);
+
+  const items = () => [...w.document.querySelectorAll('#highlightsList .hl-item')];
+  assert.equal(items().length, 2, 'renders both highlights');
+  assert.ok(items()[0].querySelector('.hl-note').textContent.includes('核心架构思路'));
+  assert.equal(items()[0].querySelector('.hl-btn-link').getAttribute('href'), 'https://grok.com/c/1');
+
+  // Filter: only notes
+  w.document.getElementById('highlightsOnlyNotes').checked = true;
+  w.document.getElementById('highlightsOnlyNotes').dispatchEvent(new w.Event('change'));
+  await flush(30);
+  assert.equal(items().length, 1);
+
+  // Inline edit note
+  items()[0].querySelector('.hl-btn-edit').click();
+  const textarea = items()[0].querySelector('.hl-note-editor textarea');
+  assert.ok(textarea);
+  textarea.value = '更新后的批注内容';
+  items()[0].querySelector('.hl-note-editor .btn').click();
+  await flush(30);
+  assert.ok(items()[0].querySelector('.hl-note').textContent.includes('更新后的批注内容'));
+
+  // Delete highlight
+  items()[0].querySelector('.hl-btn-del').click();
+  await flush(30);
+  assert.equal(items().length, 0);
+  assert.equal(JSON.parse(store.chatsavor_highlights).length, 1);
+});

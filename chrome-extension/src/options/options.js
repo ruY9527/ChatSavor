@@ -1352,6 +1352,7 @@
         loadPrefs();
         selectedIds = {};
         renderHistory('');
+        renderHighlights();
         message('已导入备份（' + (result && result.mode === 'overwrite' ? '覆盖' : '合并') + '，历史 ' + historyCountText(result) + '）。');
       }).catch(function(error) {
         message('导入失败：' + (error && error.message || error));
@@ -1993,12 +1994,224 @@
     });
   }
 
+  // ---------- 划词高亮与批注库 ----------
+  function loadAllHighlights() {
+    var hlStore = highlightStoreApi();
+    if (hlStore && typeof hlStore.listAll === 'function') {
+      return Promise.resolve(hlStore.listAll()).catch(function() { return []; });
+    }
+    return new Promise(function(resolve) {
+      load('chatsavor_highlights', [], function(list) {
+        resolve(Array.isArray(list) ? list : []);
+      });
+    });
+  }
+
+  function formatHighlightTime(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(ts);
+      var p2 = function(n) { return n < 10 ? '0' + n : String(n); };
+      return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    } catch (ignored) { return ''; }
+  }
+
+  function buildAllHighlightsMarkdown(records) {
+    var lines = ['# ChatSavor 划词高亮与批注精华', ''];
+    (records || []).forEach(function(item, idx) {
+      var title = item.title || '未命名对话';
+      var platform = item.platform || 'AI';
+      lines.push('### ' + (idx + 1) + '. ' + platform + ' · ' + title);
+      if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) lines.push('来源：' + item.sourceUrl);
+      lines.push('');
+      lines.push(String(item.quote || '').split(/\r?\n/).map(function(l) { return '> ' + l; }).join('\n'));
+      var note = String(item.note || '').trim();
+      if (note) lines.push('**批注**：' + note);
+      lines.push('');
+    });
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  }
+
+  function renderHighlights() {
+    var container = $('highlightsList');
+    if (!container) return Promise.resolve([]);
+    return loadAllHighlights().then(function(all) {
+      var list = (Array.isArray(all) ? all : []).slice().sort(function(a, b) {
+        return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+      });
+      var q = ($('highlightsSearch') && $('highlightsSearch').value || '').trim().toLowerCase();
+      var color = ($('highlightsColorFilter') && $('highlightsColorFilter').value) || '';
+      var onlyNotes = !!($('highlightsOnlyNotes') && $('highlightsOnlyNotes').checked);
+      var filtered = list.filter(function(item) {
+        if (!item || !item.quote) return false;
+        if (color && item.color !== color) return false;
+        if (onlyNotes && !String(item.note || '').trim()) return false;
+        if (q) {
+          var hay = [item.quote, item.note, item.title, item.platform, item.sourceUrl].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+      if ($('highlightsCountBadge')) {
+        $('highlightsCountBadge').textContent = filtered.length === list.length
+          ? (list.length + ' 条')
+          : (filtered.length + ' / ' + list.length + ' 条');
+      }
+      container.textContent = '';
+      if (!filtered.length) {
+        var empty = document.createElement('div');
+        empty.className = 'hl-empty';
+        empty.textContent = list.length ? '没有匹配当前筛选条件的高亮或批注。' : '暂无保存的高亮与批注，在任意 AI 对话页划词即可添加。';
+        container.appendChild(empty);
+        return filtered;
+      }
+      var hlStore = highlightStoreApi();
+      filtered.forEach(function(item) {
+        var card = document.createElement('article');
+        card.className = 'hl-item';
+        card.setAttribute('data-hl-id', item.id);
+
+        var head = document.createElement('div');
+        head.className = 'hl-head';
+        var dot = document.createElement('span');
+        dot.className = 'hl-dot';
+        dot.setAttribute('data-color', item.color || 'yellow');
+        head.appendChild(dot);
+        var badge = document.createElement('span');
+        badge.className = 'platform-badge';
+        badge.textContent = item.platform || 'Highlight';
+        head.appendChild(badge);
+        var title = document.createElement('strong');
+        title.className = 'history-title';
+        title.textContent = item.title || '划词高亮';
+        head.appendChild(title);
+        var meta = document.createElement('span');
+        meta.className = 'history-meta';
+        meta.textContent = formatHighlightTime(item.updatedAt || item.createdAt);
+        head.appendChild(meta);
+        card.appendChild(head);
+
+        var quote = document.createElement('blockquote');
+        quote.className = 'hl-quote';
+        quote.textContent = item.quote;
+        card.appendChild(quote);
+
+        var noteText = String(item.note || '').trim();
+        var noteEl = null;
+        if (noteText) {
+          noteEl = document.createElement('div');
+          noteEl.className = 'hl-note';
+          noteEl.textContent = '✎ 批注：' + noteText;
+          card.appendChild(noteEl);
+        }
+
+        var actions = document.createElement('div');
+        actions.className = 'hl-actions';
+
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'hl-btn-edit';
+        editBtn.textContent = noteText ? '编辑批注' : '添加批注';
+        editBtn.addEventListener('click', function() {
+          var existingEditor = card.querySelector('.hl-note-editor');
+          if (existingEditor) { existingEditor.remove(); return; }
+          var editorWrap = document.createElement('div');
+          editorWrap.className = 'hl-note-editor';
+          var textarea = document.createElement('textarea');
+          textarea.value = item.note || '';
+          textarea.placeholder = '输入批注内容…';
+          var editorBtns = document.createElement('div');
+          editorBtns.className = 'row';
+          var saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'btn';
+          saveBtn.textContent = '保存批注';
+          var cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn secondary';
+          cancelBtn.textContent = '取消';
+          saveBtn.addEventListener('click', function() {
+            var nextNote = String(textarea.value || '').trim();
+            if (hlStore && typeof hlStore.update === 'function') {
+              Promise.resolve(hlStore.update(item.id, { note: nextNote })).then(function() {
+                message('已保存批注。');
+                renderHighlights();
+              });
+            }
+          });
+          cancelBtn.addEventListener('click', function() { editorWrap.remove(); });
+          editorBtns.appendChild(saveBtn);
+          editorBtns.appendChild(cancelBtn);
+          editorWrap.appendChild(textarea);
+          editorWrap.appendChild(editorBtns);
+          card.insertBefore(editorWrap, actions);
+          try { textarea.focus(); } catch (ignored) {}
+        });
+        actions.appendChild(editBtn);
+
+        var copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'hl-btn-copy';
+        copyBtn.textContent = '复制';
+        copyBtn.addEventListener('click', function() {
+          var text = '> ' + String(item.quote || '').split(/\r?\n/).join('\n> ') + (noteText ? ('\n\n**批注**：' + noteText) : '');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function() { message('已复制高亮与批注。'); }).catch(function() {});
+          }
+        });
+        actions.appendChild(copyBtn);
+
+        if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) {
+          var link = document.createElement('a');
+          link.className = 'hl-btn-link';
+          link.href = item.sourceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = '打开原对话';
+          actions.appendChild(link);
+        }
+
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'hl-btn-del';
+        delBtn.textContent = '删除';
+        delBtn.addEventListener('click', function() {
+          if (hlStore && typeof hlStore.remove === 'function') {
+            Promise.resolve(hlStore.remove(item.id)).then(function() {
+              message('已删除该条高亮。');
+              renderHighlights();
+            });
+          }
+        });
+        actions.appendChild(delBtn);
+
+        card.appendChild(actions);
+        container.appendChild(card);
+      });
+      return filtered;
+    });
+  }
+
+  if ($('highlightsSearch')) $('highlightsSearch').addEventListener('input', renderHighlights);
+  if ($('highlightsColorFilter')) $('highlightsColorFilter').addEventListener('change', renderHighlights);
+  if ($('highlightsOnlyNotes')) $('highlightsOnlyNotes').addEventListener('change', renderHighlights);
+  if ($('highlightsRefresh')) $('highlightsRefresh').addEventListener('click', renderHighlights);
+  if ($('highlightsExportMd')) $('highlightsExportMd').addEventListener('click', function() {
+    renderHighlights().then(function(records) {
+      if (!records || !records.length) { message('当前没有可导出的高亮。'); return; }
+      var md = buildAllHighlightsMarkdown(records);
+      downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), 'chatsavor-highlights-' + new Date().toISOString().slice(0, 10) + '.md');
+      message('已导出 ' + records.length + ' 条高亮与批注。');
+    });
+  });
+
   loadPrefs();
   load('historySort', 'newest', function(savedSort) {
     if ($('historySort') && savedSort) $('historySort').value = savedSort;
     renderHistory('');
   });
+  renderHighlights();
   initEcoPackAndCompat();
   initLocalAiAndGraph();
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, renderTagChips: renderTagChips, resetHistoryFilters: resetHistoryFilters, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, renderHighlights: renderHighlights, renderTagChips: renderTagChips, resetHistoryFilters: resetHistoryFilters, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
 })();
