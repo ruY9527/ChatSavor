@@ -2142,8 +2142,9 @@
         upBtn.disabled = idx === 0;
         upBtn.addEventListener('click', function() {
           if (idx === 0) return;
-          var next = flows.slice();
-          var tmp = next[idx - 1]; next[idx - 1] = next[idx]; next[idx] = tmp;
+          var wfMod = globalThis.ChatSavorOptionsWorkflows;
+          var next = wfMod && typeof wfMod.moveWorkflow === 'function' ? wfMod.moveWorkflow(flows, idx, -1) : flows.slice();
+          if (!wfMod) { var tmp = next[idx - 1]; next[idx - 1] = next[idx]; next[idx] = tmp; }
           prefs.customWorkflows = next;
           save('prefs', prefs, renderCustomWorkflowsList);
         });
@@ -2154,8 +2155,9 @@
         downBtn.disabled = idx === flows.length - 1;
         downBtn.addEventListener('click', function() {
           if (idx >= flows.length - 1) return;
-          var next = flows.slice();
-          var tmp = next[idx + 1]; next[idx + 1] = next[idx]; next[idx] = tmp;
+          var wfMod = globalThis.ChatSavorOptionsWorkflows;
+          var next = wfMod && typeof wfMod.moveWorkflow === 'function' ? wfMod.moveWorkflow(flows, idx, 1) : flows.slice();
+          if (!wfMod) { var tmp = next[idx + 1]; next[idx + 1] = next[idx]; next[idx] = tmp; }
           prefs.customWorkflows = next;
           save('prefs', prefs, renderCustomWorkflowsList);
         });
@@ -2197,24 +2199,15 @@
         reader.onload = function() {
           try {
             var parsed = JSON.parse(reader.result);
-            var incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.workflows) ? parsed.workflows : []);
             var wfApi = globalThis.ChatSavorWorkflow;
-            var current = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows.slice() : [];
-            var seen = {};
-            current.forEach(function(w) { if (w && w.id) seen[w.id] = true; });
-            var added = 0;
-            incoming.forEach(function(raw) {
-              var norm = wfApi && typeof wfApi.normalizeWorkflow === 'function' ? wfApi.normalizeWorkflow(raw) : (raw && raw.id && raw.name && Array.isArray(raw.steps) ? raw : null);
-              if (!norm || seen[norm.id]) return;
-              norm.builtin = false;
-              seen[norm.id] = true;
-              current.push(norm);
-              added += 1;
-            });
-            prefs.customWorkflows = current;
+            var wfMod = globalThis.ChatSavorOptionsWorkflows;
+            var merged = wfMod && typeof wfMod.mergeIncomingWorkflows === 'function'
+              ? wfMod.mergeIncomingWorkflows(prefs.customWorkflows, parsed, wfApi && wfApi.normalizeWorkflow)
+              : { workflows: Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows.slice() : [], added: 0 };
+            prefs.customWorkflows = merged.workflows;
             save('prefs', prefs, function() {
               renderCustomWorkflowsList();
-              if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已导入 ' + added + ' 个自定义工作流（跳过重复或无效条目）。';
+              if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已导入 ' + merged.added + ' 个自定义工作流（跳过重复或无效条目）。';
             });
           } catch (err) {
             if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '导入失败：文件不是合法 JSON。';
@@ -2265,6 +2258,26 @@
       });
     });
 
+    function loadBasketItemsForSearch() {
+      return new Promise(function(resolve) {
+        try {
+          if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+            chrome.storage.local.get([BASKETS_STORAGE_KEY, 'chatsavor_baskets'], function(res) {
+              var raw = (res && (res[BASKETS_STORAGE_KEY] || res.chatsavor_baskets)) || [];
+              var wfMod = globalThis.ChatSavorOptionsWorkflows;
+              if (wfMod && typeof wfMod.flattenBasketItems === 'function') {
+                resolve(wfMod.flattenBasketItems(raw));
+              } else {
+                resolve([]);
+              }
+            });
+            return;
+          }
+        } catch (ignored) {}
+        resolve([]);
+      });
+    }
+    var lastUnifiedResult = null;
     if ($('kbUnifiedSearch')) {
       $('kbUnifiedSearch').addEventListener('input', function() {
         var us = globalThis.ChatSavorUnifiedSearch;
@@ -2273,25 +2286,67 @@
         if (!us || !resBox) return;
         var q = String($('kbUnifiedSearch').value || '').trim();
         if (!q) {
+          lastUnifiedResult = null;
           resBox.textContent = '';
           if (statBox) statBox.textContent = '';
           return;
         }
         Promise.all([
           new Promise(function(resolve) { fetchRecords({}, resolve); }),
-          loadAllHighlights()
-        ]).then(function(pair) {
-          var out = us.searchAll(q, { history: pair[0] || [], highlights: pair[1] || [], basketItems: [] });
-          if (statBox) statBox.textContent = '命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + '）';
+          loadAllHighlights(),
+          loadBasketItemsForSearch()
+        ]).then(function(triple) {
+          var out = us.searchAll(q, { history: triple[0] || [], highlights: triple[1] || [], basketItems: triple[2] || [] });
+          lastUnifiedResult = out;
+          if (statBox) statBox.textContent = '命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）';
           resBox.textContent = '';
           var typeLabel = { history: '历史', highlight: '高亮', basket: '知识篮' };
           out.items.slice(0, 20).forEach(function(hit) {
             var row = document.createElement('div');
-            row.style.cssText = 'padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;margin-bottom:4px;background:var(--cs-bg);';
-            row.textContent = '[' + (typeLabel[hit.type] || hit.type) + '] ' + (hit.title || '未命名') + (hit.snippet ? (' — ' + hit.snippet) : '');
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;margin-bottom:4px;background:var(--cs-bg);flex-wrap:wrap;';
+            var txt = document.createElement('span');
+            txt.style.cssText = 'flex:1;min-width:180px;color:var(--cs-text);';
+            txt.textContent = '[' + (typeLabel[hit.type] || hit.type) + '] ' + (hit.title || '未命名') + (hit.snippet ? (' — ' + hit.snippet) : '');
+            row.appendChild(txt);
+            if (hit.type === 'highlight' && highlightsMod && typeof highlightsMod.formatHighlightCallout === 'function') {
+              var cBtn = document.createElement('button');
+              cBtn.type = 'button'; cBtn.className = 'btn secondary kb-unified-callout';
+              cBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+              cBtn.textContent = '引用卡';
+              cBtn.addEventListener('click', function() {
+                var cardMd = highlightsMod.formatHighlightCallout(hit.raw || hit);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(cardMd).then(function() { message('已复制 Obsidian 引用卡片。'); }).catch(function() {});
+                }
+              });
+              row.appendChild(cBtn);
+            }
+            if (hit.sourceUrl && /^https?:\/\//i.test(hit.sourceUrl)) {
+              var link = document.createElement('a');
+              link.className = 'btn secondary';
+              link.style.cssText = 'padding:2px 8px;font-size:11px;text-decoration:none;flex:none;';
+              link.href = hit.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+              link.textContent = '原对话';
+              row.appendChild(link);
+            }
             resBox.appendChild(row);
           });
         });
+      });
+    }
+    if ($('kbUnifiedExportBtn')) {
+      $('kbUnifiedExportBtn').addEventListener('click', function() {
+        var us = globalThis.ChatSavorUnifiedSearch;
+        if (!us || typeof us.formatUnifiedMarkdown !== 'function') return;
+        var out = lastUnifiedResult;
+        if (!out || !out.items || !out.items.length) {
+          message('请先输入关键词检索出结果后再导出专题 .md。');
+          return;
+        }
+        var md = us.formatUnifiedMarkdown(out, '');
+        var fn = 'chatsavor-unified-' + new Date().toISOString().slice(0, 10) + '.md';
+        downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), fn);
+        message('已导出专题：' + fn);
       });
     }
 

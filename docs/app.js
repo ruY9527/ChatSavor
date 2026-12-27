@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v5.6.0 · 100% 本地离线 · 722/722 回归测试通过',
+      'hero.badge': 'v5.7.0 · 100% 本地离线 · 725/725 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '722 项自动化测试护航',
+      'sec.b4Title': '725 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v5.6.0 · 100% Local Offline · 722/722 Tests Passing',
+      'hero.badge': 'v5.7.0 · 100% Local Offline · 725/725 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '722 Automated Regression Tests',
+      'sec.b4Title': '725 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
       items: [
         {
-          version: 'v5.6.0',
+          version: 'v5.7.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '大屏全库接入知识篮、专题导出与工作流模块抽离',
+          titleEn: 'Options Full KB Search with Baskets, Export & Workflow Module',
+          pointsZh: [
+            'Options 全库统一检索真正接入知识篮条目，实现与 Side Panel 100% 资产对称',
+            '大屏全库新增「导出专题 .md」按钮，结果升级为卡片并支持高亮「引用卡」复制与原对话回跳',
+            '抽离 options-workflows.js 独立零构建模块，通过 725/725 全量回归与三端打包',
+          ],
+          pointsEn: [
+            'Wired Options unified search to flatten and search basket items for true parity with Side Panel',
+            'Added topic .md export, card layout, highlight callout copy, and source links to Options unified search',
+            'Extracted options-workflows.js standalone module; verified 725/725 tests and browser archives',
+          ],
+        },
+        {
+          version: 'v5.6.0',
           titleZh: '大屏全库同步、工作流一键编辑与双端对称',
           titleEn: 'Options Unified Search, One-Click Workflow Edit & Parity',
           pointsZh: [
