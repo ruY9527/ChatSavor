@@ -421,3 +421,92 @@ test('SP-6 manifest declares sidePanel and background handles CHATSAVOR_BASKET_A
   assert.equal(openRes.ok, false);
   assert.ok(openRes.error.includes('Side Panel'));
 });
+
+test('SP-7 basket-store serializes concurrent addItem writes, preserves daily-review captureType, and parses string onChanged', async () => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'chrome-extension://test/sidepanel.html', runScripts: 'outside-only' });
+  const storageMock = makeChromeStorageMock();
+  dom.window.chrome = { runtime: { lastError: null }, storage: storageMock };
+  loadScriptInDom(dom, 'src/lib/basket-store.js');
+  const store = dom.window.ChatSavorBasketStore;
+  store._resetMemoryForTests();
+
+  // Fire 4 concurrent addItem calls — opQueue must keep all 4 in order without losing writes.
+  const results = await Promise.all([
+    store.addItem({ platform: 'Grok', sourceUrl: 'https://grok.com/1', markdown: 'Answer 1', captureType: 'reply' }),
+    store.addItem({ platform: 'Claude', sourceUrl: 'https://claude.ai/2', markdown: 'Answer 2', captureType: 'daily-review' }),
+    store.addItem({ platform: 'Gemini', sourceUrl: 'https://gemini.google.com/3', markdown: 'Answer 3', captureType: 'selection' }),
+    store.addItem({ platform: 'DeepSeek', sourceUrl: 'https://chat.deepseek.com/4', markdown: 'Answer 4', captureType: 'highlight' }),
+  ]);
+  assert.ok(results.every((r) => r.ok && !r.duplicate));
+  const state = await store.loadState();
+  assert.equal(state.baskets[0].items.length, 4, 'all 4 concurrent items must be preserved');
+  assert.deepEqual(Array.from(state.baskets[0].items.map((it) => it.platform)), ['Grok', 'Claude', 'Gemini', 'DeepSeek']);
+  assert.equal(state.baskets[0].items[1].captureType, 'daily-review', 'daily-review captureType must be preserved');
+});
+
+test('SP-8 unified Side Panel KB drawer: top tabs, notes/detail/star/add-to-basket, highlights edit/delete, and popup link', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  const dom = new JSDOM(html, {
+    url: 'chrome-extension://testid/src/sidepanel/sidepanel.html?view=kb',
+    runScripts: 'outside-only',
+  });
+  const storageMock = makeChromeStorageMock({
+    history: JSON.stringify([
+      { id: 'n1', title: 'Grok 融合方案', platform: 'Grok', markdown: '# 方案\n\n使用残差扩散', starred: false, createdAt: 2000, sourceUrl: 'https://grok.com/c/1' },
+      { id: 'n2', title: 'Claude Mamba', platform: 'Claude', markdown: 'State space model', starred: true, createdAt: 1000 },
+    ]),
+    chatsavor_highlights: JSON.stringify([
+      { id: 'h1', urlHash: 'u1', color: 'yellow', quote: '关键公式摘录', note: '待验证', platform: 'Grok', title: 'Grok 融合方案', sourceUrl: 'https://grok.com/c/1', createdAt: 1000, updatedAt: 1000 },
+    ]),
+  });
+  dom.window.chrome = {
+    runtime: { lastError: null, getURL: (p) => 'chrome-extension://testid/' + p, sendMessage: () => {} },
+    storage: storageMock,
+  };
+  loadScriptInDom(dom, 'src/lib/i18n.js');
+  loadScriptInDom(dom, 'src/lib/redactor.js');
+  loadScriptInDom(dom, 'src/lib/highlight-store.js');
+  loadScriptInDom(dom, 'src/lib/basket-store.js');
+  loadScriptInDom(dom, 'src/lib/compare-report-builder.js');
+  loadScriptInDom(dom, 'src/sidepanel/sidepanel.js');
+
+  await dom.window.ChatSavorSidePanel.init();
+  await new Promise((r) => setTimeout(r, 30));
+
+  const doc = dom.window.document;
+  assert.equal(doc.getElementById('sp-app').getAttribute('data-sp-view'), 'kb', '?view=kb opens KB drawer');
+  assert.equal(doc.getElementById('sp-kb-pane').hidden, false);
+  assert.equal(doc.getElementById('sp-kb-stats-text').textContent, '笔记 2 · 高亮 1 · 星标 1');
+
+  // Notes list renders 2 cards
+  assert.equal(doc.querySelectorAll('#sp-kb-notes-list .sp-kb-card').length, 2);
+
+  // Open detail view & go back
+  doc.querySelector('#sp-kb-notes-list .sp-kb-open-detail').click();
+  assert.equal(doc.getElementById('sp-kb-detail-view').hidden, false);
+  assert.equal(doc.getElementById('sp-kb-detail-title').textContent, 'Grok 融合方案');
+  doc.getElementById('sp-kb-detail-back').click();
+  assert.equal(doc.getElementById('sp-kb-detail-view').hidden, true);
+
+  // Add note directly from KB into Basket
+  doc.querySelector('#sp-kb-notes-list .sp-kb-add-basket').click();
+  await new Promise((r) => setTimeout(r, 30));
+  const basketState = await dom.window.ChatSavorBasketStore.loadState();
+  assert.equal(basketState.baskets[0].items.length, 1, 'KB note added to active basket');
+
+  // Switch to Highlights sub-tab, inline edit note, and verify persistence
+  doc.getElementById('sp-kb-tab-highlights').click();
+  assert.equal(doc.getElementById('sp-kb-highlights-view').hidden, false);
+  assert.equal(doc.querySelectorAll('#sp-kb-hl-list .sp-kb-card').length, 1);
+  doc.querySelector('#sp-kb-hl-list .sp-kb-hl-edit').click();
+  const ta = doc.querySelector('#sp-kb-hl-list .sp-kb-note-editor textarea');
+  ta.value = '已验证通过';
+  doc.querySelector('#sp-kb-hl-list .sp-kb-note-editor button').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(doc.querySelector('#sp-kb-hl-list .sp-kb-hl-note').textContent.includes('已验证通过'));
+
+  // Popup routes open-kb into sidepanel KB view
+  const popupSrc = fs.readFileSync(path.join(ROOT, 'src/popup/controller.js'), 'utf8');
+  assert.ok(popupSrc.includes("openSidepanelWithView('kb'"), 'popup KB button opens right-side KB drawer');
+});

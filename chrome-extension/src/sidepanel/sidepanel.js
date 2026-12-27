@@ -34,7 +34,7 @@
   };
 
   var toastTimer = null;
-  var metaDebounceTimer = null;
+  var metaDebounceTimers = Object.create(null);
   var currentSocialThread = [];
 
   function $(id) { return document.getElementById(id); }
@@ -1008,14 +1008,60 @@
       });
     }
 
+    function openInlineConfirm(title, desc, confirmLabel, onConfirm) {
+      var prev = document.getElementById('sp-inline-prompt');
+      if (prev) prev.remove();
+      var overlay = document.createElement('div');
+      overlay.id = 'sp-inline-prompt';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+      var box = document.createElement('div');
+      box.style.cssText = 'width:100%;max-width:300px;background:var(--sp-bg,#fff);color:var(--sp-text,#0f172a);border:1px solid var(--sp-border,#e2e8f0);border-radius:10px;padding:14px;box-shadow:0 16px 40px rgba(0,0,0,0.22);display:flex;flex-direction:column;gap:10px;';
+      var heading = document.createElement('div');
+      heading.style.cssText = 'font-size:13px;font-weight:600;';
+      heading.textContent = title;
+      var body = document.createElement('div');
+      body.style.cssText = 'font-size:12px;color:var(--sp-muted,#64748b);line-height:1.5;';
+      body.textContent = desc;
+      var actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'sp-mini-btn';
+      cancelBtn.textContent = '取消';
+      var okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'sp-mini-btn sp-danger-btn';
+      okBtn.style.cssText = 'padding:4px 12px;font-size:12px;';
+      okBtn.textContent = confirmLabel || '确定';
+      function cleanup() { overlay.remove(); }
+      cancelBtn.addEventListener('click', cleanup);
+      okBtn.addEventListener('click', function () { cleanup(); onConfirm(); });
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) cleanup(); });
+      actions.appendChild(cancelBtn);
+      actions.appendChild(okBtn);
+      box.appendChild(heading);
+      box.appendChild(body);
+      box.appendChild(actions);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+      okBtn.focus();
+    }
+
     var clearBtn = $('sp-basket-clear');
     if (clearBtn) {
       clearBtn.addEventListener('click', function () {
         var b = activeBasket();
         if (!b || !b.items.length) return;
-        store.clearBasket(b.id).then(function (r) {
-          if (r && r.state) { uiState.storeState = r.state; render(); showToast('已清空当前知识篮'); }
-        });
+        openInlineConfirm(
+          '清空当前知识篮？',
+          '将移除「' + b.name + '」中的全部 ' + b.items.length + ' 条记录（不影响离线知识库历史）。',
+          '确认清空',
+          function () {
+            store.clearBasket(b.id).then(function (r) {
+              if (r && r.state) { uiState.storeState = r.state; render(); showToast('已清空当前知识篮'); }
+            });
+          }
+        );
       });
     }
 
@@ -1024,9 +1070,16 @@
       delBtn.addEventListener('click', function () {
         var b = activeBasket();
         if (!b) return;
-        store.deleteBasket(b.id).then(function (r) {
-          if (r && r.state) { uiState.storeState = r.state; render(); showToast('已删除知识篮'); }
-        });
+        openInlineConfirm(
+          '删除当前知识篮？',
+          '将删除「' + b.name + '」（含 ' + (b.items ? b.items.length : 0) + ' 条记录）。若这是最后一个篮子，会自动新建空默认篮。',
+          '确认删除',
+          function () {
+            store.deleteBasket(b.id).then(function (r) {
+              if (r && r.state) { uiState.storeState = r.state; render(); showToast('已删除知识篮'); }
+            });
+          }
+        );
       });
     }
 
@@ -1079,8 +1132,9 @@
     if (optionsBtn) {
       optionsBtn.addEventListener('click', function () {
         try {
+          var targetUrl = 'src/options/options.html#kb';
           if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
-            chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#kb') });
+            chrome.tabs.create({ url: chrome.runtime.getURL(targetUrl) });
           } else if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.openOptionsPage) {
             chrome.runtime.openOptionsPage();
           }
@@ -1088,20 +1142,89 @@
       });
     }
 
+    // ── Unified Side Panel: Basket | Offline Knowledge Base ──
+    var topTabs = document.querySelectorAll('.sp-top-tab');
+    topTabs.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchTopView(btn.dataset.spView === 'kb' ? 'kb' : 'basket');
+      });
+    });
+    document.querySelectorAll('.sp-kb-subtab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchKbSubView(btn.dataset.spKbTab === 'highlights' ? 'highlights' : 'notes');
+      });
+    });
+    var kbOpenFull = $('sp-kb-open-full');
+    if (kbOpenFull) {
+      kbOpenFull.addEventListener('click', function () {
+        try {
+          if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create && chrome.runtime && chrome.runtime.getURL) {
+            chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#kb') });
+          }
+        } catch (ignored) {}
+      });
+    }
+    ['sp-kb-search', 'sp-kb-platform', 'sp-kb-starred'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener(id === 'sp-kb-search' ? 'input' : 'change', renderKbNotes);
+    });
+    ['sp-kb-hl-search', 'sp-kb-hl-color', 'sp-kb-hl-only-notes'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener(id === 'sp-kb-hl-search' ? 'input' : 'change', renderKbHighlights);
+    });
+    var kbDetailBack = $('sp-kb-detail-back');
+    if (kbDetailBack) kbDetailBack.addEventListener('click', function () { closeKbDetail(); });
+    var kbHlRefresh = $('sp-kb-hl-refresh');
+    if (kbHlRefresh) kbHlRefresh.addEventListener('click', function () { refreshKbAll(); });
+    var kbHlMigrate = $('sp-kb-hl-migrate');
+    if (kbHlMigrate) kbHlMigrate.addEventListener('click', migrateLegacyHighlightsFromSidepanel);
+
+    var closeBtn = $('sp-close-btn');
+    if (closeBtn) {
+      var isExpandedTab = typeof location !== 'undefined' && location.search && location.search.indexOf('expanded=1') !== -1;
+      if (isExpandedTab) {
+        closeBtn.textContent = '←';
+        closeBtn.setAttribute('title', '返回 / 关闭当前页');
+        closeBtn.setAttribute('aria-label', '返回');
+      }
+      closeBtn.addEventListener('click', function () {
+        try {
+          if (isExpandedTab && typeof history !== 'undefined' && history.length > 1) {
+            history.back();
+            return;
+          }
+          if (typeof window !== 'undefined' && typeof window.close === 'function') {
+            window.close();
+          }
+        } catch (ignored) {}
+      });
+    }
+
     function scheduleMetaSave(field, el) {
       if (!el) return;
+      function flushSave(basketId, val) {
+        if (metaDebounceTimers[field]) {
+          clearTimeout(metaDebounceTimers[field]);
+          delete metaDebounceTimers[field];
+        }
+        var patch = {};
+        patch[field] = val;
+        store.updateBasketMeta(basketId, patch).then(function (r) {
+          if (r && r.state) uiState.storeState = r.state;
+        });
+      }
       el.addEventListener('input', function () {
         var b = activeBasket();
         if (!b) return;
         var val = el.value;
-        if (metaDebounceTimer) clearTimeout(metaDebounceTimer);
-        metaDebounceTimer = setTimeout(function () {
-          var patch = {};
-          patch[field] = val;
-          store.updateBasketMeta(b.id, patch).then(function (r) {
-            if (r && r.state) uiState.storeState = r.state;
-          });
-        }, 250);
+        var bid = b.id;
+        if (metaDebounceTimers[field]) clearTimeout(metaDebounceTimers[field]);
+        metaDebounceTimers[field] = setTimeout(function () { flushSave(bid, val); }, 250);
+      });
+      el.addEventListener('blur', function () {
+        var b = activeBasket();
+        if (!b) return;
+        if (metaDebounceTimers[field]) flushSave(b.id, el.value);
       });
     }
     scheduleMetaSave('topicPrompt', $('sp-topic-prompt'));
@@ -1151,6 +1274,14 @@
     bindEvents();
     store.subscribe(function (nextState) {
       uiState.storeState = nextState;
+      var activeEl = document.activeElement;
+      var isTypingMeta = activeEl && (activeEl.id === 'sp-topic-prompt' || activeEl.id === 'sp-overall-conclusion');
+      if (isTypingMeta) {
+        var b = activeBasket();
+        renderBasketSelector(nextState, b);
+        renderMatrix(b);
+        return;
+      }
       render();
     });
     return Promise.all([loadPrefs(), store.loadState()]).then(function (results) {
@@ -1218,8 +1349,517 @@
         });
       }
       render();
+      refreshKbAll();
+      applyInitialSidepanelView();
+      try {
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+          chrome.storage.onChanged.addListener(function (changes, area) {
+            if (!changes) return;
+            if (area === 'session' && changes.cs_sidepanel_view && changes.cs_sidepanel_view.newValue) {
+              var nextView = changes.cs_sidepanel_view.newValue;
+              if (nextView === 'kb' || nextView === 'basket') {
+                switchTopView(nextView);
+                try { chrome.storage.session.remove('cs_sidepanel_view'); } catch (ignored) {}
+              }
+            }
+            if (area === 'local' && (changes.chatsavor_highlights || changes.history)) {
+              refreshKbAll();
+            }
+          });
+        }
+      } catch (ignored) {}
       return uiState.storeState;
     });
+  }
+
+  // ── Unified Side Panel: Offline Knowledge Base Drawer Logic ──
+  var kbState = {
+    topView: 'basket',
+    subView: 'notes',
+    notes: [],
+    highlights: [],
+    detailId: '',
+  };
+
+  function formatKbTime(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(ts);
+      var p2 = function (n) { return n < 10 ? '0' + n : String(n); };
+      return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    } catch (ignored) { return ''; }
+  }
+
+  function loadKbNotesData() {
+    var db = window.ChatSavorHistoryDB;
+    if (db && typeof db.listAll === 'function') {
+      return Promise.resolve(db.listAll()).catch(function () { return []; });
+    }
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+      return new Promise(function (resolve) {
+        chrome.storage.local.get('history', function (res) {
+          var raw = res && res.history;
+          if (typeof raw === 'string') {
+            try { raw = JSON.parse(raw); } catch (ignored) { raw = []; }
+          }
+          resolve(Array.isArray(raw) ? raw : []);
+        });
+      });
+    }
+    return Promise.resolve([]);
+  }
+
+  function loadKbHighlightsData() {
+    var hl = window.ChatSavorHighlightStore;
+    if (hl && typeof hl.listAll === 'function') {
+      return Promise.resolve(hl.listAll()).catch(function () { return []; });
+    }
+    return Promise.resolve([]);
+  }
+
+  function updateKbBadges() {
+    var notesCount = kbState.notes.length;
+    var hlCount = kbState.highlights.length;
+    var starredCount = kbState.notes.filter(function (n) { return n && n.starred; }).length;
+    if ($('sp-kb-top-count')) $('sp-kb-top-count').textContent = String(notesCount + hlCount);
+    if ($('sp-kb-notes-count')) $('sp-kb-notes-count').textContent = String(notesCount);
+    if ($('sp-kb-hl-count')) $('sp-kb-hl-count').textContent = String(hlCount);
+    if ($('sp-kb-stats-text')) {
+      $('sp-kb-stats-text').textContent = '笔记 ' + notesCount + ' · 高亮 ' + hlCount + ' · 星标 ' + starredCount;
+    }
+    var platformSel = $('sp-kb-platform');
+    if (platformSel) {
+      var prev = platformSel.value;
+      var seen = Object.create(null);
+      kbState.notes.forEach(function (n) { if (n && n.platform) seen[n.platform] = true; });
+      platformSel.textContent = '';
+      var allOpt = document.createElement('option');
+      allOpt.value = ''; allOpt.textContent = '全部平台';
+      platformSel.appendChild(allOpt);
+      Object.keys(seen).sort().forEach(function (p) {
+        var opt = document.createElement('option');
+        opt.value = p; opt.textContent = p;
+        platformSel.appendChild(opt);
+      });
+      if (prev && seen[prev]) platformSel.value = prev;
+    }
+  }
+
+  function toggleNoteStar(note) {
+    if (!note || !note.id) return Promise.resolve();
+    var next = !note.starred;
+    var db = window.ChatSavorHistoryDB;
+    var promise = (db && typeof db.update === 'function')
+      ? Promise.resolve(db.update(note.id, { starred: next }))
+      : new Promise(function (resolve) {
+          var nextNotes = kbState.notes.map(function (n) { return n.id === note.id ? Object.assign({}, n, { starred: next }) : n; });
+          kbState.notes = nextNotes;
+          try {
+            if (chrome && chrome.storage && chrome.storage.local && chrome.storage.local.set) {
+              chrome.storage.local.set({ history: JSON.stringify(nextNotes) }, resolve);
+              return;
+            }
+          } catch (ignored) {}
+          resolve();
+        });
+    return promise.then(function () {
+      note.starred = next;
+      updateKbBadges();
+      renderKbNotes();
+      if (kbState.detailId === note.id && $('sp-kb-detail-star')) {
+        $('sp-kb-detail-star').textContent = next ? '★' : '☆';
+      }
+      showToast(next ? '★ 已标为星标' : '已取消星标');
+    });
+  }
+
+  function addKbEntryToBasket(entry) {
+    var basket = activeBasket();
+    if (!basket || !store) { showToast('当前知识篮不可用', 'error'); return; }
+    store.addItem(entry, basket.id).then(function (res) {
+      if (res && res.state) uiState.storeState = res.state;
+      if (res && res.ok) {
+        showToast(res.duplicate ? '该条目已在当前知识篮中' : ('✓ 已加入知识篮（共 ' + (res.totalInBasket || 0) + ' 条）'));
+        renderBasketSelector(uiState.storeState, activeBasket());
+      } else {
+        showToast('入篮失败：' + ((res && res.error) || '未知错误'), 'error');
+      }
+    });
+  }
+
+  function openKbDetail(note) {
+    if (!note) return;
+    kbState.detailId = note.id;
+    if ($('sp-kb-notes-view')) $('sp-kb-notes-view').hidden = true;
+    if ($('sp-kb-highlights-view')) $('sp-kb-highlights-view').hidden = true;
+    if ($('sp-kb-detail-view')) $('sp-kb-detail-view').hidden = false;
+    if ($('sp-kb-detail-title')) $('sp-kb-detail-title').textContent = note.title || '未命名笔记';
+    if ($('sp-kb-detail-meta')) {
+      $('sp-kb-detail-meta').textContent = (note.platform || 'AI') + (note.createdAt ? (' · ' + formatKbTime(note.createdAt)) : '');
+    }
+    if ($('sp-kb-detail-body')) {
+      $('sp-kb-detail-body').innerHTML = renderMarkdownHtml(note.markdown || '');
+    }
+    var starBtn = $('sp-kb-detail-star');
+    if (starBtn) {
+      starBtn.textContent = note.starred ? '★' : '☆';
+      starBtn.onclick = function () { toggleNoteStar(note); };
+    }
+    var copyBtn = $('sp-kb-detail-copy');
+    if (copyBtn) {
+      copyBtn.onclick = function () {
+        copyLocalText(String(note.markdown || '')).then(function () { showToast('✓ 已复制笔记 Markdown'); })
+          .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
+      };
+    }
+    var basketBtn = $('sp-kb-detail-basket');
+    if (basketBtn) {
+      basketBtn.onclick = function () {
+        addKbEntryToBasket({
+          platform: note.platform || 'AI',
+          title: note.title || '未命名笔记',
+          sourceUrl: note.sourceUrl || '',
+          markdown: String(note.markdown || ''),
+          question: note.question || '',
+          captureType: 'reply',
+        });
+      };
+    }
+    var link = $('sp-kb-detail-link');
+    if (link) {
+      if (note.sourceUrl && /^https?:\/\//i.test(note.sourceUrl)) {
+        link.href = note.sourceUrl;
+        link.hidden = false;
+      } else {
+        link.hidden = true;
+      }
+    }
+  }
+
+  function closeKbDetail() {
+    kbState.detailId = '';
+    if ($('sp-kb-detail-view')) $('sp-kb-detail-view').hidden = true;
+    switchKbSubView(kbState.subView);
+  }
+
+  function renderKbNotes() {
+    var list = $('sp-kb-notes-list');
+    if (!list) return;
+    var q = ($('sp-kb-search') && $('sp-kb-search').value || '').trim().toLowerCase();
+    var platform = ($('sp-kb-platform') && $('sp-kb-platform').value) || '';
+    var starredOnly = !!($('sp-kb-starred') && $('sp-kb-starred').checked);
+    var sorted = kbState.notes.slice().sort(function (a, b) {
+      return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+    });
+    var filtered = sorted.filter(function (n) {
+      if (!n) return false;
+      if (platform && n.platform !== platform) return false;
+      if (starredOnly && !n.starred) return false;
+      if (q) {
+        var tags = Array.isArray(n.tags) ? n.tags.join(' ') : String(n.tags || '');
+        var hay = [n.title, n.platform, n.markdown, tags].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    list.textContent = '';
+    if (!filtered.length) {
+      var empty = document.createElement('div');
+      empty.className = 'sp-kb-empty';
+      empty.textContent = kbState.notes.length ? '没有匹配筛选条件的笔记。' : '暂无离线导出笔记，导出或保存到本地库后会自动出现在这里。';
+      list.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function (note) {
+      var card = document.createElement('article');
+      card.className = 'sp-kb-card';
+      var head = document.createElement('div');
+      head.className = 'sp-kb-card-head';
+      var badge = document.createElement('span');
+      badge.className = 'sp-kb-badge';
+      badge.textContent = note.platform || 'AI';
+      var title = document.createElement('span');
+      title.className = 'sp-kb-card-title';
+      title.textContent = note.title || '未命名笔记';
+      var star = document.createElement('button');
+      star.type = 'button';
+      star.className = 'sp-kb-star';
+      star.textContent = note.starred ? '★' : '☆';
+      star.title = note.starred ? '取消星标' : '标为星标';
+      star.addEventListener('click', function () { toggleNoteStar(note); });
+      head.appendChild(badge); head.appendChild(title); head.appendChild(star);
+      card.appendChild(head);
+
+      var excerpt = document.createElement('div');
+      excerpt.className = 'sp-kb-excerpt';
+      excerpt.textContent = String(note.markdown || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+      card.appendChild(excerpt);
+
+      var meta = document.createElement('div');
+      meta.className = 'sp-kb-meta';
+      meta.textContent = formatKbTime(note.updatedAt || note.createdAt);
+      card.appendChild(meta);
+
+      var actions = document.createElement('div');
+      actions.className = 'sp-kb-actions';
+      var detailBtn = document.createElement('button');
+      detailBtn.type = 'button'; detailBtn.className = 'sp-mini-btn sp-kb-open-detail'; detailBtn.textContent = '详情';
+      detailBtn.addEventListener('click', function () { openKbDetail(note); });
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button'; copyBtn.className = 'sp-mini-btn'; copyBtn.textContent = '复制 MD';
+      copyBtn.addEventListener('click', function () {
+        copyLocalText(String(note.markdown || '')).then(function () { showToast('✓ 已复制笔记 Markdown'); })
+          .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
+      });
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button'; addBtn.className = 'sp-mini-btn sp-kb-add-basket'; addBtn.textContent = '🧺 入篮';
+      addBtn.addEventListener('click', function () {
+        addKbEntryToBasket({
+          platform: note.platform || 'AI',
+          title: note.title || '未命名笔记',
+          sourceUrl: note.sourceUrl || '',
+          markdown: String(note.markdown || ''),
+          question: note.question || '',
+          captureType: 'reply',
+        });
+      });
+      actions.appendChild(detailBtn); actions.appendChild(copyBtn); actions.appendChild(addBtn);
+      if (note.sourceUrl && /^https?:\/\//i.test(note.sourceUrl)) {
+        var link = document.createElement('a');
+        link.className = 'sp-mini-btn sp-review-link';
+        link.href = note.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = '原对话';
+        actions.appendChild(link);
+      }
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+  }
+
+  function renderKbHighlights() {
+    var list = $('sp-kb-hl-list');
+    if (!list) return;
+    var q = ($('sp-kb-hl-search') && $('sp-kb-hl-search').value || '').trim().toLowerCase();
+    var color = ($('sp-kb-hl-color') && $('sp-kb-hl-color').value) || '';
+    var onlyNotes = !!($('sp-kb-hl-only-notes') && $('sp-kb-hl-only-notes').checked);
+    var sorted = kbState.highlights.slice().sort(function (a, b) {
+      return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+    });
+    var filtered = sorted.filter(function (h) {
+      if (!h || !h.quote) return false;
+      if (color && h.color !== color) return false;
+      if (onlyNotes && !String(h.note || '').trim()) return false;
+      if (q) {
+        var hay = [h.quote, h.note, h.title, h.platform].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    list.textContent = '';
+    if (!filtered.length) {
+      var empty = document.createElement('div');
+      empty.className = 'sp-kb-empty';
+      empty.textContent = kbState.highlights.length
+        ? '没有匹配筛选条件的高亮或批注。'
+        : '暂无保存的高亮与批注。若是旧版本保存的高亮，可保持对应 AI 对话页打开并点击上方「迁移」。';
+      list.appendChild(empty);
+      return;
+    }
+    var hlStore = window.ChatSavorHighlightStore;
+    filtered.forEach(function (h) {
+      var card = document.createElement('article');
+      card.className = 'sp-kb-card';
+      var head = document.createElement('div');
+      head.className = 'sp-kb-card-head';
+      var dot = document.createElement('span');
+      dot.className = 'sp-kb-hl-dot';
+      dot.setAttribute('data-color', h.color || 'yellow');
+      var badge = document.createElement('span');
+      badge.className = 'sp-kb-badge';
+      badge.textContent = h.platform || 'Highlight';
+      var title = document.createElement('span');
+      title.className = 'sp-kb-card-title';
+      title.textContent = h.title || '划词高亮';
+      head.appendChild(dot); head.appendChild(badge); head.appendChild(title);
+      card.appendChild(head);
+
+      var quote = document.createElement('div');
+      quote.className = 'sp-kb-excerpt';
+      quote.textContent = h.quote;
+      card.appendChild(quote);
+
+      var noteText = String(h.note || '').trim();
+      if (noteText) {
+        var noteEl = document.createElement('div');
+        noteEl.className = 'sp-kb-hl-note';
+        noteEl.textContent = '✎ 批注：' + noteText;
+        card.appendChild(noteEl);
+      }
+
+      var actions = document.createElement('div');
+      actions.className = 'sp-kb-actions';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button'; editBtn.className = 'sp-mini-btn sp-kb-hl-edit';
+      editBtn.textContent = noteText ? '编辑批注' : '添加批注';
+      editBtn.addEventListener('click', function () {
+        var exist = card.querySelector('.sp-kb-note-editor');
+        if (exist) { exist.remove(); return; }
+        var wrap = document.createElement('div');
+        wrap.className = 'sp-kb-note-editor';
+        var ta = document.createElement('textarea');
+        ta.value = h.note || '';
+        ta.placeholder = '输入批注内容…';
+        var btns = document.createElement('div');
+        btns.className = 'sp-kb-actions';
+        var saveBtn = document.createElement('button');
+        saveBtn.type = 'button'; saveBtn.className = 'sp-mini-btn'; saveBtn.textContent = '保存';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button'; cancelBtn.className = 'sp-mini-btn'; cancelBtn.textContent = '取消';
+        saveBtn.addEventListener('click', function () {
+          var nextNote = String(ta.value || '').trim();
+          if (hlStore && typeof hlStore.update === 'function') {
+            Promise.resolve(hlStore.update(h.id, { note: nextNote })).then(function () {
+              wrap.remove();
+              showToast('✓ 已保存批注');
+              refreshKbAll();
+            });
+          }
+        });
+        cancelBtn.addEventListener('click', function () { wrap.remove(); });
+        btns.appendChild(saveBtn); btns.appendChild(cancelBtn);
+        wrap.appendChild(ta); wrap.appendChild(btns);
+        card.insertBefore(wrap, actions);
+        try { ta.focus(); } catch (ignored) {}
+      });
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button'; copyBtn.className = 'sp-mini-btn'; copyBtn.textContent = '复制';
+      copyBtn.addEventListener('click', function () {
+        var txt = '> ' + String(h.quote || '').split(/\r?\n/).join('\n> ') + (noteText ? ('\n\n**批注**：' + noteText) : '');
+        copyLocalText(txt).then(function () { showToast('✓ 已复制高亮与批注'); })
+          .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
+      });
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button'; addBtn.className = 'sp-mini-btn sp-kb-hl-basket'; addBtn.textContent = '🧺 入篮';
+      addBtn.addEventListener('click', function () {
+        addKbEntryToBasket({
+          platform: h.platform || 'Highlight',
+          title: h.title || '划词高亮',
+          sourceUrl: h.sourceUrl || '',
+          markdown: String(h.quote || '') + (noteText ? ('\n\n**批注**：' + noteText) : ''),
+          question: '高亮复用',
+          captureType: 'highlight',
+        });
+      });
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button'; delBtn.className = 'sp-mini-btn sp-danger-btn'; delBtn.textContent = '删除';
+      delBtn.addEventListener('click', function () {
+        if (hlStore && typeof hlStore.remove === 'function') {
+          Promise.resolve(hlStore.remove(h.id)).then(function () {
+            showToast('已删除高亮');
+            refreshKbAll();
+          });
+        }
+      });
+      actions.appendChild(editBtn); actions.appendChild(copyBtn); actions.appendChild(addBtn);
+      if (h.sourceUrl && /^https?:\/\//i.test(h.sourceUrl)) {
+        var link = document.createElement('a');
+        link.className = 'sp-mini-btn sp-review-link';
+        link.href = h.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = '原对话';
+        actions.appendChild(link);
+      }
+      actions.appendChild(delBtn);
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+  }
+
+  function refreshKbAll() {
+    return Promise.all([loadKbNotesData(), loadKbHighlightsData()]).then(function (pair) {
+      kbState.notes = Array.isArray(pair[0]) ? pair[0] : [];
+      kbState.highlights = Array.isArray(pair[1]) ? pair[1] : [];
+      updateKbBadges();
+      if (!document.querySelector('#sp-kb-hl-list .sp-kb-note-editor')) renderKbHighlights();
+      renderKbNotes();
+      return kbState;
+    });
+  }
+
+  function migrateLegacyHighlightsFromSidepanel() {
+    if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query || !chrome.tabs.sendMessage) {
+      showToast('当前环境无法扫描其他标签页', 'error');
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve) {
+      chrome.tabs.query({}, function (tabs) {
+        var targets = (tabs || []).filter(function (t) { return t && t.id && /^https?:\/\//i.test(t.url || ''); });
+        var total = 0;
+        var jobs = targets.map(function (tab) {
+          return new Promise(function (done) {
+            try {
+              chrome.tabs.sendMessage(tab.id, { type: 'CHATSAVOR_COMMAND', command: 'MIGRATE_LEGACY_HIGHLIGHTS' }, function (res) {
+                try { void (chrome.runtime && chrome.runtime.lastError); } catch (ignored) {}
+                if (res && res.ok && res.migrated > 0) total += res.migrated;
+                done();
+              });
+            } catch (ignored) { done(); }
+          });
+        });
+        Promise.all(jobs).then(function () {
+          refreshKbAll().then(function () {
+            showToast(total > 0 ? ('已迁移 ' + total + ' 条旧版高亮') : '未发现新的旧版高亮');
+            resolve({ migrated: total });
+          });
+        });
+      });
+    });
+  }
+
+  function switchKbSubView(sub) {
+    kbState.subView = sub === 'highlights' ? 'highlights' : 'notes';
+    kbState.detailId = '';
+    document.querySelectorAll('.sp-kb-subtab').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.spKbTab === kbState.subView);
+    });
+    if ($('sp-kb-detail-view')) $('sp-kb-detail-view').hidden = true;
+    if ($('sp-kb-notes-view')) $('sp-kb-notes-view').hidden = kbState.subView !== 'notes';
+    if ($('sp-kb-highlights-view')) $('sp-kb-highlights-view').hidden = kbState.subView !== 'highlights';
+  }
+
+  function switchTopView(view) {
+    kbState.topView = view === 'kb' ? 'kb' : 'basket';
+    var app = $('sp-app');
+    if (app) app.setAttribute('data-sp-view', kbState.topView);
+    document.querySelectorAll('.sp-top-tab').forEach(function (btn) {
+      var active = btn.dataset.spView === kbState.topView;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    var kbPane = $('sp-kb-pane');
+    if (kbPane) kbPane.hidden = kbState.topView !== 'kb';
+    if (kbState.topView === 'kb') {
+      switchKbSubView(kbState.subView);
+      refreshKbAll();
+    }
+  }
+
+  function applyInitialSidepanelView() {
+    try {
+      var params = typeof location !== 'undefined' ? new URLSearchParams(location.search || '') : null;
+      if (params && params.get('view') === 'kb') {
+        switchTopView('kb');
+        return;
+      }
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session && chrome.storage.session.get) {
+        chrome.storage.session.get('cs_sidepanel_view', function (res) {
+          var v = res && res.cs_sidepanel_view;
+          if (v === 'kb' || v === 'basket') {
+            switchTopView(v);
+            try { chrome.storage.session.remove('cs_sidepanel_view'); } catch (ignored) {}
+          }
+        });
+      }
+    } catch (ignored) {}
   }
 
   window.ChatSavorSidePanel = {
@@ -1229,6 +1869,9 @@
     handleExport: handleExport,
     runCapture: runCapture,
     refreshDailyReview: refreshDailyReview,
+    switchTopView: switchTopView,
+    switchKbSubView: switchKbSubView,
+    refreshKbAll: refreshKbAll,
     getState: function () { return uiState; },
   };
 

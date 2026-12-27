@@ -458,13 +458,65 @@ window.ChatSavorCore = (function() {
     };
   }
 
+  function showBasketToast(message, isError, showOpenBtn) {
+    try {
+      var prev = document.getElementById('cs-basket-toast');
+      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+      var bar = document.createElement('div');
+      bar.id = 'cs-basket-toast';
+      bar.className = 'ai-saver-host';
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483645;display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:10px;font:12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#fff;box-shadow:0 12px 28px rgba(2,6,23,.28);background:' + (isError ? '#dc2626' : 'rgba(15,23,42,.94)') + ';';
+      var text = document.createElement('span');
+      text.textContent = String(message || '');
+      bar.appendChild(text);
+      if (showOpenBtn && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+        var openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.textContent = '打开知识篮';
+        openBtn.style.cssText = 'padding:3px 9px;border:1px solid rgba(255,255,255,.32);background:rgba(99,102,241,.85);color:#fff;border-radius:6px;cursor:pointer;font-size:12px;font-weight:500;';
+        openBtn.addEventListener('click', function() {
+          try { chrome.runtime.sendMessage({ type: 'CHATSAVOR_OPEN_SIDEPANEL' }); } catch (ignored) {}
+          if (bar.parentNode) bar.parentNode.removeChild(bar);
+        });
+        bar.appendChild(openBtn);
+      }
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '×';
+      closeBtn.style.cssText = 'border:0;background:transparent;color:#cbd5e1;cursor:pointer;font-size:15px;line-height:1;padding:0 2px;';
+      var timer = setTimeout(function() { if (bar.parentNode) bar.parentNode.removeChild(bar); }, isError ? 4200 : 4500);
+      closeBtn.addEventListener('click', function() {
+        clearTimeout(timer);
+        if (bar.parentNode) bar.parentNode.removeChild(bar);
+      });
+      bar.appendChild(closeBtn);
+      (document.body || document.documentElement).appendChild(bar);
+    } catch (ignored) {}
+  }
+
   function createBasketAddHandler(container, options) {
     options = options || {};
+    var inFlight = false;
     return function(btn, label) {
+      if (inFlight) return;
+      var resetTimer = function(delay) {
+        setTimeout(function() {
+          label.textContent = '🧺 入篮';
+          btn.classList.remove('is-copied');
+          btn.setAttribute('title', '收入伴随式知识篮');
+        }, delay || 1600);
+      };
       syncPrefsFromStorage(function() {
         var result = options.getMarkdown ? options.getMarkdown() : extractMarkdown(container);
         var text = result && result.markdown ? result.markdown.trim() : '';
-        if (!text) return;
+        if (!text) {
+          label.textContent = '内容为空';
+          btn.setAttribute('title', '未提取到可入篮的正文内容');
+          showBasketToast('未提取到可入篮的正文内容', true, false);
+          resetTimer(1500);
+          return;
+        }
         var question = options.getQuestion ? (options.getQuestion() || '') : '';
         var pageMeta = window.ChatSavorMeta ? window.ChatSavorMeta.getPageMeta(null, text) : { title: document.title || 'AI Response', platform: location.hostname || 'AI', platformId: 'generic' };
         var citations = [];
@@ -483,21 +535,45 @@ window.ChatSavorCore = (function() {
           captureType: 'reply',
         };
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+          inFlight = true;
           label.textContent = '入篮中…';
-          chrome.runtime.sendMessage({ type: 'CHATSAVOR_BASKET_ADD', item: payload }, function(resp) {
-            if (chrome.runtime && chrome.runtime.lastError) {
-              label.textContent = '入篮失败';
-              setTimeout(function() { label.textContent = '🧺 入篮'; btn.classList.remove('is-copied'); }, 1500);
-              return;
-            }
-            if (resp && resp.ok) {
-              label.textContent = resp.duplicate ? '已在篮中' : '✓ 已入篮';
-              btn.classList.add('is-copied');
-            } else {
-              label.textContent = '入篮失败';
-            }
-            setTimeout(function() { label.textContent = '🧺 入篮'; btn.classList.remove('is-copied'); }, 1500);
-          });
+          try {
+            chrome.runtime.sendMessage({ type: 'CHATSAVOR_BASKET_ADD', item: payload }, function(resp) {
+              inFlight = false;
+              if (chrome.runtime && chrome.runtime.lastError) {
+                var errMsg = chrome.runtime.lastError.message || '扩展连接已断开，请刷新页面';
+                label.textContent = '入篮失败';
+                btn.setAttribute('title', errMsg);
+                showBasketToast('入篮失败：' + errMsg, true, false);
+                resetTimer(2000);
+                return;
+              }
+              if (resp && resp.ok) {
+                var countPart = typeof resp.totalInBasket === 'number' ? (' (' + resp.totalInBasket + ')') : '';
+                label.textContent = resp.duplicate ? ('已在篮中' + countPart) : ('✓ 已入篮' + countPart);
+                btn.setAttribute('title', resp.duplicate ? '当前知识篮已包含此回答' : '已收入侧边栏知识篮');
+                btn.classList.add('is-copied');
+                showBasketToast(resp.duplicate ? ('该回答已在知识篮中' + countPart) : ('✓ 已收入知识篮' + countPart), false, true);
+              } else {
+                var failMsg = (resp && resp.error) || '未知错误';
+                label.textContent = '入篮失败';
+                btn.setAttribute('title', failMsg);
+                showBasketToast('入篮失败：' + failMsg, true, false);
+              }
+              resetTimer(1800);
+            });
+          } catch (err) {
+            inFlight = false;
+            label.textContent = '入篮失败';
+            var catchMsg = String(err && err.message || err);
+            btn.setAttribute('title', catchMsg);
+            showBasketToast('入篮失败：' + catchMsg, true, false);
+            resetTimer(2000);
+          }
+        } else {
+          label.textContent = '不可用';
+          btn.setAttribute('title', '当前环境不支持收入知识篮');
+          resetTimer(1600);
         }
       });
     };

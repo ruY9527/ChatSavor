@@ -18,7 +18,13 @@
         <div class="sp-header-actions">
           <button id="sp-popout-btn" class="sp-icon-btn" title="在大标签页中展开对比" aria-label="大屏对比">↗</button>
           <button id="sp-options-btn" class="sp-icon-btn" title="打开设置与知识库" aria-label="设置">⚙</button>
+          <button id="sp-close-btn" class="sp-icon-btn" title="收起侧边栏并返回网页" aria-label="收起侧边栏">×</button>
         </div>
+      </div>
+
+      <div class="sp-top-tabs" role="tablist" aria-label="侧边栏视图">
+        <button id="sp-top-tab-basket" class="sp-top-tab is-active" type="button" role="tab" aria-selected="true" data-sp-view="basket">🧺 知识篮</button>
+        <button id="sp-top-tab-kb" class="sp-top-tab" type="button" role="tab" aria-selected="false" data-sp-view="kb">📚 离线知识库 <span id="sp-kb-top-count" class="sp-count-pill">0</span></button>
       </div>
 
       <div class="sp-basket-bar">
@@ -188,6 +194,61 @@
         </div>
       </details>
     </footer>
+
+    <!-- Offline Knowledge Base Drawer Pane -->
+    <section id="sp-kb-pane" class="sp-kb-pane" hidden>
+      <div class="sp-kb-summary">
+        <span id="sp-kb-stats-text">笔记 0 · 高亮 0 · 星标 0</span>
+        <button id="sp-kb-open-full" class="sp-mini-btn" type="button" title="在大屏标签页中打开完整离线知识库">↗ 大屏管理</button>
+      </div>
+
+      <div class="sp-kb-subtabs" role="tablist" aria-label="知识库子视图">
+        <button id="sp-kb-tab-notes" class="sp-kb-subtab is-active" type="button" data-sp-kb-tab="notes">笔记 <span id="sp-kb-notes-count" class="sp-kb-pill">0</span></button>
+        <button id="sp-kb-tab-highlights" class="sp-kb-subtab" type="button" data-sp-kb-tab="highlights">高亮与批注 <span id="sp-kb-hl-count" class="sp-kb-pill">0</span></button>
+      </div>
+
+      <div id="sp-kb-notes-view" class="sp-kb-view">
+        <div class="sp-kb-toolbar">
+          <input id="sp-kb-search" class="sp-kb-input" type="text" placeholder="搜索标题 / 平台 / 内容 / 标签">
+          <select id="sp-kb-platform" class="sp-select sp-kb-select" aria-label="按平台筛选">
+            <option value="">全部平台</option>
+          </select>
+          <label class="sp-kb-check"><input id="sp-kb-starred" type="checkbox"> 星标</label>
+        </div>
+        <div id="sp-kb-notes-list" class="sp-kb-list"></div>
+      </div>
+
+      <div id="sp-kb-detail-view" class="sp-kb-view" hidden>
+        <div class="sp-kb-detail-head">
+          <button id="sp-kb-detail-back" class="sp-mini-btn" type="button">← 返回列表</button>
+          <div class="sp-kb-detail-actions">
+            <button id="sp-kb-detail-star" class="sp-mini-btn" type="button">☆</button>
+            <button id="sp-kb-detail-copy" class="sp-mini-btn" type="button">复制 MD</button>
+            <button id="sp-kb-detail-basket" class="sp-mini-btn" type="button">🧺 入篮</button>
+            <a id="sp-kb-detail-link" class="sp-mini-btn sp-review-link" target="_blank" rel="noopener noreferrer" hidden>原对话</a>
+          </div>
+        </div>
+        <h3 id="sp-kb-detail-title" class="sp-kb-detail-title"></h3>
+        <div id="sp-kb-detail-meta" class="sp-kb-detail-meta"></div>
+        <div id="sp-kb-detail-body" class="sp-kb-detail-body"></div>
+      </div>
+
+      <div id="sp-kb-highlights-view" class="sp-kb-view" hidden>
+        <div class="sp-kb-toolbar">
+          <input id="sp-kb-hl-search" class="sp-kb-input" type="text" placeholder="搜索引文 / 批注 / 标题">
+          <select id="sp-kb-hl-color" class="sp-select sp-kb-select" aria-label="按颜色筛选">
+            <option value="">全部颜色</option>
+            <option value="yellow">黄色</option>
+            <option value="green">绿色</option>
+            <option value="blue">蓝色</option>
+          </select>
+          <label class="sp-kb-check"><input id="sp-kb-hl-only-notes" type="checkbox"> 含批注</label>
+          <button id="sp-kb-hl-migrate" class="sp-mini-btn" type="button" title="扫描已打开的 AI 对话页，迁移旧版高亮">迁移</button>
+          <button id="sp-kb-hl-refresh" class="sp-mini-btn" type="button">刷新</button>
+        </div>
+        <div id="sp-kb-hl-list" class="sp-kb-list"></div>
+      </div>
+    </section>
   </div>
 
   <!-- Shared offline libraries -->

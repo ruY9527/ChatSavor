@@ -26,10 +26,17 @@
   };
   var VERDICT_TAGS = ['best', 'accurate', 'creative', 'concise', 'hallucination'];
   var VALID_MODES = { compare: true, collection: true };
-  var VALID_CAPTURE_TYPES = { reply: true, selection: true, highlight: true, conversation: true };
+  var VALID_CAPTURE_TYPES = { reply: true, selection: true, highlight: true, conversation: true, 'daily-review': true };
 
   var memoryState = null;
   var localListeners = [];
+  var opQueue = Promise.resolve();
+
+  function enqueue(task) {
+    var run = opQueue.then(task, task);
+    opQueue = run.catch(function () {});
+    return run;
+  }
 
   function now() {
     return Date.now();
@@ -354,6 +361,7 @@
 
   function createBasket(name, options) {
     var opts = options || {};
+    return enqueue(function () {
     return loadState().then(function (state) {
       if (state.baskets.length >= LIMITS.maxBaskets) {
         return { ok: false, error: '知识篮数量已达上限（' + LIMITS.maxBaskets + ' 个），请先清理旧篮子。' };
@@ -376,9 +384,11 @@
         return { ok: true, basket: findBasket(res.state, basket.id), state: res.state };
       });
     });
+    });
   }
 
   function setActiveBasket(basketId) {
+    return enqueue(function () {
     return loadState().then(function (state) {
       var target = findBasket(state, basketId);
       if (!target) return { ok: false, error: '未找到目标知识篮。' };
@@ -387,6 +397,7 @@
         if (!res.ok) return res;
         return { ok: true, basket: findBasket(res.state, target.id), state: res.state };
       });
+    });
     });
   }
 
@@ -398,6 +409,7 @@
 
   function updateBasketMeta(basketId, patch) {
     var p = patch && typeof patch === 'object' ? patch : {};
+    return enqueue(function () {
     return loadState().then(function (state) {
       var basket = findBasket(state, basketId);
       if (!basket) return { ok: false, error: '未找到目标知识篮。' };
@@ -411,9 +423,11 @@
         return { ok: true, basket: findBasket(res.state, basket.id), state: res.state };
       });
     });
+    });
   }
 
   function deleteBasket(basketId) {
+    return enqueue(function () {
     return loadState().then(function (state) {
       var idx = -1;
       for (var i = 0; i < state.baskets.length; i++) {
@@ -429,9 +443,11 @@
       }
       return saveState(state);
     });
+    });
   }
 
   function clearBasket(basketId) {
+    return enqueue(function () {
     return loadState().then(function (state) {
       var basket = findBasket(state, basketId);
       if (!basket) return { ok: false, error: '未找到目标知识篮。' };
@@ -442,6 +458,7 @@
         return { ok: true, basket: findBasket(res.state, basket.id), state: res.state };
       });
     });
+    });
   }
 
   function addItem(rawItem, basketId) {
@@ -450,6 +467,7 @@
     if (!rawMd) return Promise.resolve({ ok: false, error: '待收入内容为空。' });
     var truncated = rawMd.length > LIMITS.maxMarkdownChars;
 
+    return enqueue(function () {
     return loadState().then(function (state) {
       var basket = findBasket(state, basketId);
       if (!basket) return { ok: false, error: '未找到目标知识篮。' };
@@ -500,10 +518,12 @@
         };
       });
     });
+    });
   }
 
   function updateItem(basketId, itemId, patch) {
     var p = patch && typeof patch === 'object' ? patch : {};
+    return enqueue(function () {
     return loadState().then(function (state) {
       var basket = findBasket(state, basketId);
       if (!basket) return { ok: false, error: '未找到目标知识篮。' };
@@ -533,9 +553,11 @@
         return { ok: true, item: target, basket: findBasket(res.state, basket.id), state: res.state };
       });
     });
+    });
   }
 
   function removeItem(basketId, itemId) {
+    return enqueue(function () {
     return loadState().then(function (state) {
       var basket = findBasket(state, basketId);
       if (!basket) return { ok: false, error: '未找到目标知识篮。' };
@@ -548,9 +570,11 @@
         return { ok: true, basket: findBasket(res.state, basket.id), state: res.state };
       });
     });
+    });
   }
 
   function moveItem(basketId, itemId, directionOrIndex) {
+    return enqueue(function () {
     return loadState().then(function (state) {
       var basket = findBasket(state, basketId);
       if (!basket) return { ok: false, error: '未找到目标知识篮。' };
@@ -574,6 +598,7 @@
         return { ok: true, basket: findBasket(res.state, basket.id), state: res.state };
       });
     });
+    });
   }
 
   function subscribe(listener) {
@@ -584,7 +609,11 @@
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
         chromeListener = function (changes, area) {
           if (area !== 'local' || !changes || !changes[STORAGE_KEY]) return;
-          var next = normalizeState(changes[STORAGE_KEY].newValue);
+          var rawNext = changes[STORAGE_KEY].newValue;
+          if (typeof rawNext === 'string') {
+            try { rawNext = JSON.parse(rawNext); } catch (ignored) { rawNext = null; }
+          }
+          var next = normalizeState(rawNext);
           memoryState = next;
           try { listener(cloneState(next)); } catch (ignored) {}
         };

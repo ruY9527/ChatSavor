@@ -859,8 +859,23 @@
               markdown: snapshot.quote,
               captureType: 'selection',
             },
+          }, function (resp) {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              showToast('入篮失败：' + (chrome.runtime.lastError.message || '请刷新页面重试'), true);
+              return;
+            }
+            if (resp && resp.ok) {
+              var countPart = typeof resp.totalInBasket === 'number' ? ('（当前 ' + resp.totalInBasket + ' 条）') : '';
+              showToast(resp.duplicate ? ('该片段已在知识篮中' + countPart) : ('✓ 已收入知识篮' + countPart), false);
+            } else {
+              showToast('入篮失败：' + ((resp && resp.error) || '未知错误'), true);
+            }
           });
-        } catch (ignored) {}
+        } catch (err) {
+          showToast('入篮失败：' + String(err && err.message || err), true);
+        }
+      } else {
+        showToast('当前环境不支持收入知识篮', true);
       }
       closeSelectionPopover();
     });

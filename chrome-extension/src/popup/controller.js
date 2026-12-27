@@ -62,12 +62,34 @@
       } catch (ignored) {}
     });
   }
+  function openSidepanelWithView(view, fallbackUrl) {
+    run(async function() {
+      try {
+        if (chrome.storage && chrome.storage.session && typeof chrome.storage.session.set === 'function') {
+          await chrome.storage.session.set({ cs_sidepanel_view: view });
+        }
+      } catch (ignored) {}
+      if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && tab && tab.windowId) {
+        await chrome.sidePanel.open({ windowId: tab.windowId });
+        window.close();
+        return;
+      }
+      if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+        var res = await chrome.runtime.sendMessage({
+          type: 'CHATSAVOR_OPEN_SIDEPANEL',
+          windowId: tab && tab.windowId,
+          tabId: tab && tab.id,
+        });
+        if (res && res.ok) { window.close(); return; }
+      }
+      chrome.tabs.create({ url: chrome.runtime.getURL(fallbackUrl || 'src/sidepanel/sidepanel.html?expanded=1&view=' + encodeURIComponent(view)) });
+      window.close();
+    });
+  }
   var openKb = document.getElementById('open-kb');
   if (openKb) {
     openKb.addEventListener('click', function() {
-      try {
-        chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#kb') });
-      } catch (ignored) {}
+      openSidepanelWithView('kb', 'src/options/options.html#kb');
     });
   }
   var quickBadges = document.getElementById('quick-badges');
@@ -119,38 +141,38 @@
   var openSidepanel = document.getElementById('open-sidepanel');
   if (openSidepanel) {
     openSidepanel.addEventListener('click', function() {
-      run(async function() {
-        if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && tab && tab.windowId) {
-          await chrome.sidePanel.open({ windowId: tab.windowId });
-          window.close();
-          return;
-        }
-        if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-          var res = await chrome.runtime.sendMessage({
-            type: 'CHATSAVOR_OPEN_SIDEPANEL',
-            windowId: tab && tab.windowId,
-            tabId: tab && tab.id,
-          });
-          if (res && res.ok) { window.close(); return; }
-        }
-        chrome.tabs.create({ url: chrome.runtime.getURL('src/sidepanel/sidepanel.html?expanded=1') });
-        window.close();
-      });
+      openSidepanelWithView('basket', 'src/sidepanel/sidepanel.html?expanded=1&view=basket');
     });
   }
   var basketCountBadge = document.getElementById('basket-count-badge');
+  function updateBasketBadge(raw) {
+    if (!basketCountBadge) return;
+    var st = raw;
+    if (typeof st === 'string') {
+      try { st = JSON.parse(st); } catch (ignored) { st = null; }
+    }
+    if (!st || !Array.isArray(st.baskets)) { basketCountBadge.hidden = true; return; }
+    var active = st.baskets.find(function(b) { return b.id === st.activeBasketId; }) || st.baskets[0];
+    var cnt = active && Array.isArray(active.items) ? active.items.length : 0;
+    if (cnt > 0) {
+      basketCountBadge.textContent = String(cnt);
+      basketCountBadge.hidden = false;
+    } else {
+      basketCountBadge.hidden = true;
+    }
+  }
   if (basketCountBadge && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
     try {
       chrome.storage.local.get('chatsavor_baskets_v1', function(res) {
-        var st = res && res.chatsavor_baskets_v1;
-        if (!st || !Array.isArray(st.baskets)) return;
-        var active = st.baskets.find(function(b) { return b.id === st.activeBasketId; }) || st.baskets[0];
-        var cnt = active && Array.isArray(active.items) ? active.items.length : 0;
-        if (cnt > 0) {
-          basketCountBadge.textContent = String(cnt);
-          basketCountBadge.hidden = false;
-        }
+        updateBasketBadge(res && res.chatsavor_baskets_v1);
       });
+      if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+        chrome.storage.onChanged.addListener(function(changes, area) {
+          if (area === 'local' && changes && changes.chatsavor_baskets_v1) {
+            updateBasketBadge(changes.chatsavor_baskets_v1.newValue);
+          }
+        });
+      }
     } catch (ignored) {}
   }
   var toggleMinimap = document.getElementById('toggle-minimap');

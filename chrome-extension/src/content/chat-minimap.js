@@ -1018,31 +1018,51 @@
       var pageMeta = metaApi && typeof metaApi.getPageMeta === 'function' ? metaApi.getPageMeta() : {};
       var platform = (pageMeta && pageMeta.platform) || (state.adapter && state.adapter.platform) || location.hostname || 'AI';
       var platformId = (state.adapter && state.adapter.platform) || '';
-      var jobs = extracted.map(function (entry) {
-        var md = String(entry.answer || entry.markdown || '').trim();
-        if (!md) return Promise.resolve({ ok: false });
-        return new Promise(function (resolve) {
-          try {
-            chrome.runtime.sendMessage({
-              type: 'CHATSAVOR_BASKET_ADD',
-              item: {
-                platform: platform,
-                platformId: platformId,
-                title: (pageMeta && pageMeta.title) || document.title || '未命名回答',
-                sourceUrl: location.href,
-                question: String(entry.question || '').trim(),
-                markdown: md,
-                thinking: String(entry.thinking || ''),
-                captureType: 'reply',
-              },
-            }, function (res) { resolve(res || { ok: false }); });
-          } catch (ignored) { resolve({ ok: false }); }
+      // Send sequentially so basket preserves document order and never races writes.
+      var chain = Promise.resolve();
+      var results = [];
+      extracted.forEach(function (entry) {
+        chain = chain.then(function () {
+          var md = String(entry.answer || entry.markdown || '').trim();
+          if (!md) { results.push({ ok: false }); return; }
+          return new Promise(function (resolve) {
+            try {
+              chrome.runtime.sendMessage({
+                type: 'CHATSAVOR_BASKET_ADD',
+                item: {
+                  platform: platform,
+                  platformId: platformId,
+                  title: (pageMeta && pageMeta.title) || document.title || '未命名回答',
+                  sourceUrl: location.href,
+                  question: String(entry.question || '').trim(),
+                  markdown: md,
+                  thinking: String(entry.thinking || ''),
+                  captureType: 'reply',
+                },
+              }, function (res) {
+                if (chrome.runtime && chrome.runtime.lastError) {
+                  results.push({ ok: false, error: chrome.runtime.lastError.message });
+                } else {
+                  results.push(res || { ok: false });
+                }
+                resolve();
+              });
+            } catch (err) {
+              results.push({ ok: false, error: String(err && err.message || err) });
+              resolve();
+            }
+          });
         });
       });
-      Promise.all(jobs).then(function (results) {
+      chain.then(function () {
         var added = results.filter(function (r) { return r && r.ok && !r.duplicate; }).length;
         var dupes = results.filter(function (r) { return r && r.ok && r.duplicate; }).length;
-        showToast(added > 0 ? ('已收入知识篮（' + added + ' 轮）') : (dupes > 0 ? '所选内容已在知识篮中' : '未能收入知识篮'));
+        var lastErr = (results.find(function (r) { return r && !r.ok && r.error; }) || {}).error || '';
+        showToast(
+          added > 0
+            ? ('已收入知识篮（' + added + ' 轮' + (dupes > 0 ? '，跳过重复 ' + dupes + ' 轮' : '') + '）')
+            : (dupes > 0 ? '所选内容已在知识篮中' : ('未能收入知识篮' + (lastErr ? '：' + lastErr : '')))
+        );
       }).catch(revealError);
     } catch (error) { revealError(error); }
   }

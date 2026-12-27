@@ -711,6 +711,55 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .sp-social-select { flex: 0 1 90px; width: 90px; height: 29px; }
 .sp-social-preview { flex: none; max-height: 42vh; overflow: hidden; display: flex; flex-direction: column; border-top: 1px solid var(--sp-border); background: var(--sp-surface); }
 .sp-social-preview[hidden] { display: none; }
+
+/* Unified Side Panel top-level tabs (Basket | Offline KB) */
+.sp-top-tabs { display: flex; gap: 4px; padding: 3px; background: var(--sp-surface-2, var(--sp-surface)); border: 1px solid var(--sp-border); border-radius: 9px; margin-top: 8px; }
+.sp-top-tab { flex: 1; border: none; background: transparent; color: var(--sp-muted); font-size: 12px; font-weight: 500; padding: 5px 8px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: all 140ms ease; }
+.sp-top-tab:hover { color: var(--sp-accent); }
+.sp-top-tab.is-active { background: var(--sp-bg); color: var(--sp-accent); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+.sp-app[data-sp-view="kb"] .sp-basket-bar,
+.sp-app[data-sp-view="kb"] .sp-toolbar-row,
+.sp-app[data-sp-view="kb"] .sp-capture-bar,
+.sp-app[data-sp-view="kb"] .sp-main,
+.sp-app[data-sp-view="kb"] .sp-footer { display: none !important; }
+.sp-kb-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; overflow: hidden; background: var(--sp-surface); }
+.sp-kb-pane[hidden] { display: none !important; }
+.sp-kb-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--sp-muted); flex: none; }
+.sp-kb-subtabs { display: flex; gap: 6px; flex: none; }
+.sp-kb-subtab { flex: 1; border: 1px solid var(--sp-border); background: var(--sp-bg); color: var(--sp-text-2); border-radius: 8px; padding: 5px 8px; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.sp-kb-subtab.is-active { border-color: var(--sp-accent); background: var(--sp-accent-soft, rgba(79,70,229,.1)); color: var(--sp-accent); font-weight: 600; }
+.sp-kb-pill { font-size: 10.5px; padding: 0 6px; border-radius: 999px; background: var(--sp-surface); color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.sp-kb-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.sp-kb-view[hidden] { display: none !important; }
+.sp-kb-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
+.sp-kb-input { flex: 1; min-width: 110px; height: 28px; padding: 0 8px; border: 1px solid var(--sp-border); border-radius: 7px; background: var(--sp-bg); color: var(--sp-text); font-size: 12px; }
+.sp-kb-select { height: 28px; max-width: 96px; font-size: 11.5px; padding: 0 4px; }
+.sp-kb-check { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sp-text-2); white-space: nowrap; cursor: pointer; }
+.sp-kb-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sp-kb-empty { text-align: center; color: var(--sp-muted); font-size: 12px; padding: 26px 12px; line-height: 1.6; }
+.sp-kb-card { border: 1px solid var(--sp-border); border-radius: 9px; padding: 9px 10px; background: var(--sp-bg); display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+.sp-kb-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sp-kb-badge { font-size: 10px; font-weight: 600; color: var(--sp-accent); background: var(--sp-accent-soft, rgba(79,70,229,.1)); padding: 1px 6px; border-radius: 999px; flex: none; }
+.sp-kb-card-title { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--sp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-kb-star { border: none; background: transparent; color: #d4a11a; font-size: 14px; cursor: pointer; padding: 0 2px; line-height: 1; flex: none; }
+.sp-kb-excerpt { font-size: 11.5px; color: var(--sp-text-2); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.sp-kb-meta { font-size: 10.5px; color: var(--sp-muted); }
+.sp-kb-actions { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.sp-kb-hl-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; }
+.sp-kb-hl-dot[data-color="yellow"] { background: #fef08a; border: 1px solid rgba(15,23,42,.2); }
+.sp-kb-hl-dot[data-color="green"] { background: #bbf7d0; border: 1px solid rgba(15,23,42,.2); }
+.sp-kb-hl-dot[data-color="blue"] { background: #bfdbfe; border: 1px solid rgba(15,23,42,.2); }
+.sp-kb-hl-note { padding: 5px 8px; border-left: 2px solid var(--sp-accent); background: var(--sp-surface); border-radius: 0 6px 6px 0; font-size: 11.5px; line-height: 1.45; color: var(--sp-text); white-space: pre-wrap; word-break: break-word; }
+.sp-kb-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; flex: none; }
+.sp-kb-detail-actions { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.sp-kb-detail-title { margin: 2px 0 0; font-size: 14px; font-weight: 700; color: var(--sp-text); line-height: 1.35; flex: none; }
+.sp-kb-detail-meta { font-size: 11px; color: var(--sp-muted); flex: none; }
+.sp-kb-detail-body { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--sp-border); border-radius: 9px; padding: 10px 12px; background: var(--sp-bg); font-size: 12.5px; line-height: 1.65; color: var(--sp-text-2); word-break: break-word; }
+.sp-kb-detail-body pre { overflow-x: auto; padding: 8px; border-radius: 6px; background: var(--sp-surface); font-size: 11.5px; }
+.sp-kb-detail-body table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+.sp-kb-detail-body th, .sp-kb-detail-body td { border: 1px solid var(--sp-border); padding: 4px 6px; }
+.sp-kb-note-editor { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.sp-kb-note-editor textarea { width: 100%; min-height: 58px; padding: 6px 8px; border: 1px solid var(--sp-border); border-radius: 7px; background: var(--sp-surface); color: var(--sp-text); font: inherit; font-size: 12px; resize: vertical; }
 .sp-social-preview-head { display: flex; align-items: center; gap: 6px; padding: 7px 12px; }
 .sp-social-preview-head strong { margin-right: auto; font-size: 12px; color: var(--sp-text); }
 .sp-social-thread-list { overflow: auto; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 7px; }
