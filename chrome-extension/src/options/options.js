@@ -2094,6 +2094,7 @@
       });
     });
 
+    var editingWorkflowId = null;
     function renderCustomWorkflowsList() {
       var listEl = $('customWorkflowList');
       if (!listEl) return;
@@ -2109,6 +2110,31 @@
         var label = document.createElement('span');
         label.style.cssText = 'flex:1;color:var(--cs-text);';
         label.textContent = '★ ' + wf.name + '（' + (wf.description || (wf.steps || []).length + ' 步') + '）';
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button'; editBtn.className = 'btn secondary wf-btn-edit';
+        editBtn.style.cssText = 'padding:2px 8px;font-size:11px;flex:none;';
+        editBtn.textContent = '编辑';
+        editBtn.addEventListener('click', function() {
+          editingWorkflowId = wf.id;
+          if ($('wfName')) $('wfName').value = wf.name || '';
+          var stepTypes = {};
+          var prefPatch = {};
+          var target = 'obsidian';
+          (Array.isArray(wf.steps) ? wf.steps : []).forEach(function(s) {
+            if (!s) return;
+            stepTypes[s.type] = true;
+            if (s.type === 'prefs' && s.patch) Object.assign(prefPatch, s.patch);
+            if (s.type === 'output' && s.target) target = s.target;
+          });
+          if ($('wfTarget')) $('wfTarget').value = target;
+          if ($('wfStepRedact')) $('wfStepRedact').checked = !!stepTypes.redact;
+          if ($('wfStepClean')) $('wfStepClean').checked = !!stepTypes['clean-copy'];
+          if ($('wfStepPreflight')) $('wfStepPreflight').checked = !!stepTypes['preflight-math'];
+          if ($('wfStepIncludeQ')) $('wfStepIncludeQ').checked = !!prefPatch.includeQuestion;
+          if ($('wfStepFrontmatter')) $('wfStepFrontmatter').checked = !!prefPatch.frontmatter;
+          if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').textContent = '保存修改';
+          if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '正在编辑「' + wf.name + '」，修改后点击「保存修改」。';
+        });
         var upBtn = document.createElement('button');
         upBtn.type = 'button'; upBtn.className = 'btn secondary wf-btn-up';
         upBtn.style.cssText = 'padding:2px 6px;font-size:11px;flex:none;';
@@ -2147,6 +2173,7 @@
           });
         });
         row.appendChild(label);
+        row.appendChild(editBtn);
         row.appendChild(upBtn);
         row.appendChild(downBtn);
         row.appendChild(delBtn);
@@ -2216,21 +2243,57 @@
         }
       });
       steps.push({ type: 'output', target: target });
-      var id = 'custom-' + Date.now().toString(36);
       var list = Array.isArray(prefs.customWorkflows) ? prefs.customWorkflows.slice() : [];
-      list.push({
-        id: id,
+      var targetId = editingWorkflowId || ('custom-' + Date.now().toString(36));
+      var entry = {
+        id: targetId,
         name: name.slice(0, 40),
         description: steps.length + ' 步 → ' + target,
         steps: steps
-      });
+      };
+      var existIdx = list.findIndex(function(w) { return w && w.id === targetId; });
+      if (existIdx >= 0) list[existIdx] = entry;
+      else list.push(entry);
+      var wasEditing = !!editingWorkflowId;
+      editingWorkflowId = null;
       prefs.customWorkflows = list;
       save('prefs', prefs, function() {
         if ($('wfName')) $('wfName').value = '';
+        if ($('addCustomWorkflowBtn')) $('addCustomWorkflowBtn').textContent = '新增工作流';
         renderCustomWorkflowsList();
-        if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = '已保存自定义工作流「' + name + '」。';
+        if ($('customWorkflowStatus')) $('customWorkflowStatus').textContent = (wasEditing ? '已更新' : '已保存') + '自定义工作流「' + name + '」。';
       });
     });
+
+    if ($('kbUnifiedSearch')) {
+      $('kbUnifiedSearch').addEventListener('input', function() {
+        var us = globalThis.ChatSavorUnifiedSearch;
+        var resBox = $('kbUnifiedResults');
+        var statBox = $('kbUnifiedStats');
+        if (!us || !resBox) return;
+        var q = String($('kbUnifiedSearch').value || '').trim();
+        if (!q) {
+          resBox.textContent = '';
+          if (statBox) statBox.textContent = '';
+          return;
+        }
+        Promise.all([
+          new Promise(function(resolve) { fetchRecords({}, resolve); }),
+          loadAllHighlights()
+        ]).then(function(pair) {
+          var out = us.searchAll(q, { history: pair[0] || [], highlights: pair[1] || [], basketItems: [] });
+          if (statBox) statBox.textContent = '命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + '）';
+          resBox.textContent = '';
+          var typeLabel = { history: '历史', highlight: '高亮', basket: '知识篮' };
+          out.items.slice(0, 20).forEach(function(hit) {
+            var row = document.createElement('div');
+            row.style.cssText = 'padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;margin-bottom:4px;background:var(--cs-bg);';
+            row.textContent = '[' + (typeLabel[hit.type] || hit.type) + '] ' + (hit.title || '未命名') + (hit.snippet ? (' — ' + hit.snippet) : '');
+            resBox.appendChild(row);
+          });
+        });
+      });
+    }
 
     if ($('showBacklinksBtn')) $('showBacklinksBtn').addEventListener('click', function() {
       var kg = globalThis.ChatSavorKnowledgeGraph;
