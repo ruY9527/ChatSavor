@@ -42,12 +42,30 @@
     }
   }
 
+  function isTopFrame() {
+    try {
+      return typeof window === 'undefined' || window === window.top;
+    } catch (ignored) {
+      return false;
+    }
+  }
+
+  function queryElements(selector) {
+    try {
+      var domApi = globalThis.ChatSavorDOM;
+      if (domApi && typeof domApi.queryAll === 'function') {
+        return domApi.queryAll(selector);
+      }
+    } catch (ignored) {}
+    return Array.from(document.querySelectorAll(selector));
+  }
+
   function findInputEl(selectors) {
     var list = (selectors && selectors.length) ? selectors.concat(DEFAULT_SELECTORS) : DEFAULT_SELECTORS;
     var fallback = null;
     for (var i = 0; i < list.length; i++) {
       try {
-        var nodes = document.querySelectorAll(list[i]);
+        var nodes = queryElements(list[i]);
         for (var j = 0; j < nodes.length; j++) {
           var el = nodes[j];
           if (!isInputCandidateUsable(el)) continue;
@@ -138,7 +156,7 @@
   }
 
   function findFileInputEl() {
-    var nodes = document.querySelectorAll('input[type="file"]');
+    var nodes = queryElements('input[type="file"]');
     var fallback = null;
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
@@ -286,7 +304,7 @@
   }
 
   function findDocumentFileInputEl() {
-    var nodes = document.querySelectorAll('input[type="file"]');
+    var nodes = queryElements('input[type="file"]');
     var emptyAccept = null;
     var wildcardAccept = null;
     for (var i = 0; i < nodes.length; i++) {
@@ -505,6 +523,7 @@
   }
 
   function checkPendingHandoff() {
+    if (!isTopFrame()) return Promise.resolve(null);
     if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
       return Promise.resolve(null);
     }
@@ -539,7 +558,7 @@
     checkPendingHandoff: checkPendingHandoff,
   };
 
-  if (typeof document !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
+  if (isTopFrame() && typeof document !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', checkPendingHandoff);
     } else {

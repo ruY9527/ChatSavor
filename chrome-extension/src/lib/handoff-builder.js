@@ -327,6 +327,7 @@
             targetPlatform: target.id,
             targetLabel: target.label,
             targetUrl: target.url,
+            targetHosts: Array.isArray(target.hosts) ? target.hosts.slice() : [],
             promptText: String(promptText || ''),
             sourcePlatform: String(m.sourcePlatform || 'AI'),
             turnCount: Number(m.turnCount || 0),

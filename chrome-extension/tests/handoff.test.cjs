@@ -238,3 +238,42 @@ test('V23C-8 file-mode handoff falls back safely when only image/* input exists'
   assert.equal(res.filename, 'notes.md');
   assert.ok(ctx.document.getElementById('cs-handoff-toast'));
 });
+
+test('V23C-9 handoff targetHosts alias matching and top-frame guard for Tongyi/Qianwen', async () => {
+  // 1) background.js includes targetHosts alias matching so www.qianwen.com -> tongyi.aliyun.com consumes token
+  const bgSrc = fs.readFileSync(path.join(EXT_ROOT, 'src/background.js'), 'utf8');
+  assert.ok(bgSrc.includes('targetHosts: aliasHosts'), 'background stores targetHosts aliases');
+  assert.ok(bgSrc.includes('allowedHosts.some'), 'background matches reqHost against all alias hosts');
+
+  // 2) handoff-builder forwards targetHosts
+  const hbSrc = fs.readFileSync(path.join(EXT_ROOT, 'src/lib/handoff-builder.js'), 'utf8');
+  assert.ok(hbSrc.includes('targetHosts: Array.isArray(target.hosts)'), 'builder forwards target.hosts');
+
+  // 3) subframe never calls CHATSAVOR_CONSUME_HANDOFF (prevents iframe token theft)
+  let consumeCalled = 0;
+  const fakeWin = { top: {} };
+  const fakeCtx = vm.createContext({
+    window: fakeWin,
+    globalThis: null,
+    location: { hostname: 'www.qianwen.com', href: 'https://www.qianwen.com/' },
+    document: { readyState: 'complete', querySelectorAll: () => [], addEventListener() {} },
+    chrome: {
+      runtime: {
+        id: 'test-ext',
+        lastError: null,
+        sendMessage(msg, cb) {
+          if (msg && msg.type === 'CHATSAVOR_CONSUME_HANDOFF') consumeCalled++;
+          if (cb) cb({ ok: false, payload: null });
+        },
+      },
+    },
+    console,
+    setTimeout,
+    clearTimeout,
+  });
+  fakeCtx.globalThis = fakeCtx;
+  loadScript(fakeCtx, 'src/content/handoff-receiver.js');
+  const res = await fakeCtx.ChatSavorHandoffReceiver.checkPendingHandoff();
+  assert.equal(res, null);
+  assert.equal(consumeCalled, 0, 'subframe must never consume the one-shot handoff token');
+});

@@ -2129,7 +2129,15 @@ window.ChatSavorCore = (function() {
               redact: !!redactionEnabled(),
               redactConfig: redactOptions(),
             });
-            var handoffContent = mode === 'file' ? effectiveMd() : built.text;
+            var mdApiForFile = window.ChatSavorMarkdown;
+            var fileAnswerOnly = String(baseMarkdown || effectiveMd() || '');
+            if (mdApiForFile && typeof mdApiForFile.stripQuestionBlock === 'function') {
+              try { fileAnswerOnly = mdApiForFile.stripQuestionBlock(fileAnswerOnly); } catch (ignored) {}
+            }
+            if (redactionEnabled()) {
+              fileAnswerOnly = applyRedaction(fileAnswerOnly).text;
+            }
+            var handoffContent = mode === 'file' ? fileAnswerOnly : built.text;
             var handoffFilename = typeof handoffApi.buildFilename === 'function'
               ? handoffApi.buildFilename(meta.title || '', meta.platform || options.platformId || 'AI')
               : 'chatsavor_handoff.md';

@@ -389,11 +389,20 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       var expiresAt = Date.now() + 120000;
       var targetHost = '';
       try { targetHost = new URL(targetUrl).hostname.toLowerCase(); } catch (ignored) {}
+      var aliasHosts = [];
+      if (Array.isArray(hp.targetHosts)) {
+        hp.targetHosts.forEach(function(h) {
+          var clean = String(h || '').trim().toLowerCase();
+          if (clean && aliasHosts.indexOf(clean) === -1) aliasHosts.push(clean);
+        });
+      }
+      if (targetHost && aliasHosts.indexOf(targetHost) === -1) aliasHosts.push(targetHost);
       var record = {
         token: token,
         targetPlatform: String(hp.targetPlatform || ''),
         targetLabel: String(hp.targetLabel || ''),
         targetHost: targetHost,
+        targetHosts: aliasHosts,
         sourcePlatform: String(hp.sourcePlatform || 'AI'),
         turnCount: Number(hp.turnCount || 0),
         title: String(hp.title || ''),
@@ -463,10 +472,16 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
           });
           return;
         }
-        // Keep token alive during SSO/login redirects until tab lands on target host.
-        if (reqHost && rec.targetHost) {
-          var baseHost = rec.targetHost.replace(/^www\./, '');
-          var hostMatch = reqHost === rec.targetHost || reqHost === baseHost || reqHost.endsWith('.' + baseHost);
+        // Keep token alive during SSO/login redirects until tab lands on target host (or any configured alias host).
+        if (reqHost && (rec.targetHost || (Array.isArray(rec.targetHosts) && rec.targetHosts.length))) {
+          var allowedHosts = Array.isArray(rec.targetHosts) && rec.targetHosts.length ? rec.targetHosts.slice() : [];
+          if (rec.targetHost && allowedHosts.indexOf(rec.targetHost) === -1) allowedHosts.push(rec.targetHost);
+          var hostMatch = allowedHosts.some(function(h) {
+            var targetH = String(h || '').toLowerCase();
+            if (!targetH) return false;
+            var baseHost = targetH.replace(/^www\./, '');
+            return reqHost === targetH || reqHost === baseHost || reqHost.endsWith('.' + baseHost);
+          });
           if (!hostMatch) {
             sendResponse({ ok: false, waitingForTarget: true, payload: null });
             return;
