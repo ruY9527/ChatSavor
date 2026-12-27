@@ -165,3 +165,70 @@ test('v3.16.0: visual auto-rule form validates path traversal and adds valid rul
   assert.deepEqual(Array.from(rule.then.addTags), ['algo', 'cs']);
   assert.match(doc.getElementById('autoRulesList').textContent, /算法归档/);
 });
+
+test('KB redesign: sub-tabs, live KPI stats, storage sync, and sidepanel routes to options#kb', async (t) => {
+  const dom = new JSDOM(html, { url: 'chrome-extension://test-id/src/options/options.html#kb', runScripts: 'outside-only' });
+  const w = dom.window;
+  t.after(() => w.close());
+  const listeners = [];
+  const store = {
+    history: JSON.stringify([
+      { id: 'h1', title: 'Grok HSI', platform: 'Grok', markdown: 'content 1', starred: true, readStatus: 'mastered', createdAt: 2000 },
+      { id: 'h2', title: 'Claude Mamba', platform: 'Claude', markdown: 'content 2', starred: false, readStatus: 'unread', createdAt: 1000 },
+    ]),
+    chatsavor_highlights: JSON.stringify([
+      { id: 'hl1', urlHash: 'u1', color: 'yellow', quote: 'important line', note: '关键笔记', platform: 'Grok', title: 'Grok HSI', createdAt: 1000, updatedAt: 1000 },
+    ]),
+  };
+  w.chrome = {
+    runtime: { lastError: null, sendMessage(_m, cb) { if (cb) cb({ ok: true }); } },
+    storage: {
+      local: {
+        get(key, cb) {
+          if (typeof key === 'string') { cb({ [key]: store[key] }); return; }
+          cb(Object.assign({}, store));
+        },
+        set(vals, cb) { Object.assign(store, vals); if (cb) cb(); },
+      },
+      onChanged: {
+        addListener(fn) { listeners.push(fn); },
+        removeListener() {},
+      },
+    },
+  };
+  w.eval(fs.readFileSync(path.join(root, 'src/lib/highlight-store.js'), 'utf8'));
+  w.eval(optionsJs);
+  await new Promise((r) => setTimeout(r, 40));
+
+  const kbPanel = w.document.querySelector('[data-panel="kb"]');
+  assert.equal(kbPanel.hidden, false, 'opens directly on #kb panel');
+  assert.equal(kbPanel.getAttribute('data-kb-view'), 'notes', 'default KB sub-view is notes');
+  assert.equal(w.document.getElementById('kbStatNotes').textContent, '2');
+  assert.equal(w.document.getElementById('kbStatMastered').textContent, '已掌握 50%');
+  assert.equal(w.document.getElementById('kbStatStarred').textContent, '1');
+  assert.equal(w.document.getElementById('kbStatHighlights').textContent, '1');
+  assert.equal(w.document.getElementById('kbStatWithNotes').textContent, '含批注 1 条');
+  assert.equal(w.document.getElementById('kbStatPlatforms').textContent, '2');
+  assert.ok(w.document.getElementById('historyCollectionBar').classList.contains('is-empty'));
+
+  w.document.querySelector('.kb-subtab[data-kb-tab="highlights"]').click();
+  assert.equal(kbPanel.getAttribute('data-kb-view'), 'highlights');
+  w.document.querySelector('.kb-subtab[data-kb-tab="tools"]').click();
+  assert.equal(kbPanel.getAttribute('data-kb-view'), 'tools');
+
+  w.document.getElementById('kbStatStarredCard').click();
+  assert.equal(kbPanel.getAttribute('data-kb-view'), 'notes');
+  assert.equal(w.document.getElementById('historyStarred').checked, true);
+
+  store.chatsavor_highlights = JSON.stringify([
+    { id: 'hl1', urlHash: 'u1', color: 'yellow', quote: 'important line', note: '关键笔记', platform: 'Grok', title: 'Grok HSI', createdAt: 1000, updatedAt: 1000 },
+    { id: 'hl2', urlHash: 'u2', color: 'green', quote: 'second line', note: '', platform: 'DeepSeek', title: 'DS', createdAt: 2000, updatedAt: 2000 },
+  ]);
+  listeners.forEach((fn) => fn({ chatsavor_highlights: { newValue: store.chatsavor_highlights } }, 'local'));
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(w.document.getElementById('kbStatHighlights').textContent, '2');
+  assert.equal(w.document.getElementById('kbStatPlatforms').textContent, '3');
+
+  const spSrc = fs.readFileSync(path.join(root, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spSrc.includes("src/options/options.html#kb"), 'sidepanel options button routes to #kb');
+});

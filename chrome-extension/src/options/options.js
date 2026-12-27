@@ -591,6 +591,11 @@
       var btn = $(id);
       if (btn) btn.disabled = selected === 0;
     });
+    var bar = $('historyCollectionBar');
+    if (bar && bar.classList) {
+      bar.classList.toggle('is-empty', selected === 0);
+      bar.classList.toggle('has-selection', selected > 0);
+    }
     if ($('historyCount')) $('historyCount').textContent = '共 ' + count + ' 条记录';
   }
 
@@ -1439,6 +1444,9 @@
     panels.forEach(function(panel) {
       panel.hidden = panel.dataset.panel !== target;
     });
+    if (target === 'kb' && typeof refreshKbStats === 'function') {
+      try { refreshKbStats(); } catch (ignored) {}
+    }
   }
   document.querySelectorAll('#optionsNav .nav-tab').forEach(function(btn) {
     btn.addEventListener('click', function() {
@@ -2061,7 +2069,9 @@
       if (!filtered.length) {
         var empty = document.createElement('div');
         empty.className = 'hl-empty';
-        empty.textContent = list.length ? '没有匹配当前筛选条件的高亮或批注。' : '暂无保存的高亮与批注，在任意 AI 对话页划词即可添加。';
+        empty.textContent = list.length
+          ? '没有匹配当前筛选条件的高亮或批注。'
+          : '暂无保存的高亮与批注。若是旧版本保存的高亮，请保持对应 AI 对话标签页打开后点击上方「迁移旧版高亮」（或刷新该标签页）。';
         container.appendChild(empty);
         return filtered;
       }
@@ -2195,7 +2205,45 @@
   if ($('highlightsSearch')) $('highlightsSearch').addEventListener('input', renderHighlights);
   if ($('highlightsColorFilter')) $('highlightsColorFilter').addEventListener('change', renderHighlights);
   if ($('highlightsOnlyNotes')) $('highlightsOnlyNotes').addEventListener('change', renderHighlights);
-  if ($('highlightsRefresh')) $('highlightsRefresh').addEventListener('click', renderHighlights);
+  if ($('highlightsRefresh')) $('highlightsRefresh').addEventListener('click', function() {
+    renderHighlights();
+    refreshKbStats();
+  });
+  function migrateLegacyHighlightsFromOpenTabs() {
+    if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function' || typeof chrome.tabs.sendMessage !== 'function') {
+      message('当前环境无法扫描其他标签页，请打开原 AI 对话页并刷新一次以自动迁移旧版高亮。');
+      return Promise.resolve({ migrated: 0 });
+    }
+    return new Promise(function(resolve) {
+      chrome.tabs.query({}, function(tabs) {
+        var targets = (tabs || []).filter(function(t) { return t && t.id && /^https?:\/\//i.test(t.url || ''); });
+        if (!targets.length) {
+          message('未检测到已打开的 AI 对话标签页。');
+          resolve({ migrated: 0 });
+          return;
+        }
+        var total = 0;
+        var jobs = targets.map(function(tab) {
+          return new Promise(function(done) {
+            try {
+              chrome.tabs.sendMessage(tab.id, { type: 'CHATSAVOR_COMMAND', command: 'MIGRATE_LEGACY_HIGHLIGHTS' }, function(res) {
+                try { void (chrome.runtime && chrome.runtime.lastError); } catch (ignored) {}
+                if (res && res.ok && res.migrated > 0) total += res.migrated;
+                done();
+              });
+            } catch (ignored) { done(); }
+          });
+        });
+        Promise.all(jobs).then(function() {
+          renderHighlights();
+          refreshKbStats();
+          message(total > 0 ? ('已从已打开标签页迁移 ' + total + ' 条旧版高亮。') : '扫描完成：未发现新的旧版高亮（如需迁移其他站点，请先打开对应页面再重试）。');
+          resolve({ migrated: total });
+        });
+      });
+    });
+  }
+  if ($('highlightsMigrateLegacy')) $('highlightsMigrateLegacy').addEventListener('click', migrateLegacyHighlightsFromOpenTabs);
   if ($('highlightsExportMd')) $('highlightsExportMd').addEventListener('click', function() {
     renderHighlights().then(function(records) {
       if (!records || !records.length) { message('当前没有可导出的高亮。'); return; }
@@ -2205,13 +2253,83 @@
     });
   });
 
+  function activateKbView(view) {
+    var kbPanel = document.querySelector('[data-panel="kb"]');
+    var target = (view === 'highlights' || view === 'tools') ? view : 'notes';
+    if (kbPanel) kbPanel.setAttribute('data-kb-view', target);
+    document.querySelectorAll('.kb-subtab').forEach(function(btn) {
+      btn.classList.toggle('is-active', btn.dataset.kbTab === target);
+    });
+    if (target === 'highlights') renderHighlights();
+    else if (target === 'notes') renderHistory($('historySearch') ? $('historySearch').value : '');
+  }
+
+  function refreshKbStats() {
+    var api2 = historyApi();
+    var histPromise = api2 && typeof api2.listAll === 'function'
+      ? Promise.resolve(api2.listAll()).catch(function() { return []; })
+      : new Promise(function(resolve) { load('history', [], resolve); });
+    var hlPromise = loadAllHighlights();
+    return Promise.all([histPromise, hlPromise]).then(function(pair) {
+      var notes = Array.isArray(pair[0]) ? pair[0] : [];
+      var hls = Array.isArray(pair[1]) ? pair[1] : [];
+      var starredCount = notes.filter(function(r) { return r && r.starred; }).length;
+      var masteredCount = notes.filter(function(r) { return r && r.readStatus === 'mastered'; }).length;
+      var masteredPct = notes.length ? Math.round((masteredCount / notes.length) * 100) : 0;
+      var platforms = {};
+      notes.forEach(function(r) { if (r && r.platform) platforms[r.platform] = true; });
+      hls.forEach(function(h) { if (h && h.platform) platforms[h.platform] = true; });
+      var withNotesCount = hls.filter(function(h) { return h && String(h.note || '').trim(); }).length;
+      if ($('kbStatNotes')) $('kbStatNotes').textContent = String(notes.length);
+      if ($('kbTabNotesCount')) $('kbTabNotesCount').textContent = String(notes.length);
+      if ($('kbStatMastered')) $('kbStatMastered').textContent = '已掌握 ' + masteredPct + '%';
+      if ($('kbStatHighlights')) $('kbStatHighlights').textContent = String(hls.length);
+      if ($('kbTabHighlightsCount')) $('kbTabHighlightsCount').textContent = String(hls.length);
+      if ($('kbStatWithNotes')) $('kbStatWithNotes').textContent = '含批注 ' + withNotesCount + ' 条';
+      if ($('kbStatStarred')) $('kbStatStarred').textContent = String(starredCount);
+      if ($('kbStatPlatforms')) $('kbStatPlatforms').textContent = String(Object.keys(platforms).length);
+    });
+  }
+
+  document.querySelectorAll('.kb-subtab').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      activateKbView(btn.dataset.kbTab);
+    });
+  });
+  if ($('kbStatNotesCard')) $('kbStatNotesCard').addEventListener('click', function() {
+    activateKbView('notes');
+  });
+  if ($('kbStatHighlightsCard')) $('kbStatHighlightsCard').addEventListener('click', function() {
+    activateKbView('highlights');
+  });
+  if ($('kbStatStarredCard')) $('kbStatStarredCard').addEventListener('click', function() {
+    activateKbView('notes');
+    if ($('historyStarred')) {
+      $('historyStarred').checked = !$('historyStarred').checked;
+      renderHistory($('historySearch') ? $('historySearch').value : '');
+    }
+  });
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener(function(changes, area) {
+        if (area !== 'local' || !changes) return;
+        if (changes.chatsavor_highlights) {
+          var editing = document.querySelector('#highlightsList .hl-note-editor');
+          if (!editing) renderHighlights();
+          refreshKbStats();
+        }
+      });
+    }
+  } catch (ignored) {}
+
   loadPrefs();
   load('historySort', 'newest', function(savedSort) {
     if ($('historySort') && savedSort) $('historySort').value = savedSort;
     renderHistory('');
   });
   renderHighlights();
+  refreshKbStats();
   initEcoPackAndCompat();
   initLocalAiAndGraph();
-  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, renderHighlights: renderHighlights, renderTagChips: renderTagChips, resetHistoryFilters: resetHistoryFilters, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
+  window.ChatSavorOptions = { load: load, save: save, renderHistory: renderHistory, renderHighlights: renderHighlights, refreshKbStats: refreshKbStats, activateKbView: activateKbView, renderTagChips: renderTagChips, resetHistoryFilters: resetHistoryFilters, exportBackup: exportBackup, applyBackup: applyBackup, activateTab: activateTab, updateTemplatePreview: updateTemplatePreview, updateRedactSandbox: updateRedactSandbox, applyEcoPackObject: applyEcoPackObject, renderEcoPackRules: renderEcoPackRules };
 })();

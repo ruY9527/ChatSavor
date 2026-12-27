@@ -1079,7 +1079,9 @@
     if (optionsBtn) {
       optionsBtn.addEventListener('click', function () {
         try {
-          if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.openOptionsPage) {
+          if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+            chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#kb') });
+          } else if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.openOptionsPage) {
             chrome.runtime.openOptionsPage();
           }
         } catch (ignored) {}

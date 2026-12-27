@@ -760,3 +760,34 @@ test('HL-14 options KB highlights panel renders, filters, edits inline and delet
   assert.equal(items().length, 0);
   assert.equal(JSON.parse(store.chatsavor_highlights).length, 1);
 });
+
+test('HL-15 legacy IndexedDB migration never deadlocks on hung open and bridge supports async MIGRATE_LEGACY_HIGHLIGHTS', async t => {
+  const p = setup(t, { html: '<div data-role="user">Q</div><div data-role="assistant"><p>Reply</p></div>', url: 'https://grok.com/c/legacy' });
+  // Simulate a hung indexedDB.open() that never fires onsuccess/onerror.
+  p.w.indexedDB = {
+    open() { return {}; },
+  };
+  p.hlStore.close();
+  const start = Date.now();
+  const list = await p.hlStore.listAll();
+  const elapsed = Date.now() - start;
+  assert.ok(Array.isArray(list));
+  assert.ok(elapsed < 1500, 'must resolve via timeout instead of deadlocking');
+
+  // Verify bridge async command handling returns true and sends { ok: true, migrated }
+  let registeredListener = null;
+  p.w.chrome.runtime.onMessage = {
+    addListener(fn) { registeredListener = fn; },
+    removeListener() {},
+    hasListener(fn) { return fn === registeredListener; },
+  };
+  p.w.eval(read('src/content/bridge.js'));
+  // Force a fresh bridge listener check if already registered by setup()
+  p.w.ChatSavorHighlightStore.migrateLegacyFromIndexedDB = () => Promise.resolve({ migrated: 2 });
+  const resp = await new Promise((resolve) => {
+    const keepAlive = registeredListener({ type: 'CHATSAVOR_COMMAND', command: 'MIGRATE_LEGACY_HIGHLIGHTS' }, {}, resolve);
+    assert.equal(keepAlive, true, 'bridge onMessage must return true for async Promise response');
+  });
+  assert.equal(resp.ok, true);
+  assert.equal(resp.migrated, 2);
+});

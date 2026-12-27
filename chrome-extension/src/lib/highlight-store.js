@@ -172,11 +172,21 @@
   }
 
   function readLegacyIndexedDB() {
-    if (!hasIndexedDB()) return Promise.resolve([]);
+    if (!hasIndexedDB()) return Promise.resolve({ ok: true, rows: [] });
     return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (!settled) { settled = true; resolve({ ok: false, rows: [] }); }
+      }, 800);
+      function finish(ok, rows) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ ok: ok, rows: Array.isArray(rows) ? rows : [] });
+      }
       var request;
       try { request = indexedDB.open(DB_NAME, DB_VERSION); }
-      catch (ignored) { resolve([]); return; }
+      catch (ignored) { finish(false, []); return; }
       var createdFresh = false;
       request.onupgradeneeded = function () {
         createdFresh = true;
@@ -187,13 +197,13 @@
           }
         } catch (ignored) {}
       };
-      request.onerror = function () { resolve([]); };
-      request.onblocked = function () { resolve([]); };
+      request.onerror = function () { finish(false, []); };
+      request.onblocked = function () { finish(false, []); };
       request.onsuccess = function () {
         var db = request.result;
         if (createdFresh || !db.objectStoreNames.contains(STORE_NAME)) {
           try { db.close(); } catch (ignored) {}
-          resolve([]);
+          finish(true, []);
           return;
         }
         try {
@@ -202,18 +212,62 @@
           req.onsuccess = function () {
             var rows = Array.isArray(req.result) ? req.result : [];
             try { db.close(); } catch (ignored) {}
-            resolve(rows);
+            finish(true, rows);
           };
           req.onerror = function () {
             try { db.close(); } catch (ignored) {}
-            resolve([]);
+            finish(false, []);
           };
         } catch (ignored) {
           try { db.close(); } catch (e) {}
-          resolve([]);
+          finish(false, []);
         }
       };
     });
+  }
+
+  function migrateLegacyFromIndexedDB(force) {
+    if (!storageApi() || !hasIndexedDB()) return Promise.resolve({ migrated: 0 });
+    return readLegacyIndexedDB().then(function (res) {
+      if (!res || !res.ok) return { migrated: 0, skipped: true };
+      var legacyRows = res.rows || [];
+      if (!legacyRows.length) {
+        if (!force) setMigratedFlag();
+        return { migrated: 0 };
+      }
+      return readList().then(function (existing) {
+        var byId = {};
+        existing.forEach(function (r, idx) { byId[r.id] = idx; });
+        var added = 0;
+        legacyRows.forEach(function (row) {
+          var norm = normalize(row);
+          if (!norm.quote) return;
+          // Backfill sourceUrl/title/platform when migrating from the current webpage origin.
+          if (!norm.sourceUrl && typeof location !== 'undefined' && /^https?:\/\//i.test(location.href || '')) {
+            norm.sourceUrl = clampText(location.href, MAX_URL);
+          }
+          if (!norm.title && typeof document !== 'undefined' && document.title) {
+            norm.title = clampText(document.title, MAX_TITLE);
+          }
+          if (!norm.platform && typeof location !== 'undefined' && location.hostname) {
+            norm.platform = clampText(location.hostname, MAX_PLATFORM);
+          }
+          if (byId[norm.id] === undefined) {
+            byId[norm.id] = existing.length;
+            existing.push(norm);
+            added++;
+          }
+        });
+        if (!added) {
+          setMigratedFlag();
+          return { migrated: 0 };
+        }
+        return writeList(existing).then(function () {
+          setMigratedFlag();
+          return { migrated: added };
+        });
+      });
+    }).catch(function () { return { migrated: 0, skipped: true }; });
   }
 
   function ensureLegacyMigrated() {
@@ -222,30 +276,7 @@
       migrationPromise = Promise.resolve();
       return migrationPromise;
     }
-    migrationPromise = readLegacyIndexedDB().then(function (legacyRows) {
-      if (!legacyRows.length) {
-        setMigratedFlag();
-        return;
-      }
-      return readList().then(function (existing) {
-        var seen = {};
-        existing.forEach(function (r) { seen[r.id] = true; });
-        var added = 0;
-        legacyRows.forEach(function (row) {
-          var norm = normalize(row);
-          if (!seen[norm.id]) {
-            seen[norm.id] = true;
-            existing.push(norm);
-            added++;
-          }
-        });
-        if (!added) {
-          setMigratedFlag();
-          return;
-        }
-        return writeList(existing).then(function () { setMigratedFlag(); });
-      });
-    }).catch(function () {});
+    migrationPromise = migrateLegacyFromIndexedDB(false).then(function () {});
     return migrationPromise;
   }
 
@@ -414,6 +445,7 @@
     remove: remove,
     clearByUrl: clearByUrl,
     importRecords: importRecords,
+    migrateLegacyFromIndexedDB: migrateLegacyFromIndexedDB,
     countByTurn: countByTurn,
     close: close,
   };

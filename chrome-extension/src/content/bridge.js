@@ -352,6 +352,18 @@
       toggleSelectMode();
       return { ok: true, selectMode: !!selectHost, status: status() };
     }
+    if (command === 'MIGRATE_LEGACY_HIGHLIGHTS') {
+      var hlStore = window.ChatSavorHighlightStore;
+      if (!hlStore || typeof hlStore.migrateLegacyFromIndexedDB !== 'function') {
+        return { ok: false, migrated: 0 };
+      }
+      return hlStore.migrateLegacyFromIndexedDB(true).then(function(res) {
+        if (res && res.migrated > 0 && window.ChatSavorHighlighter && typeof window.ChatSavorHighlighter.reload === 'function') {
+          try { window.ChatSavorHighlighter.reload(); } catch (ignored) {}
+        }
+        return { ok: true, migrated: (res && res.migrated) || 0, host: location.hostname };
+      });
+    }
     if (command === 'CAPTURE_LATEST_FOR_BASKET' || command === 'CAPTURE_SELECTION_FOR_BASKET' || command === 'CAPTURE_DIGEST_FOR_BASKET') {
       if (!window.ChatSavorCore || !window.ChatSavorMarkdown) throw new Error('转换脚本没有完整加载，请在扩展弹窗中点击“重新连接页面”。');
       var metaApi = window.ChatSavorMeta || null;
@@ -485,7 +497,17 @@
   }
   function onMessage(message, sender, sendResponse) {
     if (!message || message.type !== 'CHATSAVOR_COMMAND') return;
-    try { sendResponse(handle(message.command)); }
+    try {
+      var res = handle(message.command);
+      if (res && typeof res.then === 'function') {
+        res.then(function(value) { sendResponse(value); }, function(err) {
+          recordError(err);
+          sendResponse({ ok: false, error: cleanError(err), status: status() });
+        });
+        return true;
+      }
+      sendResponse(res);
+    }
     catch (error) {
       recordError(error);
       sendResponse({ ok: false, error: cleanError(error), status: status() });

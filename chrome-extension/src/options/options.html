@@ -107,6 +107,37 @@
   .auto-rule-checks { grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--cs-text-secondary); }
   .kb-graph-details { margin-top: 14px; border: 1px solid var(--cs-border); border-radius: 10px; padding: 10px 12px; background: var(--cs-surface); }
   .kb-graph-details > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--cs-text); }
+  .kb-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kb-header-row h2 { margin: 0 !important; }
+  .kb-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 720px) { .kb-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kb-stat-card { border: 1px solid var(--cs-border); border-radius: 11px; padding: 11px 14px; background: var(--cs-surface); display: flex; flex-direction: column; gap: 3px; text-align: left; font-family: inherit; transition: border-color 140ms ease, background 140ms ease; }
+  button.kb-stat-card { cursor: pointer; }
+  button.kb-stat-card:hover { border-color: var(--cs-accent); background: var(--cs-accent-soft); }
+  .kb-stat-label { font-size: 11.5px; color: var(--cs-muted); font-weight: 500; }
+  .kb-stat-value { font-size: 22px; font-weight: 700; color: var(--cs-text); line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .kb-stat-sub { font-size: 11px; color: var(--cs-muted); }
+  .kb-subnav { display: inline-flex; gap: 4px; padding: 4px; background: var(--cs-surface-2); border: 1px solid var(--cs-border); border-radius: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .kb-subtab { border: none; background: transparent; color: var(--cs-text-secondary); font-size: 12.5px; font-weight: 500; padding: 6px 14px; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 140ms ease; }
+  .kb-subtab:hover { color: var(--cs-accent); }
+  .kb-subtab.is-active { background: var(--cs-bg); color: var(--cs-accent); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+  .kb-subtab-count { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--cs-surface-2); color: var(--cs-muted); font-variant-numeric: tabular-nums; }
+  .kb-subtab.is-active .kb-subtab-count { background: var(--cs-accent-soft); color: var(--cs-accent); }
+  .kb-filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .kb-filter-more { width: 100%; border: 1px solid var(--cs-border); border-radius: 10px; padding: 8px 12px; background: var(--cs-surface); margin: 6px 0 8px; }
+  .kb-filter-more > summary { cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--cs-text-secondary); user-select: none; }
+  .kb-filter-more[open] > summary { margin-bottom: 10px; color: var(--cs-accent); }
+  .kb-tools-card { border: 1px solid var(--cs-border); border-radius: 11px; padding: 12px 14px; background: var(--cs-surface); margin-bottom: 12px; }
+  .kb-tools-card h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--cs-text); }
+  .history-collection.is-empty { padding: 7px 12px; border-style: solid; background: var(--cs-surface); }
+  .history-collection.has-selection { border: 1px solid var(--cs-accent); background: var(--cs-accent-soft); }
+  .history-collection.is-empty .collection-more { display: none; }
+  [data-kb-view="notes"] .kb-section-highlights,
+  [data-kb-view="notes"] .kb-section-tools { display: none; }
+  [data-kb-view="highlights"] .kb-section-notes,
+  [data-kb-view="highlights"] .kb-section-tools { display: none; }
+  [data-kb-view="tools"] .kb-section-notes,
+  [data-kb-view="tools"] .kb-section-highlights { display: none; }
   .hl-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0 8px; }
   .hl-toolbar input[type=text], .hl-toolbar select { font-size: 12.5px; padding: 6px 9px; border: 1px solid var(--cs-border); border-radius: 8px; background: var(--cs-bg); color: var(--cs-text); }
   .hl-toolbar input[type=text] { flex: 1; min-width: 180px; }
@@ -386,125 +417,180 @@
       <div class="row" style="margin-top:12px"><button id="saveRules" class="btn">保存规则</button><button id="exportRules" class="btn secondary">导出 JSON</button><button id="importRules" class="btn secondary">导入 JSON</button><input type="file" id="importFile" accept="application/json" style="display:none"></div>
     </div>
 
-    <div class="settings-card nav-panel" data-panel="kb" hidden>
-      <h2>本地导出历史（离线知识库）</h2>
-      <div class="row">
-        <input type="text" id="historySearch" placeholder="搜索标题 / 平台 / 内容">
-        <select id="historyPlatform"><option value="">全部平台</option></select>
-        <select id="historyContentType"><option value="">全部内容</option><option value="code">含代码</option><option value="math">含公式</option><option value="image">含图片</option></select>
-        <select id="historyCodeLang"><option value="">全部代码语言</option></select>
-        <select id="historySort" aria-label="排序方式" style="max-width:130px;">
-          <option value="newest">最新优先</option>
-          <option value="oldest">最早优先</option>
-          <option value="longest">字数最多</option>
-          <option value="title">标题序</option>
-        </select>
-        <input type="text" id="historyTag" placeholder="按标签过滤">
-        <label class="history-toggle"><input type="checkbox" id="historyStarred"> 仅看星标</label>
-        <button id="historyResetFilters" class="btn secondary" type="button">重置筛选</button>
-        <button id="dedupeHistory" class="btn secondary">清理重复快照</button>
-        <button id="generateWeeklyDigest" class="btn secondary">生成周报 (7天)</button>
-        <button id="generateMonthlyDigest" class="btn secondary">生成月报 (30天)</button>
-        <button id="clearHistory" class="btn secondary">清空全部</button>
-      </div>
-      <div id="historyTagChips" class="tag-chips" aria-label="高频标签快捷筛选"></div>
-      <details id="digestPreviewCard" class="digest-preview" hidden>
-        <summary id="digestPreviewTitle">学习报告预览</summary>
-        <div id="digestPreviewStats" class="digest-stats"></div>
-        <pre id="digestPreviewMarkdown"></pre>
-        <div class="digest-actions">
-          <button id="copyDigestMarkdown" class="btn secondary" type="button">复制 Markdown</button>
-          <button id="downloadDigestMarkdown" class="btn secondary" type="button">下载 .md</button>
+    <div class="settings-card nav-panel" data-panel="kb" data-kb-view="notes" hidden>
+      <div class="kb-header-row">
+        <h2>离线知识库</h2>
+        <div class="kb-subnav" role="tablist" aria-label="知识库视图">
+          <button type="button" class="kb-subtab is-active" data-kb-tab="notes">全部笔记 <span id="kbTabNotesCount" class="kb-subtab-count">0</span></button>
+          <button type="button" class="kb-subtab" data-kb-tab="highlights">高亮与批注 <span id="kbTabHighlightsCount" class="kb-subtab-count">0</span></button>
+          <button type="button" class="kb-subtab" data-kb-tab="tools">图谱与智能工具</button>
         </div>
-      </details>
-      <div class="history-summary" id="historyCount">共 0 条记录</div>
-      <div class="row" style="gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap;">
-        <input type="text" id="ragSearchInput" placeholder="自然语言 BM25 检索历史（如：Redis 锁续期）" style="flex:1;min-width:200px;">
-        <select id="ragReadStatusFilter" aria-label="消化状态筛选" style="max-width:120px;">
-          <option value="">全部状态</option>
-          <option value="unread">待读</option>
-          <option value="learning">消化中</option>
-          <option value="mastered">已掌握</option>
-        </select>
-        <button id="ragSearchBtn" class="btn secondary" type="button">智能检索</button>
-        <button id="buildTimelineBtn" class="btn secondary" type="button">演进时间线</button>
-        <button id="showBacklinksBtn" class="btn secondary" type="button">回链总览</button>
-        <span id="readProgressBadge" style="font-size:12px;color:var(--cs-muted);"></span>
       </div>
-      <div id="ragSearchResults" style="font-size:12px;color:var(--cs-muted);margin-bottom:8px;"></div>
-      <div class="history-collection" id="historyCollectionBar">
-        <span class="collection-count" id="historySelectedCount">已勾选 0 条</span>
-        <div class="collection-group">
-          <button id="collectionSelectAll" class="btn secondary" type="button">全选当前</button>
-          <button id="collectionInvert" class="btn secondary" type="button">反选当前</button>
-          <button id="collectionClear" class="btn secondary" type="button">清空勾选</button>
+
+      <div class="kb-stats-grid" aria-label="知识库概览">
+        <button type="button" class="kb-stat-card" id="kbStatNotesCard">
+          <span class="kb-stat-label">导出笔记</span>
+          <span class="kb-stat-value" id="kbStatNotes">0</span>
+          <span class="kb-stat-sub" id="kbStatMastered">已掌握 0%</span>
+        </button>
+        <button type="button" class="kb-stat-card" id="kbStatHighlightsCard">
+          <span class="kb-stat-label">高亮与批注</span>
+          <span class="kb-stat-value" id="kbStatHighlights">0</span>
+          <span class="kb-stat-sub" id="kbStatWithNotes">含批注 0 条</span>
+        </button>
+        <button type="button" class="kb-stat-card" id="kbStatStarredCard">
+          <span class="kb-stat-label">星标精选</span>
+          <span class="kb-stat-value" id="kbStatStarred">0</span>
+          <span class="kb-stat-sub">点击筛选星标</span>
+        </button>
+        <div class="kb-stat-card">
+          <span class="kb-stat-label">覆盖平台</span>
+          <span class="kb-stat-value" id="kbStatPlatforms">0</span>
+          <span class="kb-stat-sub" id="kbStatPlatformHint">跨站离线聚合</span>
         </div>
-        <span class="collection-divider" aria-hidden="true"></span>
-        <div class="collection-group">
-          <button id="collectionMd" class="btn">合并下载 .md</button>
-          <button id="collectionAddTag" class="btn secondary" type="button">批量加标签</button>
-          <button id="collectionRemoveTag" class="btn secondary" type="button">批量去标签</button>
-          <select id="collectionReadStatus" aria-label="批量修改消化状态" style="max-width:128px;font-size:12.5px;padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);color:var(--cs-text);">
-            <option value="">标为状态…</option>
-            <option value="unread">待读</option>
-            <option value="learning">消化中</option>
-            <option value="mastered">已掌握</option>
+      </div>
+
+      <div class="kb-section-notes">
+        <div class="kb-filter-bar">
+          <input type="text" id="historySearch" placeholder="搜索标题 / 平台 / 内容 / 标签">
+          <select id="historyPlatform"><option value="">全部平台</option></select>
+          <select id="historySort" aria-label="排序方式" style="max-width:130px;">
+            <option value="newest">最新优先</option>
+            <option value="oldest">最早优先</option>
+            <option value="longest">字数最多</option>
+            <option value="title">标题序</option>
           </select>
-          <button id="collectionDelete" class="btn secondary btn-danger-outline" type="button">批量删除</button>
+          <label class="history-toggle"><input type="checkbox" id="historyStarred"> 仅看星标</label>
+          <button id="historyResetFilters" class="btn secondary" type="button">重置筛选</button>
         </div>
-        <details class="collection-more" id="collectionMoreExports" style="width:100%;">
-          <summary>导出更多格式（HTML / EPUB / 字幕 / Anki / RIS / CSV…）</summary>
-          <div class="collection-more-panel">
-            <div class="collection-more-row">
-              <span class="collection-more-label">文档与知识库</span>
-              <button id="collectionChapterMd" class="btn secondary" type="button">按章节 .md</button>
-              <button id="collectionHtml" class="btn secondary" type="button">合并下载 .html</button>
-              <button id="collectionEpub" class="btn secondary" type="button">合并下载 .epub</button>
-              <button id="collectionZip" class="btn secondary" type="button">打包拆分 .zip</button>
-              <button id="collectionMoc" class="btn secondary" type="button">生成 MOC 索引 (.md)</button>
-            </div>
-            <div class="collection-more-row">
-              <span class="collection-more-label">影音与字幕</span>
-              <button id="collectionPodcast" class="btn secondary" type="button">口播稿 .md</button>
-              <button id="collectionSrt" class="btn secondary" type="button">SRT 字幕</button>
-              <button id="collectionVtt" class="btn secondary" type="button">VTT 字幕</button>
-            </div>
-            <div class="collection-more-row">
-              <span class="collection-more-label">学术与数据</span>
-              <button id="collectionAnki" class="btn secondary" type="button">Anki .tsv</button>
-              <button id="collectionRis" class="btn secondary" type="button">文献 .ris</button>
-              <button id="collectionJsonl" class="btn secondary" type="button">导出 .jsonl</button>
-              <button id="collectionCsv" class="btn secondary" type="button">导出 .csv</button>
-            </div>
+        <details class="kb-filter-more" id="kbFilterMore">
+          <summary>高级筛选与维护（内容类型 / 代码语言 / 标签 / 清理 / 清空）</summary>
+          <div class="row" style="gap:8px;">
+            <select id="historyContentType"><option value="">全部内容</option><option value="code">含代码</option><option value="math">含公式</option><option value="image">含图片</option></select>
+            <select id="historyCodeLang"><option value="">全部代码语言</option></select>
+            <input type="text" id="historyTag" placeholder="按标签过滤">
+            <button id="dedupeHistory" class="btn secondary" type="button">清理重复快照</button>
+            <button id="clearHistory" class="btn secondary btn-danger-outline" type="button">清空全部</button>
           </div>
         </details>
+        <div id="historyTagChips" class="tag-chips" aria-label="高频标签快捷筛选"></div>
+        <div class="history-summary" id="historyCount">共 0 条记录</div>
+        <div class="history-collection is-empty" id="historyCollectionBar">
+          <span class="collection-count" id="historySelectedCount">已勾选 0 条</span>
+          <div class="collection-group">
+            <button id="collectionSelectAll" class="btn secondary" type="button">全选当前</button>
+            <button id="collectionInvert" class="btn secondary" type="button">反选当前</button>
+            <button id="collectionClear" class="btn secondary" type="button">清空勾选</button>
+          </div>
+          <span class="collection-divider" aria-hidden="true"></span>
+          <div class="collection-group">
+            <button id="collectionMd" class="btn">合并下载 .md</button>
+            <button id="collectionAddTag" class="btn secondary" type="button">批量加标签</button>
+            <button id="collectionRemoveTag" class="btn secondary" type="button">批量去标签</button>
+            <select id="collectionReadStatus" aria-label="批量修改消化状态" style="max-width:128px;font-size:12.5px;padding:6px 8px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);color:var(--cs-text);">
+              <option value="">标为状态…</option>
+              <option value="unread">待读</option>
+              <option value="learning">消化中</option>
+              <option value="mastered">已掌握</option>
+            </select>
+            <button id="collectionDelete" class="btn secondary btn-danger-outline" type="button">批量删除</button>
+          </div>
+          <details class="collection-more" id="collectionMoreExports" style="width:100%;">
+            <summary>导出更多格式（HTML / EPUB / 字幕 / Anki / RIS / CSV…）</summary>
+            <div class="collection-more-panel">
+              <div class="collection-more-row">
+                <span class="collection-more-label">文档与知识库</span>
+                <button id="collectionChapterMd" class="btn secondary" type="button">按章节 .md</button>
+                <button id="collectionHtml" class="btn secondary" type="button">合并下载 .html</button>
+                <button id="collectionEpub" class="btn secondary" type="button">合并下载 .epub</button>
+                <button id="collectionZip" class="btn secondary" type="button">打包拆分 .zip</button>
+                <button id="collectionMoc" class="btn secondary" type="button">生成 MOC 索引 (.md)</button>
+              </div>
+              <div class="collection-more-row">
+                <span class="collection-more-label">影音与字幕</span>
+                <button id="collectionPodcast" class="btn secondary" type="button">口播稿 .md</button>
+                <button id="collectionSrt" class="btn secondary" type="button">SRT 字幕</button>
+                <button id="collectionVtt" class="btn secondary" type="button">VTT 字幕</button>
+              </div>
+              <div class="collection-more-row">
+                <span class="collection-more-label">学术与数据</span>
+                <button id="collectionAnki" class="btn secondary" type="button">Anki .tsv</button>
+                <button id="collectionRis" class="btn secondary" type="button">文献 .ris</button>
+                <button id="collectionJsonl" class="btn secondary" type="button">导出 .jsonl</button>
+                <button id="collectionCsv" class="btn secondary" type="button">导出 .csv</button>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div id="historyList"></div>
       </div>
-      <details class="kb-graph-details" id="kbHighlightsPanel" open>
-        <summary>划词高亮与批注库 <span id="highlightsCountBadge" class="platform-badge" style="margin-left:6px;">0 条</span></summary>
-        <div class="hl-toolbar">
-          <input type="text" id="highlightsSearch" placeholder="搜索高亮引文 / 批注 / 标题 / 平台">
-          <select id="highlightsColorFilter" aria-label="按高亮颜色筛选">
-            <option value="">全部颜色</option>
-            <option value="yellow">黄色</option>
-            <option value="green">绿色</option>
-            <option value="blue">蓝色</option>
-          </select>
-          <label class="history-toggle"><input type="checkbox" id="highlightsOnlyNotes"> 仅看含批注</label>
-          <button id="highlightsExportMd" class="btn secondary" type="button">导出全部高亮 .md</button>
-          <button id="highlightsRefresh" class="btn secondary" type="button">刷新</button>
+
+      <div class="kb-section-highlights">
+        <details class="kb-graph-details" id="kbHighlightsPanel" open>
+          <summary>划词高亮与批注库 <span id="highlightsCountBadge" class="platform-badge" style="margin-left:6px;">0 条</span></summary>
+          <div class="hl-toolbar">
+            <input type="text" id="highlightsSearch" placeholder="搜索高亮引文 / 批注 / 标题 / 平台">
+            <select id="highlightsColorFilter" aria-label="按高亮颜色筛选">
+              <option value="">全部颜色</option>
+              <option value="yellow">黄色</option>
+              <option value="green">绿色</option>
+              <option value="blue">蓝色</option>
+            </select>
+            <label class="history-toggle"><input type="checkbox" id="highlightsOnlyNotes"> 仅看含批注</label>
+            <button id="highlightsExportMd" class="btn secondary" type="button">导出全部高亮 .md</button>
+            <button id="highlightsMigrateLegacy" class="btn secondary" type="button" title="扫描当前已打开的 AI 对话标签页，把旧版按站点保存的高亮迁移到统一离线知识库">迁移旧版高亮</button>
+            <button id="highlightsRefresh" class="btn secondary" type="button">刷新</button>
+          </div>
+          <div id="highlightsList" class="hl-list"></div>
+        </details>
+      </div>
+
+      <div class="kb-section-tools">
+        <div class="kb-tools-card">
+          <h3>学习报告与周期复盘</h3>
+          <div class="row" style="gap:8px;flex-wrap:wrap;">
+            <button id="generateWeeklyDigest" class="btn secondary" type="button">生成周报 (7天)</button>
+            <button id="generateMonthlyDigest" class="btn secondary" type="button">生成月报 (30天)</button>
+            <span id="readProgressBadge" style="font-size:12px;color:var(--cs-muted);margin-left:auto;"></span>
+          </div>
+          <details id="digestPreviewCard" class="digest-preview" hidden>
+            <summary id="digestPreviewTitle">学习报告预览</summary>
+            <div id="digestPreviewStats" class="digest-stats"></div>
+            <pre id="digestPreviewMarkdown"></pre>
+            <div class="digest-actions">
+              <button id="copyDigestMarkdown" class="btn secondary" type="button">复制 Markdown</button>
+              <button id="downloadDigestMarkdown" class="btn secondary" type="button">下载 .md</button>
+            </div>
+          </details>
         </div>
-        <div id="highlightsList" class="hl-list"></div>
-      </details>
-      <details class="kb-graph-details" id="kbGraphPanel">
-        <summary>离线知识图谱预览</summary>
-        <div class="row" style="gap:8px;margin:10px 0 8px;">
-          <button id="renderKnowledgeGraph" class="btn secondary" type="button">生成知识图谱</button>
-          <input type="text" id="knowledgeGraphPlatform" placeholder="可选：按平台筛选" style="max-width:160px;">
-          <span id="knowledgeGraphMeta" style="font-size:12px;color:var(--cs-muted);align-self:center;"></span>
+
+        <div class="kb-tools-card">
+          <h3>自然语言检索、时间线与双向回链</h3>
+          <div class="row" style="gap:8px;margin-bottom:8px;align-items:center;flex-wrap:wrap;">
+            <input type="text" id="ragSearchInput" placeholder="自然语言 BM25 检索历史（如：Redis 锁续期）" style="flex:1;min-width:200px;">
+            <select id="ragReadStatusFilter" aria-label="消化状态筛选" style="max-width:120px;">
+              <option value="">全部状态</option>
+              <option value="unread">待读</option>
+              <option value="learning">消化中</option>
+              <option value="mastered">已掌握</option>
+            </select>
+            <button id="ragSearchBtn" class="btn secondary" type="button">智能检索</button>
+            <button id="buildTimelineBtn" class="btn secondary" type="button">演进时间线</button>
+            <button id="showBacklinksBtn" class="btn secondary" type="button">回链总览</button>
+          </div>
+          <div id="ragSearchResults" style="font-size:12px;color:var(--cs-muted);"></div>
         </div>
-        <div id="knowledgeGraphView" style="border:1px solid var(--cs-border);border-radius:10px;overflow:hidden;min-height:48px;background:var(--cs-bg);"></div>
-      </details>
-      <div id="historyList"></div>
+
+        <details class="kb-graph-details" id="kbGraphPanel" open>
+          <summary>离线知识图谱预览</summary>
+          <div class="row" style="gap:8px;margin:10px 0 8px;">
+            <button id="renderKnowledgeGraph" class="btn secondary" type="button">生成知识图谱</button>
+            <input type="text" id="knowledgeGraphPlatform" placeholder="可选：按平台筛选" style="max-width:160px;">
+            <span id="knowledgeGraphMeta" style="font-size:12px;color:var(--cs-muted);align-self:center;"></span>
+          </div>
+          <div id="knowledgeGraphView" style="border:1px solid var(--cs-border);border-radius:10px;overflow:hidden;min-height:48px;background:var(--cs-bg);"></div>
+        </details>
+      </div>
     </div>
 
     <div class="settings-card nav-panel" data-panel="automation" hidden>
