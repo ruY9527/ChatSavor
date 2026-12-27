@@ -296,12 +296,26 @@
     };
   }
 
+  function buildFilename(title, sourcePlatform) {
+    var raw = (String(title || '').trim() || (String(sourcePlatform || 'AI').trim() + '-handoff')).replace(/\.md$/i, '');
+    var safe = raw
+      .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^[._\s]+|[._\s]+$/g, '')
+      .slice(0, 64);
+    if (!safe) safe = 'chatsavor_handoff';
+    return safe + '.md';
+  }
+
   function startHandoff(targetId, promptText, meta) {
     var target = findTarget(targetId);
     if (!target) {
       return Promise.resolve({ ok: false, error: 'Unsupported target platform: ' + targetId });
     }
     var m = meta || {};
+    var mode = m.mode === 'file' ? 'file' : 'text';
+    var filename = m.filename ? String(m.filename) : buildFilename(m.title, m.sourcePlatform);
     if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
       return Promise.resolve({ ok: false, error: 'chrome.runtime.sendMessage unavailable' });
     }
@@ -317,6 +331,9 @@
             sourcePlatform: String(m.sourcePlatform || 'AI'),
             turnCount: Number(m.turnCount || 0),
             title: String(m.title || ''),
+            mode: mode,
+            filename: filename,
+            fileInstruction: String(m.fileInstruction || ''),
           },
         }, function(res) {
           if (chrome.runtime.lastError) {
@@ -337,6 +354,7 @@
     estimateTokens: estimateTokens,
     selectTurns: selectTurns,
     buildPrompt: buildPrompt,
+    buildFilename: buildFilename,
     startHandoff: startHandoff,
     MAX_RECOMMENDED_CHARS: MAX_RECOMMENDED_CHARS,
   };

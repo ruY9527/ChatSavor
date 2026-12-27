@@ -285,6 +285,157 @@
     } catch (ignored) {}
   }
 
+  function findDocumentFileInputEl() {
+    var nodes = document.querySelectorAll('input[type="file"]');
+    var emptyAccept = null;
+    var wildcardAccept = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el || el.disabled) continue;
+      var accept = String((el.getAttribute && el.getAttribute('accept')) || '').toLowerCase();
+      if (!accept) {
+        if (!emptyAccept) emptyAccept = el;
+        continue;
+      }
+      if (accept.indexOf('.md') !== -1 || accept.indexOf('markdown') !== -1 || accept.indexOf('text/plain') !== -1 || accept.indexOf('.txt') !== -1 || accept.indexOf('text/*') !== -1) {
+        return el;
+      }
+      if (accept.indexOf('*/*') !== -1 && !wildcardAccept) {
+        wildcardAccept = el;
+      }
+    }
+    return wildcardAccept || emptyAccept || null;
+  }
+
+  function sanitizeFilename(name) {
+    var raw = String(name || '').trim().replace(/\.md$/i, '');
+    if (!raw) return 'chatsavor_handoff.md';
+    var safe = raw.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^[._\s]+|[._\s]+$/g, '').slice(0, 64);
+    if (!safe) return 'chatsavor_handoff.md';
+    return safe + '.md';
+  }
+
+  function buildMarkdownFile(markdown, filename) {
+    var text = String(markdown == null ? '' : markdown);
+    if (!text.trim()) return null;
+    var safeName = sanitizeFilename(filename);
+    if (typeof File === 'function') {
+      try { return new File([text], safeName, { type: 'text/markdown;charset=utf-8' }); } catch (ignored) {}
+    }
+    return null;
+  }
+
+  function downloadMarkdownFallback(markdown, filename) {
+    try {
+      var text = String(markdown == null ? '' : markdown);
+      if (!text.trim()) return false;
+      var safeName = sanitizeFilename(filename);
+      if (typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false;
+      var blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = safeName;
+      a.style.display = 'none';
+      (document.body || document.documentElement).appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function() { try { URL.revokeObjectURL(url); } catch (ignored) {} }, 1500);
+      return true;
+    } catch (ignored) {
+      return false;
+    }
+  }
+
+  function uploadMarkdownToTarget(markdown, filename) {
+    var file = buildMarkdownFile(markdown, filename);
+    if (!file) return { ok: false, reason: 'empty', filename: sanitizeFilename(filename) };
+    var fileInput = findDocumentFileInputEl();
+    if (!fileInput || typeof DataTransfer !== 'function') {
+      return { ok: false, reason: 'no-file-input', filename: file.name };
+    }
+    try {
+      var dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event('input', { bubbles: true }));
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      return { ok: true, mode: 'file', filename: file.name };
+    } catch (err) {
+      return { ok: false, reason: String(err && err.message || err), filename: file.name };
+    }
+  }
+
+  function showFileToast(message, options) {
+    try {
+      var opts = options || {};
+      var existing = document.getElementById('cs-handoff-toast');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      var bar = document.createElement('div');
+      bar.id = 'cs-handoff-toast';
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483644;display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0f172a;color:#f8fafc;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.28);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:90vw;flex-wrap:wrap;';
+      var span = document.createElement('span');
+      span.textContent = message;
+      bar.appendChild(span);
+
+      var btnStyle = 'padding:3px 9px;border:1px solid rgba(148,163,184,0.45);background:rgba(255,255,255,0.08);color:#f1f5f9;border-radius:6px;cursor:pointer;font-size:12px;';
+      if (opts.text && opts.filename) {
+        var dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'cs-handoff-download-md';
+        dlBtn.textContent = '⬇ 下载 .md';
+        dlBtn.style.cssText = btnStyle;
+        dlBtn.addEventListener('click', function() {
+          downloadMarkdownFallback(opts.text, opts.filename);
+          dlBtn.textContent = '✓ 已下载';
+          setTimeout(function() { dlBtn.textContent = '⬇ 下载 .md'; }, 1500);
+        });
+        bar.appendChild(dlBtn);
+      }
+      if (opts.text && opts.inputEl) {
+        var fillBtn = document.createElement('button');
+        fillBtn.type = 'button';
+        fillBtn.className = 'cs-handoff-fill-text';
+        fillBtn.textContent = '改填文字';
+        fillBtn.style.cssText = btnStyle;
+        fillBtn.addEventListener('click', function() {
+          fillInputElement(opts.inputEl, opts.text);
+          if (bar.parentNode) bar.parentNode.removeChild(bar);
+        });
+        bar.appendChild(fillBtn);
+      }
+      if (opts.text) {
+        var copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'cs-handoff-copy-md';
+        copyBtn.textContent = '复制正文';
+        copyBtn.style.cssText = btnStyle;
+        copyBtn.addEventListener('click', function() {
+          copyFallback(opts.text).then(function(ok) {
+            copyBtn.textContent = ok ? '✓ 已复制' : '复制失败';
+            setTimeout(function() { copyBtn.textContent = '复制正文'; }, 1500);
+          });
+        });
+        bar.appendChild(copyBtn);
+      }
+
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '×';
+      closeBtn.style.cssText = 'border:0;background:transparent;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px;';
+      var hideTimer = setTimeout(function() {
+        if (bar.parentNode) bar.parentNode.removeChild(bar);
+      }, 18000);
+      closeBtn.addEventListener('click', function() {
+        clearTimeout(hideTimer);
+        if (bar.parentNode) bar.parentNode.removeChild(bar);
+      });
+      bar.appendChild(closeBtn);
+      document.body.appendChild(bar);
+    } catch (ignored) {}
+  }
+
   function applyHandoffPayload(payload, options) {
     var data = payload || {};
     var opts = options || {};
@@ -298,10 +449,37 @@
     var maxWaitMs = typeof opts.maxWaitMs === 'number' ? opts.maxWaitMs : 8000;
     var stepMs = typeof opts.stepMs === 'number' ? opts.stepMs : 250;
     var start = Date.now();
+    var isFileMode = data.mode === 'file';
+    var filename = sanitizeFilename(data.filename || (api && typeof api.buildFilename === 'function' ? api.buildFilename(data.title, data.sourcePlatform) : 'chatsavor_handoff.md'));
+    var fileInstruction = String(data.fileInstruction || '').trim();
 
     return new Promise(function(resolve) {
       function attempt() {
         var inputEl = findInputEl(selectors);
+        if (isFileMode) {
+          var docInput = findDocumentFileInputEl();
+          if (docInput) {
+            var uploaded = uploadMarkdownToTarget(text, filename);
+            if (uploaded.ok) {
+              if (fileInstruction && inputEl) fillInputElement(inputEl, fileInstruction);
+              var srcPartF = data.sourcePlatform ? ('来自 ' + data.sourcePlatform + ' 的 ') : '';
+              showFileToast('✅ 已将 ' + srcPartF + uploaded.filename + ' 作为附件上传，请在输入框编写你的探索问题后发送', { text: text, filename: uploaded.filename, inputEl: inputEl });
+              resolve({ ok: true, mode: 'file', filename: uploaded.filename });
+              return;
+            }
+          }
+          if (Date.now() - start < maxWaitMs) {
+            setTimeout(attempt, stepMs);
+            return;
+          }
+          var downloaded = opts.autoDownload === false ? false : downloadMarkdownFallback(text, filename);
+          var msg = downloaded
+            ? ('📎 未检测到兼容的 .md 上传框，已自动下载 ' + filename + '，请拖入对话框继续探索')
+            : ('⚠️ 未检测到兼容的 .md 上传框，请点击下载 .md 或改填文字');
+          showFileToast(msg, { text: text, filename: filename, inputEl: inputEl });
+          resolve({ ok: downloaded, mode: downloaded ? 'file-download' : 'file-fallback', filename: filename });
+          return;
+        }
         if (inputEl) {
           var ok = fillInputElement(inputEl, text);
           if (ok) {
@@ -349,6 +527,11 @@
   globalThis.ChatSavorHandoffReceiver = {
     findInputEl: findInputEl,
     findFileInputEl: findFileInputEl,
+    findDocumentFileInputEl: findDocumentFileInputEl,
+    sanitizeFilename: sanitizeFilename,
+    buildMarkdownFile: buildMarkdownFile,
+    uploadMarkdownToTarget: uploadMarkdownToTarget,
+    downloadMarkdownFallback: downloadMarkdownFallback,
     extractImageUrls: extractImageUrls,
     uploadImagesToTarget: uploadImagesToTarget,
     fillInputElement: fillInputElement,

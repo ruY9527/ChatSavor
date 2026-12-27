@@ -2094,9 +2094,26 @@ window.ChatSavorCore = (function() {
           opt.textContent = '→ ' + t.label;
           handoffTargetSel.appendChild(opt);
         });
+        var handoffModeSel = document.createElement('select');
+        handoffModeSel.className = 'btn btn-format';
+        handoffModeSel.setAttribute('aria-label', '接力方式');
+        handoffModeSel.style.cssText = 'padding:3px 6px;font-size:12px;';
+        [['text', '预填文字'], ['file', '上传 .md 附件']].forEach(function(pair) {
+          var opt = document.createElement('option');
+          opt.value = pair[0];
+          opt.textContent = pair[1];
+          handoffModeSel.appendChild(opt);
+        });
+        handoffModeSel.value = cachedPrefs.handoffMode === 'file' ? 'file' : 'text';
+        handoffModeSel.addEventListener('change', function() {
+          persistPref('handoffMode', handoffModeSel.value === 'file' ? 'file' : 'text');
+        });
         var btnHandoff = makeBtn('跨平台接力', 'btn btn-format', function() {
           try {
-            copyStatus.textContent = '正在打开目标平台并准备接力上下文…';
+            var mode = handoffModeSel.value === 'file' ? 'file' : 'text';
+            copyStatus.textContent = mode === 'file'
+              ? '正在打开目标平台并准备上传 .md 附件…'
+              : '正在打开目标平台并准备接力上下文…';
             var meta = metaApi().getPageMeta(options.platformId, markdown);
             var handoffPayload = {
               sourcePlatform: meta.platform || options.platformId || 'AI',
@@ -2112,16 +2129,25 @@ window.ChatSavorCore = (function() {
               redact: !!redactionEnabled(),
               redactConfig: redactOptions(),
             });
-            handoffApi.startHandoff(handoffTargetSel.value, built.text, {
+            var handoffContent = mode === 'file' ? effectiveMd() : built.text;
+            var handoffFilename = typeof handoffApi.buildFilename === 'function'
+              ? handoffApi.buildFilename(meta.title || '', meta.platform || options.platformId || 'AI')
+              : 'chatsavor_handoff.md';
+            handoffApi.startHandoff(handoffTargetSel.value, handoffContent, {
               sourcePlatform: meta.platform || options.platformId || 'AI',
               turnCount: built.turnCount,
               title: meta.title || '',
+              mode: mode,
+              filename: handoffFilename,
+              fileInstruction: '',
             }).then(function(res) {
               if (res && res.ok) {
                 var redactTip = built.redactedCount ? ('（已脱敏 ' + built.redactedCount + ' 处）') : '';
-                copyStatus.textContent = '✅ 正在打开目标平台并预填接力上下文（约 ' + built.estimatedTokens + ' tokens）' + redactTip + '。';
+                copyStatus.textContent = mode === 'file'
+                  ? ('✅ 正在打开目标平台并注入 ' + handoffFilename + ' 附件' + redactTip + '。')
+                  : ('✅ 正在打开目标平台并预填接力上下文（约 ' + built.estimatedTokens + ' tokens）' + redactTip + '。');
               } else {
-                copyPlainText(built.text).then(function() {
+                copyPlainText(handoffContent).then(function() {
                   copyStatus.textContent = '⚠️ 接力启动失败（' + ((res && res.error) || '请重试') + '），已为您复制到剪贴板。';
                 }, function() {
                   copyStatus.textContent = '⚠️ 接力启动失败：' + ((res && res.error) || '请重试');
@@ -2137,6 +2163,7 @@ window.ChatSavorCore = (function() {
         var handoffPair = document.createElement('span');
         handoffPair.className = 'cs-tool-pair';
         handoffPair.appendChild(handoffTargetSel);
+        handoffPair.appendChild(handoffModeSel);
         handoffPair.appendChild(btnHandoff);
         researchDock.appendChild(handoffPair);
       }

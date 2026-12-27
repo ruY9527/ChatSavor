@@ -144,3 +144,97 @@ test('V23C-5 handoff receiver falls back to clipboard when no input exists', asy
   assert.equal(res.mode, 'clipboard');
   assert.equal(copiedText, 'Fallback context');
 });
+
+test('V23C-6 buildFilename sanitizes illegal characters and appends .md', () => {
+  const { ctx } = createCtx('<!doctype html><html><body></body></html>', 'https://chatgpt.com/');
+  const h = ctx.ChatSavorHandoff;
+  assert.equal(h.buildFilename('HSI:MSI / 融合? 调研*', 'Grok'), 'HSI_MSI_融合_调研.md');
+  assert.equal(h.buildFilename('report.md', 'Claude'), 'report.md');
+  assert.equal(h.buildFilename('', 'DeepSeek'), 'DeepSeek-handoff.md');
+  assert.ok(h.buildFilename('a'.repeat(120), 'Grok').length <= 67);
+});
+
+test('V23C-7 file-mode handoff picks doc input (skipping image/*), injects .md File, keeps textarea clean', async () => {
+  const { ctx } = createCtx(
+    '<!doctype html><html><body>' +
+    '<input type="file" id="img-only" accept="image/png,image/jpeg" />' +
+    '<input type="file" id="doc-input" accept=".md,.txt,text/markdown" />' +
+    '<textarea id="prompt-textarea"></textarea>' +
+    '</body></html>',
+    'https://chatgpt.com/'
+  );
+  const doc = ctx.document;
+  const imgInput = doc.getElementById('img-only');
+  const docInput = doc.getElementById('doc-input');
+  const textarea = doc.getElementById('prompt-textarea');
+  assert.equal(ctx.ChatSavorHandoffReceiver.findDocumentFileInputEl(), docInput, 'must skip image-only input');
+
+  let injectedFiles = null;
+  let changeFired = 0;
+  let inputFired = 0;
+  docInput.addEventListener('change', () => { changeFired++; });
+  docInput.addEventListener('input', () => { inputFired++; });
+  Object.defineProperty(docInput, 'files', {
+    configurable: true,
+    set(v) { injectedFiles = v; },
+    get() { return injectedFiles; },
+  });
+  ctx.DataTransfer = class {
+    constructor() {
+      const list = [];
+      this.files = list;
+      this.items = { add(f) { list.push(f); } };
+    }
+  };
+
+  const md = '# Research Context\n\n$$\n\\mathcal{L} = \\frac{1}{N}\n$$\n';
+  const res = await ctx.ChatSavorHandoffReceiver.applyHandoffPayload({
+    targetPlatform: 'chatgpt',
+    sourcePlatform: 'Grok',
+    mode: 'file',
+    filename: 'research:notes?.md',
+    fileInstruction: '',
+    promptText: md,
+  }, { maxWaitMs: 200, stepMs: 20 });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.mode, 'file');
+  assert.equal(res.filename, 'research_notes.md');
+  assert.equal(imgInput.files.length, 0, 'image-only input must remain untouched');
+  assert.equal(injectedFiles.length, 1);
+  assert.equal(injectedFiles[0].name, 'research_notes.md');
+  assert.equal(injectedFiles[0].type, 'text/markdown;charset=utf-8');
+  assert.equal(inputFired, 1);
+  assert.equal(changeFired, 1);
+  assert.equal(textarea.value, '', 'chat textarea stays clean so user can write their own prompt');
+
+  const toast = doc.getElementById('cs-handoff-toast');
+  assert.ok(toast);
+  assert.ok(toast.querySelector('.cs-handoff-download-md'));
+  assert.ok(toast.querySelector('.cs-handoff-fill-text'));
+  assert.ok(toast.querySelector('.cs-handoff-copy-md'));
+
+  // Clicking "改填文字" falls back cleanly to prefilling the textarea.
+  toast.querySelector('.cs-handoff-fill-text').click();
+  assert.equal(textarea.value, md);
+});
+
+test('V23C-8 file-mode handoff falls back safely when only image/* input exists', async () => {
+  const { ctx } = createCtx(
+    '<!doctype html><html><body><input type="file" accept="image/*" /><textarea id="chat"></textarea></body></html>',
+    'https://grok.com/'
+  );
+  assert.equal(ctx.ChatSavorHandoffReceiver.findDocumentFileInputEl(), null);
+  const res = await ctx.ChatSavorHandoffReceiver.applyHandoffPayload({
+    targetPlatform: 'grok',
+    sourcePlatform: 'Claude',
+    mode: 'file',
+    filename: 'notes.md',
+    promptText: '# Hello',
+  }, { maxWaitMs: 100, stepMs: 25, autoDownload: false });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.mode, 'file-fallback');
+  assert.equal(res.filename, 'notes.md');
+  assert.ok(ctx.document.getElementById('cs-handoff-toast'));
+});

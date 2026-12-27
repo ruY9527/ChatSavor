@@ -398,6 +398,9 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         turnCount: Number(hp.turnCount || 0),
         title: String(hp.title || ''),
         promptText: String(hp.promptText || ''),
+        mode: hp.mode === 'file' ? 'file' : 'text',
+        filename: String(hp.filename || ''),
+        fileInstruction: String(hp.fileInstruction || ''),
         expiresAt: expiresAt,
       };
       var storeArea = (chrome.storage && chrome.storage.session) ? chrome.storage.session : null;
