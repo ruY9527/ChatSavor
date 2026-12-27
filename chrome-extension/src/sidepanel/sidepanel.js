@@ -1169,6 +1169,7 @@
       var el = $(id);
       if (el) el.addEventListener(id === 'sp-kb-search' ? 'input' : 'change', renderKbNotes);
     });
+    if ($('sp-kb-unified-search')) $('sp-kb-unified-search').addEventListener('input', renderKbUnifiedSearch);
     ['sp-kb-hl-search', 'sp-kb-hl-color', 'sp-kb-hl-only-notes'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener(id === 'sp-kb-hl-search' ? 'input' : 'change', renderKbHighlights);
@@ -2144,8 +2145,85 @@
     });
   }
 
+  function renderKbUnifiedSearch() {
+    var list = $('sp-kb-unified-list');
+    var statsEl = $('sp-kb-unified-stats');
+    if (!list) return;
+    var q = ($('sp-kb-unified-search') && $('sp-kb-unified-search').value || '').trim();
+    var us = window.ChatSavorUnifiedSearch;
+    if (!us || typeof us.searchAll !== 'function') {
+      list.textContent = '统一检索模块未就绪。';
+      return;
+    }
+    var basket = typeof activeBasket === 'function' ? activeBasket() : null;
+    var out = us.searchAll(q, {
+      history: kbState.notes || [],
+      highlights: kbState.highlights || [],
+      basketItems: (basket && Array.isArray(basket.items)) ? basket.items : []
+    });
+    if (statsEl) {
+      statsEl.textContent = '共命中 ' + out.total + ' 项（历史 ' + out.counts.history + ' · 高亮 ' + out.counts.highlight + ' · 知识篮 ' + out.counts.basket + '）';
+    }
+    list.textContent = '';
+    if (!out.items.length) {
+      var empty = document.createElement('div');
+      empty.className = 'sp-kb-empty';
+      empty.textContent = q ? '没有匹配「' + q + '」的历史、高亮或知识篮条目。' : '输入关键词，一次同时检索历史笔记、划词高亮与知识篮。';
+      list.appendChild(empty);
+      return;
+    }
+    var typeLabel = { history: '历史', highlight: '高亮', basket: '知识篮' };
+    out.items.forEach(function (hit) {
+      var card = document.createElement('article');
+      card.className = 'sp-kb-card sp-kb-unified-item';
+      var head = document.createElement('div');
+      head.className = 'sp-kb-card-head';
+      var badge = document.createElement('span');
+      badge.className = 'sp-kb-badge';
+      badge.textContent = typeLabel[hit.type] || hit.type;
+      var title = document.createElement('span');
+      title.className = 'sp-kb-card-title';
+      title.textContent = hit.title || '未命名';
+      head.appendChild(badge); head.appendChild(title);
+      card.appendChild(head);
+      if (hit.snippet) {
+        var excerpt = document.createElement('div');
+        excerpt.className = 'sp-kb-excerpt';
+        excerpt.textContent = hit.snippet;
+        card.appendChild(excerpt);
+      }
+      var actions = document.createElement('div');
+      actions.className = 'sp-kb-actions';
+      if (hit.type !== 'basket') {
+        var addBtn = document.createElement('button');
+        addBtn.type = 'button'; addBtn.className = 'sp-mini-btn'; addBtn.textContent = '🧺 入篮';
+        addBtn.addEventListener('click', function () {
+          var raw = hit.raw || {};
+          addKbEntryToBasket({
+            platform: hit.platform || 'KB',
+            title: hit.title || '知识条目',
+            sourceUrl: hit.sourceUrl || '',
+            markdown: hit.type === 'highlight' ? String(raw.quote || '') : String(raw.markdown || ''),
+            question: hit.type === 'highlight' ? '高亮复用' : '知识库引用',
+            captureType: hit.type === 'highlight' ? 'highlight' : 'note'
+          });
+        });
+        actions.appendChild(addBtn);
+      }
+      if (hit.sourceUrl && /^https?:\/\//i.test(hit.sourceUrl)) {
+        var link = document.createElement('a');
+        link.className = 'sp-mini-btn sp-review-link';
+        link.href = hit.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = '原对话';
+        actions.appendChild(link);
+      }
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+  }
+
   function switchKbSubView(sub) {
-    kbState.subView = sub === 'highlights' ? 'highlights' : 'notes';
+    kbState.subView = (sub === 'highlights' || sub === 'unified') ? sub : 'notes';
     kbState.detailId = '';
     document.querySelectorAll('.sp-kb-subtab').forEach(function (btn) {
       btn.classList.toggle('is-active', btn.dataset.spKbTab === kbState.subView);
@@ -2153,6 +2231,8 @@
     if ($('sp-kb-detail-view')) $('sp-kb-detail-view').hidden = true;
     if ($('sp-kb-notes-view')) $('sp-kb-notes-view').hidden = kbState.subView !== 'notes';
     if ($('sp-kb-highlights-view')) $('sp-kb-highlights-view').hidden = kbState.subView !== 'highlights';
+    if ($('sp-kb-unified-view')) $('sp-kb-unified-view').hidden = kbState.subView !== 'unified';
+    if (kbState.subView === 'unified') renderKbUnifiedSearch();
   }
 
   function switchTopView(view) {

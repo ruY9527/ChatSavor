@@ -22,7 +22,7 @@ window.ChatSavorCore = (function() {
     quickAction: 'copy-md', activeVaultProfile: '', lang: 'auto', wideModal: false,
     minimapEnabled: true, minimapMinTurns: 3, minimapDefaultExpanded: false,
     highlighterEnabled: true,
-    localAi: null, autoRules: [], redactionPolicyRules: [],
+    localAi: null, autoRules: [], redactionPolicyRules: [], customWorkflows: [],
   };
   var cachedPrefs = prefsStore ? prefsStore.raw : Object.assign({}, PREFS_DEFAULTS);
 
@@ -2090,19 +2090,29 @@ window.ChatSavorCore = (function() {
         wfSel.className = 'btn btn-format cs-workflow-select';
         wfSel.setAttribute('aria-label', '一键工作流');
         wfSel.style.cssText = 'padding:3px 6px;font-size:12px;';
-        [
+        var builtinWfList = [
           ['obsidian-daily', '⚡ Obsidian 沉淀'],
           ['academic-archive', '⚡ 学术论文归档'],
           ['social-distribution', '⚡ 自媒体分发'],
           ['handoff-deep-dive', '⚡ 跨平台接力深挖']
-        ].forEach(function(pair) {
+        ];
+        builtinWfList.forEach(function(pair) {
           var opt = document.createElement('option');
           opt.value = pair[0]; opt.textContent = pair[1];
           wfSel.appendChild(opt);
         });
+        if (Array.isArray(cachedPrefs.customWorkflows)) {
+          cachedPrefs.customWorkflows.forEach(function(cw) {
+            if (!cw || !cw.id || !cw.name) return;
+            var cOpt = document.createElement('option');
+            cOpt.value = String(cw.id); cOpt.textContent = '★ ' + String(cw.name);
+            wfSel.appendChild(cOpt);
+          });
+        }
         var btnWorkflow = makeBtn('运行流', 'btn btn-secondary cs-workflow-run', function() {
           ensureLazyGlobal('workflow', 'ChatSavorWorkflow', function(wfApi) {
             wfApi.runWorkflow(wfSel.value, { markdown: effectiveMd() }, {
+              customWorkflows: Array.isArray(cachedPrefs.customWorkflows) ? cachedPrefs.customWorkflows : [],
               redact: function(txt) {
                 var rApi = redactorApi();
                 return rApi && typeof rApi.redact === 'function' ? rApi.redact(txt, redactOptions()) : { text: txt, count: 0 };
@@ -2122,13 +2132,31 @@ window.ChatSavorCore = (function() {
               }
               if (res.prefsPatch && Object.keys(res.prefsPatch).length) {
                 persistPrefsPatch(res.prefsPatch);
+                refreshRenderedContent();
               }
-              copyStatus.textContent = '✅ 已执行工作流「' + res.workflow.name + '」（' + res.log.join(' → ') + '）';
+              if (res.target === 'academic' && res.issues && res.issues.length) {
+                copyStatus.textContent = '⚠️ 工作流「' + res.workflow.name + '」发现 ' + res.issues.length + ' 处公式待检查（已应用学术排版）。';
+              } else if (res.target === 'handoff') {
+                var hoEl = researchDock.querySelector('select[aria-label="接力目标平台"]');
+                if (hoEl && typeof hoEl.focus === 'function') hoEl.focus();
+                copyStatus.textContent = '✅ 工作流「' + res.workflow.name + '」已就绪，请选择目标平台发送 .md 附件。';
+              } else {
+                copyStatus.textContent = '✅ 已执行工作流「' + res.workflow.name + '」（' + res.log.join(' → ') + '）';
+              }
             });
+          });
+        });
+        var moreToolsToggle = makeBtn('更多工具 ▾', 'btn btn-format cs-research-toggle', function() {
+          var collapsed = researchDock.classList.toggle('is-compact');
+          moreToolsToggle.textContent = collapsed ? '更多工具 ▸' : '更多工具 ▾';
+          Array.from(researchDock.children).forEach(function(child) {
+            if (child === dockLabelResearch || child === wfSel || child === btnWorkflow || child === moreToolsToggle) return;
+            child.hidden = collapsed;
           });
         });
         researchDock.appendChild(wfSel);
         researchDock.appendChild(btnWorkflow);
+        researchDock.appendChild(moreToolsToggle);
       }
       if (researchApi || window.ChatSavorLazyLoader) {
         var btnToc = makeBtn('插入目录', 'btn btn-format', function() {

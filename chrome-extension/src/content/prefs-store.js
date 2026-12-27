@@ -39,6 +39,7 @@ window.ChatSavorPrefs = (function() {
     localAi: null,
     autoRules: [],
     redactionPolicyRules: [],
+    customWorkflows: [],
   };
 
   var cached = {};

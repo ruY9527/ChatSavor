@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v5.0.0 · 100% 本地离线 · 702/702 回归测试通过',
+      'hero.badge': 'v5.1.0 · 100% 本地离线 · 706/706 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '702 项自动化测试护航',
+      'sec.b4Title': '706 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v5.0.0 · 100% Local Offline · 702/702 Tests Passing',
+      'hero.badge': 'v5.1.0 · 100% Local Offline · 706/706 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '702 Automated Regression Tests',
+      'sec.b4Title': '706 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
       items: [
         {
-          version: 'v5.0.0',
+          version: 'v5.1.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '全库统一检索 UI、工作流真联动与底栏折叠减负',
+          titleEn: 'Unified Search UI, Live Workflow Execution & Compact Dock',
+          pointsZh: [
+            'Side Panel 新增「全库」子视图，一次输入同时检索历史记录、划词高亮与知识篮',
+            '预览工作台「运行流」真正联动 academic 公式预检与 handoff 接力聚焦，并支持自定义工作流',
+            '预览工作台进阶工具栏新增「更多工具 ▾」折叠控制，全量测试达 706/706',
+          ],
+          pointsEn: [
+            'Added All-in-One unified search tab in Side Panel across history, highlights, and basket',
+            'Wired workbench workflow execution to live preview refresh, academic math preflight, and handoff focus',
+            'Added collapsible More Tools toggle in preview dock and reached 706/706 passing tests',
+          ],
+        },
+        {
+          version: 'v5.0.0',
           titleZh: '工作流引擎、统一检索与全自动 Release 发版',
           titleEn: 'Workflow Engine, Unified Local Search & Automated Releases',
           pointsZh: [
