@@ -50,6 +50,30 @@ async function main() {
       await page.keyboard.press('Escape');
       console.log('[e2e] Preview modal and Ctrl+K command palette verified.');
     }
+
+    // Verify Options page renders storage quota and safe prune controls.
+    const optsHtmlPath = path.join(extPath, 'src/options/options.html');
+    if (fs.existsSync(optsHtmlPath)) {
+      const optsPage = await context.newPage();
+      await optsPage.goto('file://' + optsHtmlPath);
+      const quotaVisible = await optsPage.locator('#storageQuotaBar').count();
+      const backupFirstVisible = await optsPage.locator('#pruneBackupFirst').count();
+      assert.equal(quotaVisible, 1, 'options page should render #storageQuotaBar');
+      assert.equal(backupFirstVisible, 1, 'options page should render #pruneBackupFirst');
+      await optsPage.close();
+      console.log('[e2e] Options storage quota and prune backup-first controls verified.');
+    }
+
+    // Verify Side Panel highlight module scripts load cleanly.
+    const spHtmlPath = path.join(extPath, 'src/sidepanel/sidepanel.html');
+    if (fs.existsSync(spHtmlPath)) {
+      const spPage = await context.newPage();
+      await spPage.goto('file://' + spHtmlPath);
+      const hasSpHl = await spPage.evaluate(() => Boolean(window.ChatSavorSidePanelHighlights));
+      assert.ok(hasSpHl, 'sidepanel should load ChatSavorSidePanelHighlights module');
+      await spPage.close();
+      console.log('[e2e] Side Panel highlights module verified.');
+    }
   } finally {
     await context.close();
   }

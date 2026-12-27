@@ -1378,6 +1378,7 @@
     subView: 'notes',
     notes: [],
     highlights: [],
+    hlSelected: {},
     detailId: '',
   };
 
@@ -1660,7 +1661,10 @@
     if (cursor < raw.length) container.appendChild(document.createTextNode(raw.slice(cursor)));
   }
 
+  var spHlMod = (typeof window !== 'undefined' && window.ChatSavorSidePanelHighlights) || null;
+
   function buildHighlightsDigestMarkdown(items) {
+    if (spHlMod) return spHlMod.buildHighlightsDigestMarkdown(items);
     return (items || []).map(function (h, i) {
       var head = '### ' + (i + 1) + '. ' + (h.title || h.platform || '划词高亮');
       var quote = '> ' + String(h.quote || '').split(/\r?\n/).join('\n> ');
@@ -1672,14 +1676,18 @@
   function renderKbHighlightChips(baseItems) {
     var host = $('sp-kb-hl-chips');
     if (!host) return;
-    var counts = {};
-    var order = [];
-    (baseItems || []).forEach(function (h) {
-      var p = String((h && h.platform) || '其他').trim() || '其他';
-      if (!counts[p]) { counts[p] = 0; order.push(p); }
-      counts[p] += 1;
-    });
-    order.sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    var stat = spHlMod ? spHlMod.computePlatformCounts(baseItems) : (function () {
+      var counts = {}; var order = [];
+      (baseItems || []).forEach(function (h) {
+        var p = String((h && h.platform) || '其他').trim() || '其他';
+        if (!counts[p]) { counts[p] = 0; order.push(p); }
+        counts[p] += 1;
+      });
+      order.sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+      return { counts: counts, order: order };
+    })();
+    var counts = stat.counts;
+    var order = stat.order;
     if (kbState.hlPlatform && !counts[kbState.hlPlatform]) kbState.hlPlatform = '';
     host.textContent = '';
     if (!baseItems.length) return;
@@ -1700,6 +1708,7 @@
   }
 
   function downloadHighlightMarkdown(items) {
+    if (spHlMod) return spHlMod.downloadHighlightMarkdown(items);
     var md = buildHighlightsDigestMarkdown(items);
     var filename = 'chatsavor-highlights-' + new Date().toISOString().slice(0, 10) + '.md';
     var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
@@ -1725,19 +1734,26 @@
     });
     var valid = sorted.filter(function (h) { return h && h.quote; });
     renderKbHighlightChips(valid);
-    var filtered = valid.filter(function (h) {
-      if (kbState.hlPlatform) {
-        var hp = String(h.platform || '其他').trim() || '其他';
-        if (hp !== kbState.hlPlatform) return false;
-      }
-      if (color && h.color !== color) return false;
-      if (onlyNotes && !String(h.note || '').trim()) return false;
-      if (q) {
-        var hay = [h.quote, h.note, h.title, h.platform].join(' ').toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
+    var filtered = spHlMod
+      ? spHlMod.filterHighlights(valid, { platform: kbState.hlPlatform || '', color: color, onlyNotes: onlyNotes, query: q })
+      : valid.filter(function (h) {
+        if (kbState.hlPlatform) {
+          var hp = String(h.platform || '其他').trim() || '其他';
+          if (hp !== kbState.hlPlatform) return false;
+        }
+        if (color && h.color !== color) return false;
+        if (onlyNotes && !String(h.note || '').trim()) return false;
+        if (q) {
+          var hay = [h.quote, h.note, h.title, h.platform].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    var selectedMap = kbState.hlSelected || (kbState.hlSelected = {});
+    function activeBatchItems() {
+      var picked = filtered.filter(function (h) { return h && h.id && selectedMap[h.id]; });
+      return picked.length ? picked : filtered;
+    }
     list.textContent = '';
     if (!filtered.length) {
       var empty = document.createElement('div');
@@ -1748,15 +1764,18 @@
       list.appendChild(empty);
       return;
     }
+    var pickedCountInit = filtered.filter(function (h) { return h && h.id && selectedMap[h.id]; }).length;
+    var targetLabelCount = pickedCountInit || filtered.length;
     var batchBar = document.createElement('div');
     batchBar.className = 'sp-kb-batch-bar';
     var batchDigestBtn = document.createElement('button');
     batchDigestBtn.type = 'button';
     batchDigestBtn.className = 'sp-mini-btn sp-kb-hl-batch-digest';
-    batchDigestBtn.textContent = '复制摘要 (' + filtered.length + ')';
+    batchDigestBtn.textContent = (pickedCountInit ? '复制已选 (' : '复制摘要 (') + targetLabelCount + ')';
     batchDigestBtn.addEventListener('click', function () {
-      var md = buildHighlightsDigestMarkdown(filtered);
-      copyLocalText(md).then(function () { showToast('✓ 已复制 ' + filtered.length + ' 条高亮摘要'); })
+      var targets = activeBatchItems();
+      var md = buildHighlightsDigestMarkdown(targets);
+      copyLocalText(md).then(function () { showToast('✓ 已复制 ' + targets.length + ' 条高亮摘要'); })
         .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
     });
     var batchPromptBtn = document.createElement('button');
@@ -1764,24 +1783,28 @@
     batchPromptBtn.className = 'sp-mini-btn sp-kb-hl-batch-prompt';
     batchPromptBtn.textContent = '生成深挖 Prompt';
     batchPromptBtn.addEventListener('click', function () {
-      var prompt = '请基于以下 ' + filtered.length + ' 条我标记的高亮与批注，提炼核心共识、潜在冲突点，并给出 3 个值得继续验证的追问：\n\n' + buildHighlightsDigestMarkdown(filtered);
+      var targets = activeBatchItems();
+      var prompt = spHlMod
+        ? spHlMod.buildDeepDivePrompt(targets)
+        : ('请基于以下 ' + targets.length + ' 条我标记的高亮与批注，提炼核心共识、潜在冲突点，并给出 3 个值得继续验证的追问：\n\n' + buildHighlightsDigestMarkdown(targets));
       copyLocalText(prompt).then(function () { showToast('✓ 已复制深挖 Prompt'); })
         .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
     });
     var batchBasketBtn = document.createElement('button');
     batchBasketBtn.type = 'button';
     batchBasketBtn.className = 'sp-mini-btn sp-kb-hl-batch-basket';
-    batchBasketBtn.textContent = '全部入篮';
+    batchBasketBtn.textContent = pickedCountInit ? ('已选入篮 (' + pickedCountInit + ')') : '全部入篮';
     batchBasketBtn.addEventListener('click', function () {
       var bStore = window.ChatSavorBasketStore;
       if (!bStore || typeof bStore.addItem !== 'function') {
         showToast('知识篮模块未就绪', 'error');
         return;
       }
+      var targets = activeBatchItems();
       var added = 0;
       var dup = 0;
       var chain = Promise.resolve();
-      filtered.forEach(function (h) {
+      targets.forEach(function (h) {
         chain = chain.then(function () {
           var noteText = String(h.note || '').trim();
           return bStore.addItem({
@@ -1807,7 +1830,8 @@
     batchExportBtn.className = 'sp-mini-btn sp-kb-hl-batch-export';
     batchExportBtn.textContent = '导出 .md';
     batchExportBtn.addEventListener('click', function () {
-      var fn = downloadHighlightMarkdown(filtered);
+      var targets = activeBatchItems();
+      var fn = downloadHighlightMarkdown(targets);
       showToast('✓ 已导出 ' + fn);
     });
     batchBar.appendChild(batchDigestBtn);
@@ -1826,19 +1850,31 @@
         opt.textContent = t.label;
         targetSel.appendChild(opt);
       });
+      var capBadge = document.createElement('span');
+      capBadge.className = 'sp-kb-hl-handoff-badge';
+      capBadge.style.cssText = 'font-size:11px;color:var(--cs-muted);white-space:nowrap;';
+      function updateCapBadge() {
+        if (typeof handoffApi.getFileUploadSupport !== 'function') { capBadge.textContent = ''; return; }
+        var sup = handoffApi.getFileUploadSupport(targetSel.value);
+        capBadge.textContent = sup.label || '';
+        capBadge.setAttribute('data-level', sup.level || 'fallback');
+      }
+      targetSel.addEventListener('change', updateCapBadge);
+      updateCapBadge();
       var handoffBtn = document.createElement('button');
       handoffBtn.type = 'button';
       handoffBtn.className = 'sp-mini-btn sp-kb-hl-batch-handoff';
       handoffBtn.textContent = '接力深挖 →';
       handoffBtn.addEventListener('click', function () {
-        var md = buildHighlightsDigestMarkdown(filtered);
+        var targets = activeBatchItems();
+        var md = buildHighlightsDigestMarkdown(targets);
         var filename = typeof handoffApi.buildFilename === 'function'
           ? handoffApi.buildFilename('highlights-digest', 'ChatSavor')
           : 'highlights-digest.md';
         handoffApi.startHandoff(targetSel.value, md, {
           sourcePlatform: 'ChatSavor KB',
-          title: '高亮摘要（' + filtered.length + ' 条）',
-          turnCount: filtered.length,
+          title: '高亮摘要（' + targets.length + ' 条）',
+          turnCount: targets.length,
           mode: 'file',
           filename: filename,
         }).then(function (res) {
@@ -1852,6 +1888,7 @@
         });
       });
       batchBar.appendChild(targetSel);
+      batchBar.appendChild(capBadge);
       batchBar.appendChild(handoffBtn);
     }
     list.appendChild(batchBar);
@@ -1861,6 +1898,19 @@
       card.className = 'sp-kb-card';
       var head = document.createElement('div');
       head.className = 'sp-kb-card-head';
+      if (h.id) {
+        var chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.className = 'sp-kb-hl-check';
+        chk.checked = !!selectedMap[h.id];
+        chk.setAttribute('aria-label', '选择高亮');
+        chk.addEventListener('change', function () {
+          if (chk.checked) selectedMap[h.id] = true;
+          else delete selectedMap[h.id];
+          renderKbHighlights();
+        });
+        head.appendChild(chk);
+      }
       var dot = document.createElement('span');
       dot.className = 'sp-kb-hl-dot';
       dot.setAttribute('data-color', h.color || 'yellow');

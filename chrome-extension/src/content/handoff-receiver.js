@@ -307,22 +307,39 @@
     var nodes = queryElements('input[type="file"]');
     var emptyAccept = null;
     var wildcardAccept = null;
+    var labeledFallback = null;
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (!el || el.disabled) continue;
       var accept = String((el.getAttribute && el.getAttribute('accept')) || '').toLowerCase();
-      if (!accept) {
-        if (!emptyAccept) emptyAccept = el;
-        continue;
-      }
+      var meta = [
+        el.getAttribute && el.getAttribute('data-testid'),
+        el.getAttribute && el.getAttribute('id'),
+        el.getAttribute && el.getAttribute('aria-label'),
+        el.getAttribute && el.getAttribute('name')
+      ].filter(Boolean).join(' ').toLowerCase();
+      var isImageOnly = accept && accept.indexOf('image/') !== -1 &&
+        accept.indexOf('.md') === -1 &&
+        accept.indexOf('markdown') === -1 &&
+        accept.indexOf('text/') === -1 &&
+        accept.indexOf('.txt') === -1 &&
+        accept.indexOf('.pdf') === -1 &&
+        accept.indexOf('*/*') === -1;
+      if (isImageOnly) continue;
       if (accept.indexOf('.md') !== -1 || accept.indexOf('markdown') !== -1 || accept.indexOf('text/plain') !== -1 || accept.indexOf('.txt') !== -1 || accept.indexOf('text/*') !== -1) {
         return el;
+      }
+      if (/(file|upload|attach|doc)/.test(meta) && !labeledFallback) {
+        labeledFallback = el;
       }
       if (accept.indexOf('*/*') !== -1 && !wildcardAccept) {
         wildcardAccept = el;
       }
+      if (!accept && !emptyAccept) {
+        emptyAccept = el;
+      }
     }
-    return wildcardAccept || emptyAccept || null;
+    return labeledFallback || wildcardAccept || emptyAccept || null;
   }
 
   function sanitizeFilename(name) {

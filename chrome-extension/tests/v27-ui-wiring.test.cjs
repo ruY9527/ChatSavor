@@ -351,6 +351,7 @@ test('V27-MQA-2 selected code evolution builds summary, per-file latest and unif
   const html = '<div data-role="user">Rev 1</div><div data-role="assistant" data-md="' + one.replace(/"/g, '&quot;') + '"><pre><code>const version = 1;</code></pre></div>' +
     '<div data-role="user">Rev 2</div><div data-role="assistant" data-md="' + two.replace(/"/g, '&quot;') + '"><pre><code>const version = 2;</code></pre></div>';
   const page = contentPage(t, { html });
+  page.window.eval(read('src/lib/dev-hub.js'));
   const adapter = multiQaAdapter(page);
   page.window.ChatSavorMultiQAPicker.open(adapter);
   const shadow = page.document.querySelector('.ai-saver-multiqa-host').shadowRoot;

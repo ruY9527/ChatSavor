@@ -13,7 +13,16 @@
     social: { global: 'ChatSavorSocial', files: ['src/lib/social-formatter.js'] },
     anki: { global: 'ChatSavorAnki', files: ['src/lib/anki-builder.js'] },
     digest: { global: 'ChatSavorDigest', files: ['src/lib/digest-report.js'] },
-    card: { global: 'ChatSavorCardImage', files: ['src/lib/card-image.js'] }
+    card: { global: 'ChatSavorCardImage', files: ['src/lib/card-image.js'] },
+    'knowledge-graph': { global: 'ChatSavorKnowledgeGraph', files: ['src/lib/knowledge-graph.js'] },
+    'local-rag': { global: 'ChatSavorLocalRag', files: ['src/lib/local-rag.js'] },
+    'eco-pack': { global: 'ChatSavorEcoPack', files: ['src/lib/eco-pack.js'] },
+    'local-ai': { global: 'ChatSavorLocalAI', files: ['src/lib/local-ai.js'] },
+    scholar: { global: 'ChatSavorScholar', files: ['src/lib/scholar-tools.js'] },
+    'dev-hub': { global: 'ChatSavorDevHub', files: ['src/lib/dev-hub.js'] },
+    logseq: { global: 'ChatSavorLogseq', files: ['src/lib/logseq-builder.js'] },
+    research: { global: 'ChatSavorResearch', files: ['src/lib/research-enhancer.js'] },
+    'platform-health': { global: 'ChatSavorPlatformHealth', files: ['src/lib/platform-health.js'] }
   };
 
   // Cache successful file injections as well as the public globals. The file cache

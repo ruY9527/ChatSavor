@@ -19,14 +19,15 @@ test('V31-PLAT-1 manifest registers metaso, yiyan and zhida adapters and v3.0 li
   }
   for (const file of [
     'src/lib/auto-rules.js',
-    'src/lib/scholar-tools.js',
-    'src/lib/knowledge-graph.js',
-    'src/lib/local-ai.js',
     'src/content/platforms/metaso.js',
     'src/content/platforms/yiyan.js',
     'src/content/platforms/zhida.js'
   ]) {
     assert.ok(scripts.includes(file), `content_scripts missing ${file}`);
+  }
+  const lazySrc = read('src/lib/lazy-loader.js');
+  for (const lazyFile of ['src/lib/scholar-tools.js', 'src/lib/knowledge-graph.js', 'src/lib/local-ai.js']) {
+    assert.ok(lazySrc.includes(lazyFile), `lazy-loader missing ${lazyFile}`);
   }
 });
 

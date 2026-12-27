@@ -49,10 +49,10 @@ test('V33-WIRE-1 hotkey action, Minimap export-starred and options BM25 UI are w
   assert.match(read('src/options/options.js'), /searchBm25/);
 });
 
-test('V33-IMA-1 manifest registers Tencent ima.qq.com adapter and local-rag.js', () => {
+test('V33-IMA-1 manifest registers Tencent ima.qq.com adapter and lazy-loader registers local-rag.js', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.ok(manifest.host_permissions.includes('https://ima.qq.com/*'));
   assert.ok(manifest.content_scripts[0].matches.includes('https://ima.qq.com/*'));
   assert.ok(manifest.content_scripts[0].js.includes('src/content/platforms/ima.js'));
-  assert.ok(manifest.content_scripts[0].js.includes('src/lib/local-rag.js'));
+  assert.ok(read('src/lib/lazy-loader.js').includes('src/lib/local-rag.js'));
 });

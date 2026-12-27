@@ -13,9 +13,6 @@ test('V25-UI-1 manifest keeps core libraries and lazy-loader registers v2.6/v2.7
   const scripts = manifest.content_scripts[0].js;
   for (const required of [
     'src/lib/browser-compat.js',
-    'src/lib/eco-pack.js',
-    'src/lib/platform-health.js',
-    'src/lib/dev-hub.js',
     'src/lib/lazy-loader.js'
   ]) {
     assert.ok(scripts.includes(required), `manifest missing core ${required}`);
@@ -31,7 +28,10 @@ test('V25-UI-1 manifest keeps core libraries and lazy-loader registers v2.6/v2.7
     'src/lib/digest-report.js',
     'src/lib/docx-builder.js',
     'src/lib/pptx-builder.js',
-    'src/lib/card-image.js'
+    'src/lib/card-image.js',
+    'src/lib/eco-pack.js',
+    'src/lib/platform-health.js',
+    'src/lib/dev-hub.js'
   ]) {
     assert.ok(lazyFiles.includes(required), `lazy-loader missing ${required}`);
     assert.ok(!scripts.includes(required), `${required} must not be injected permanently`);
