@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ChatSavor — 把 AI 深度对话，炼成永久的高保真知识资产</title>
-  <meta name="description" content="ChatSavor 是一款 100% 本地离线运行的 Chrome 扩展，支持 ChatGPT、Claude、DeepSeek、NotebookLM 等 15+ AI 平台，一键高保真导出 Markdown、原生公式 Word(.docx)、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图。" />
+  <meta name="description" content="ChatSavor 是一款 100% 本地离线运行的 Chrome 扩展，支持 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮与跨平台对话接力，一键高保真导出 Markdown、原生公式 Word(.docx)、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图。" />
   <meta property="og:title" content="ChatSavor — AI 对话高保真提取与多格式导出神器" />
-  <meta property="og:description" content="15+ AI 平台 · 10+ 导出格式 · 离线代码高亮 · 原生 OMML 公式 · Mermaid/Canvas 保真 · 本地可逆脱敏 · 中英双语 · 100% 离线零构建。" />
+  <meta property="og:description" content="20+ AI 平台 · 10+ 导出格式 · 伴随式知识篮 · 跨平台对话接力 · 原生 OMML 公式 · Mermaid/Canvas 保真 · 本地可逆脱敏 · 100% 离线零构建。" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://ruy9527.github.io/ChatSavor/" />
   <meta property="og:image" content="https://ruy9527.github.io/ChatSavor/assets/icon128.png" />
@@ -41,6 +41,7 @@
         <a href="#formats" data-i18n="nav.formats">导出格式</a>
         <a href="#features" data-i18n="nav.features">硬核能力</a>
         <a href="#security" data-i18n="nav.security">隐私安全</a>
+        <a href="#changelog" data-i18n="nav.changelog">版本演进</a>
         <a href="#install" data-i18n="nav.install">快速安装</a>
       </nav>
 
@@ -70,6 +71,7 @@
       <a href="#formats" data-i18n="nav.formats">导出格式</a>
       <a href="#features" data-i18n="nav.features">硬核能力</a>
       <a href="#security" data-i18n="nav.security">隐私安全</a>
+      <a href="#changelog" data-i18n="nav.changelog">版本演进</a>
       <a href="#install" data-i18n="nav.install">快速安装</a>
       <div class="mobile-drawer-actions">
         <a href="https://github.com/ruY9527/ChatSavor" target="_blank" rel="noopener noreferrer" class="btn-ghost">GitHub</a>
@@ -85,7 +87,7 @@
         <div class="hero-copy reveal">
           <div class="status-badge">
             <span class="pulse-dot"></span>
-            <span data-i18n="hero.badge">v4.0.0 · 100% 本地离线 · 626/626 回归测试通过</span>
+            <span data-i18n="hero.badge">v4.4.0 · 100% 本地离线 · 664/664 回归测试通过</span>
           </div>
 
           <h1 class="hero-title">
@@ -94,7 +96,7 @@
           </h1>
 
           <p class="hero-subtitle" data-i18n="hero.subtitle">
-            零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、Open WebUI 等 15+ AI 平台，支持离线代码语法高亮、Mermaid/Canvas 保真与中英双语，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。
+            零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。
           </p>
 
           <div class="hero-ctas">
@@ -217,7 +219,7 @@
         <!-- Trust Metrics Strip -->
         <div class="metrics-strip reveal">
           <div class="metric-item">
-            <span class="metric-num">15+</span>
+            <span class="metric-num">20+</span>
             <span class="metric-label" data-i18n="metrics.platforms">专用 AI 平台适配器</span>
           </div>
           <div class="metric-divider"></div>
@@ -232,7 +234,7 @@
           </div>
           <div class="metric-divider"></div>
           <div class="metric-item">
-            <span class="metric-num">539/539</span>
+            <span class="metric-num">664/664</span>
             <span class="metric-label" data-i18n="metrics.tests">JSDOM 真行为回归测试</span>
           </div>
         </div>
@@ -244,7 +246,7 @@
       <div class="container">
         <div class="section-header reveal">
           <span class="section-eyebrow" data-i18n="platforms.eyebrow">UNIVERSAL COMPATIBILITY</span>
-          <h2 class="section-title" data-i18n="platforms.title">一次安装，打通 15+ 海内外主流 AI 平台</h2>
+          <h2 class="section-title" data-i18n="platforms.title">一次安装，打通 20+ 海内外主流 AI 平台</h2>
           <p class="section-desc" data-i18n="platforms.desc">
             每个平台均有深度定制的 DOM 适配器，精准识别流式输出、公式节点、思考过程与参考脚注；小众或自建站点更可通过「可视化规则拾取器」2 步无缝接入。
           </p>
@@ -263,6 +265,7 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#20b8cd"></span>Perplexity</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#e5e7eb"></span>Grok (x.com)</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#a855f7"></span>Poe</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f59e0b"></span>Open WebUI / LobeChat</span>
           </div>
           <div class="marquee-group" aria-hidden="true">
             <span class="platform-pill"><span class="p-dot" style="--c:#10a37f"></span>ChatGPT</span>
@@ -273,6 +276,7 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#20b8cd"></span>Perplexity</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#e5e7eb"></span>Grok (x.com)</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#a855f7"></span>Poe</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f59e0b"></span>Open WebUI / LobeChat</span>
           </div>
         </div>
 
@@ -283,9 +287,12 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#f8fafc"></span>Kimi</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#22c55e"></span>腾讯元宝 Yuanbao</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#6366f1"></span>智谱清言 ChatGLM</span>
-            <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi</span>
-            <span class="platform-pill"><span class="p-dot" style="--c:#a78bfa"></span>Qwen</span>
-            <span class="platform-pill"><span class="p-dot" style="--c:#f59e0b"></span>Open WebUI / LobeChat</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi / Qwen</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#06b6d4"></span>秘塔 AI 搜索 Metaso</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#3b82f6"></span>文心一言 Yiyan</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#0ea5e9"></span>知乎直答 Zhida</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#10b981"></span>腾讯 ima.copilot</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f97316"></span>纳米 AI 搜索 Nami</span>
           </div>
           <div class="marquee-group" aria-hidden="true">
             <span class="platform-pill"><span class="p-dot" style="--c:#4d6bfe"></span>DeepSeek</span>
@@ -293,9 +300,12 @@
             <span class="platform-pill"><span class="p-dot" style="--c:#f8fafc"></span>Kimi</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#22c55e"></span>腾讯元宝 Yuanbao</span>
             <span class="platform-pill"><span class="p-dot" style="--c:#6366f1"></span>智谱清言 ChatGLM</span>
-            <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi</span>
-            <span class="platform-pill"><span class="p-dot" style="--c:#a78bfa"></span>Qwen</span>
-            <span class="platform-pill"><span class="p-dot" style="--c:#f59e0b"></span>Open WebUI / LobeChat</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#8b5cf6"></span>通义千问 Tongyi / Qwen</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#06b6d4"></span>秘塔 AI 搜索 Metaso</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#3b82f6"></span>文心一言 Yiyan</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#0ea5e9"></span>知乎直答 Zhida</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#10b981"></span>腾讯 ima.copilot</span>
+            <span class="platform-pill"><span class="p-dot" style="--c:#f97316"></span>纳米 AI 搜索 Nami</span>
           </div>
         </div>
       </div>
@@ -520,14 +530,14 @@
         </div>
 
         <div class="bento-grid">
-          <!-- v2.7 full workflow + on-demand injection -->
+          <!-- v4.4 full workflow upgrade -->
           <article class="bento-card bento-span-2 spotlight-card reveal">
             <div class="bento-head">
-              <span class="tag-pill tag-cyan" data-i18n="bento.c0Tag">v2.7 全链路 UI 闭环</span>
-              <h3 data-i18n="bento.c0Title">分发、闪卡、学习回顾，一键真正落地</h3>
-              <p data-i18n="bento.c0Desc">知乎 / 掘金 / CSDN 与 X Thread 权重拆条、Anki Basic / Cloze 三入口、7/30 天离线学习报告和 Side Panel 每日回顾均已接入真实 UI；11 个重型导出器改为本地按需注入，仅保留 55 个核心常驻脚本。</p>
+              <span class="tag-pill tag-cyan" data-i18n="bento.c0Tag">v4.4 知识流闭环升级</span>
+              <h3 data-i18n="bento.c0Title">伴随式知识篮、跨平台接力与备份 v2，全面落地</h3>
+              <p data-i18n="bento.c0Desc">Side Panel 支持高亮平台芯片、批量入篮、导出 .md 与直达接力；跨平台 Handoff 新增 .md 附件上传与支持度徽章；配套 Ctrl/Cmd+K 命令面板、备份 v2（状态预览/存储配额条/旧历史清理）与思考过程过滤优化。</p>
             </div>
-            <div class="mqa-chips"><span class="mini-pill">X Thread · weight/280</span><span class="mini-pill">Anki .tsv</span><span class="mini-pill">周报 / 月报</span><span class="mini-pill">每日回顾</span><span class="mini-pill">Lazy Loader</span></div>
+            <div class="mqa-chips"><span class="mini-pill">知识篮侧边栏</span><span class="mini-pill">Handoff .md 附件</span><span class="mini-pill">Ctrl/Cmd+K</span><span class="mini-pill">备份 v2</span><span class="mini-pill">高亮批处理</span></div>
           </article>
 
           <!-- Card 1 (Span 2): Include Question + CoT -->
@@ -681,8 +691,12 @@ tags: [ai-notes, llm]
                 <span class="shortcut-desc" data-i18n="bento.c6M">多问答工作台</span>
               </div>
               <div class="shortcut-row">
-                <div class="keycaps"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></div>
-                <span class="shortcut-desc" data-i18n="bento.c6C">一键复制 MD</span>
+                <div class="keycaps"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></div>
+                <span class="shortcut-desc" data-i18n="bento.c6B">知识篮侧边栏</span>
+              </div>
+              <div class="shortcut-row">
+                <div class="keycaps"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></div>
+                <span class="shortcut-desc" data-i18n="bento.c6O">对话导航大纲</span>
               </div>
             </div>
           </article>
@@ -725,7 +739,7 @@ tags: [ai-notes, llm]
               <div class="sec-badge-item">
                 <span class="sec-icon">🧪</span>
                 <div>
-                  <strong data-i18n="sec.b4Title">539 项自动化测试护航</strong>
+                  <strong data-i18n="sec.b4Title">664 项自动化测试护航</strong>
                   <span data-i18n="sec.b4Desc">node:test + JSDOM 全量回归 0 fail</span>
                 </div>
               </div>
@@ -752,7 +766,7 @@ tags: [ai-notes, llm]
               <!-- Nodes -->
               <rect x="34" y="70" width="102" height="62" rx="12" fill="rgba(15,23,42,0.85)" stroke="rgba(255,255,255,0.16)" />
               <text x="85" y="97" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">AI Chat DOM</text>
-              <text x="85" y="116" text-anchor="middle" fill="#94a3b8" font-size="10">15+ Platforms</text>
+              <text x="85" y="116" text-anchor="middle" fill="#94a3b8" font-size="10">20+ Platforms</text>
 
               <rect x="160" y="64" width="104" height="74" rx="14" fill="rgba(102,126,234,0.22)" stroke="#667eea" stroke-width="1.8" />
               <text x="212" y="96" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">ChatSavor</text>
@@ -819,6 +833,29 @@ tags: [ai-notes, llm]
             <div class="preset-tags">
               <span>3:4 Retina</span><span>Auto Slice</span><span>Redaction</span>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VERSION CHANGELOG ==================== -->
+    <section class="section changelog-section" id="changelog">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow" data-i18n="changelog.eyebrow">RELEASE HISTORY</span>
+          <h2 class="section-title" data-i18n="changelog.title">版本演进与迭代说明</h2>
+          <p class="section-desc" data-i18n="changelog.desc">
+            按大版本梳理每个小版本的核心功能迭代，见证 ChatSavor 从单页导出器进化为全链路离线 AI 知识工作台。
+          </p>
+        </div>
+
+        <div class="changelog-shell reveal">
+          <div class="cl-major-tabs" id="clMajorTabs" role="tablist" aria-label="Major versions">
+            <!-- Populated dynamically by app.js -->
+          </div>
+          <p class="cl-major-summary" id="clMajorSummary"></p>
+          <div class="cl-timeline" id="clTimeline">
+            <!-- Populated dynamically by app.js -->
           </div>
         </div>
       </div>

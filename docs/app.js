@@ -13,13 +13,14 @@
       'nav.formats': '导出格式',
       'nav.features': '硬核能力',
       'nav.security': '隐私安全',
+      'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v2.7.0 · 100% 本地离线 · 539/539 回归测试通过',
+      'hero.badge': 'v4.4.0 · 100% 本地离线 · 664/664 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
-        '零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、Open WebUI 等 15+ AI 平台，支持离线代码语法高亮、Mermaid/Canvas 保真与中英双语，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。',
+        '零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。',
       'hero.ctaInstall': '立即安装 Chrome 扩展',
       'hero.ctaGithub': '查看 GitHub 源码',
       'hero.capsuleHint': '模拟页内交互：试试点击下方拨杆或切换导出格式',
@@ -40,7 +41,7 @@
       'metrics.network': '外部服务器与云端请求',
       'metrics.tests': 'JSDOM 真行为回归测试',
       'platforms.eyebrow': 'UNIVERSAL COMPATIBILITY',
-      'platforms.title': '一次安装，打通 15+ 海内外主流 AI 平台',
+      'platforms.title': '一次安装，打通 20+ 海内外主流 AI 平台',
       'platforms.desc':
         '每个平台均有深度定制的 DOM 适配器，精准识别流式输出、公式节点、思考过程与参考脚注；小众或自建站点更可通过「可视化规则拾取器」2 步无缝接入。',
       'picker.tag': '任意站点扩展',
@@ -87,9 +88,9 @@
       'bento.eyebrow': 'POWERFUL WORKFLOW ENGINE',
       'bento.title': '六大硬核能力，重塑你的 AI 知识流',
       'bento.desc': '从单条问答精准排版，到长对话批量归档、隐私脱敏与本地知识库全文检索，每一处细节都为重度 AI 用户而生。',
-      'bento.c0Tag': 'v2.7 全链路 UI 闭环',
-      'bento.c0Title': '分发、闪卡、学习回顾，一键真正落地',
-      'bento.c0Desc': '知乎 / 掘金 / CSDN 与 X Thread 权重拆条、Anki Basic / Cloze 三入口、7/30 天离线学习报告和 Side Panel 每日回顾均已接入真实 UI；11 个重型导出器改为本地按需注入，仅保留 55 个核心常驻脚本。',
+      'bento.c0Tag': 'v4.4 知识流闭环升级',
+      'bento.c0Title': '伴随式知识篮、跨平台接力与备份 v2，全面落地',
+      'bento.c0Desc': 'Side Panel 支持高亮平台芯片、批量入篮、导出 .md 与直达接力；跨平台 Handoff 新增 .md 附件上传与支持度徽章；配套 Ctrl/Cmd+K 命令面板、备份 v2（状态预览/存储配额条/旧历史清理）与思考过程过滤优化。',
       'bento.c1Tag': '问答上下文保真',
       'bento.c1Title': '包含提问 + CoT 深度思考排版',
       'bento.c1Desc': '自动配对前置用户提问，固定「提问 → 思考过程 → AI 回答」阅读流。三种原生排版一键切换：',
@@ -114,7 +115,8 @@
       'bento.c6Desc': '6 种提取方式 + 自定义胶囊快捷动作 + 扩展内置中英双语（i18n），支持右键划词兜底与全局快捷键。',
       'bento.c6S': '提取最新回复',
       'bento.c6M': '多问答工作台',
-      'bento.c6C': '一键复制 MD',
+      'bento.c6B': '知识篮侧边栏',
+      'bento.c6O': '对话导航大纲',
       'sec.eyebrow': 'ZERO-COMPROMISE PRIVACY',
       'sec.title': '你的对话，永远只留在你的设备上',
       'sec.desc':
@@ -125,8 +127,11 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '539 项自动化测试护航',
+      'sec.b4Title': '664 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
+      'changelog.eyebrow': 'RELEASE HISTORY',
+      'changelog.title': '版本演进与迭代说明',
+      'changelog.desc': '按大版本梳理每个小版本的核心功能迭代，见证 ChatSavor 从单页导出器进化为全链路离线 AI 知识工作台。',
       'presets.eyebrow': 'BUILT-IN EXPORT PRESETS',
       'presets.title': '三套内置导出预设，一键进入最佳工作流',
       'presets.p1Title': 'Obsidian 归档',
@@ -161,13 +166,14 @@
       'nav.formats': 'Formats',
       'nav.features': 'Features',
       'nav.security': 'Privacy',
+      'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v2.7.0 · 100% Local Offline · 539/539 Tests Passing',
+      'hero.badge': 'v4.4.0 · 100% Local Offline · 664/664 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
-        'Zero-build Manifest V3 Chrome extension for 15+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Open WebUI & more). Offline syntax highlighting, Mermaid/Canvas fidelity, bilingual UI, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.',
+        'Zero-build Manifest V3 Chrome extension for 20+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Metaso, Nami & more). Companion knowledge basket side panel, cross-platform handoff, thinking-block filtering, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.',
       'hero.ctaInstall': 'Install Chrome Extension',
       'hero.ctaGithub': 'View on GitHub',
       'hero.capsuleHint': 'Interactive Demo: toggle switches or pick any export format below',
@@ -188,7 +194,7 @@
       'metrics.network': 'External Server Requests',
       'metrics.tests': 'JSDOM Regression Tests',
       'platforms.eyebrow': 'UNIVERSAL COMPATIBILITY',
-      'platforms.title': 'One Extension for 15+ Global & Chinese AI Platforms',
+      'platforms.title': 'One Extension for 20+ Global & Chinese AI Platforms',
       'platforms.desc':
         'Purpose-built DOM adapters accurately capture streaming replies, math equations, CoT reasoning, and footnotes — plus a 2-click Visual Rule Picker for any custom AI site.',
       'picker.tag': 'Any Custom Site',
@@ -235,9 +241,9 @@
       'bento.eyebrow': 'POWERFUL WORKFLOW ENGINE',
       'bento.title': 'Six Core Capabilities Built for Power Users',
       'bento.desc': 'From single-reply precision formatting to multi-QA batch archiving, reversible redaction, and an offline IndexedDB knowledge base.',
-      'bento.c0Tag': 'v2.7 Complete UI Workflows',
-      'bento.c0Title': 'Distribution, Flashcards and Reviews—Fully Wired',
-      'bento.c0Desc': 'Zhihu/Juejin/CSDN and weighted X Threads, three Anki Basic/Cloze entries, 7/30-day offline reports, and Side Panel daily review now all have real UI. Eleven heavy exporters are injected locally on demand, leaving only 55 core resident scripts.',
+      'bento.c0Tag': 'v4.4 Knowledge Workflow Upgrade',
+      'bento.c0Title': 'Companion Basket, Cross-Platform Handoff & Backup v2',
+      'bento.c0Desc': 'Side Panel now features highlight platform chips, batch basket add, .md export, and direct handoff; Handoff adds .md attachment upload and support badges; paired with Ctrl/Cmd+K command palette, Backup v2 (status preview, quota bar, old-history cleanup), and improved thinking-block filtering.',
       'bento.c1Tag': 'Context Preservation',
       'bento.c1Title': 'Include Question + CoT Thinking Layouts',
       'bento.c1Desc': 'Automatically pairs the preceding user prompt in a fixed Question → Thinking → Answer flow across 3 styles:',
@@ -262,7 +268,8 @@
       'bento.c6Desc': '6 extraction modes, customizable reply capsule quick actions, built-in bilingual (ZH/EN) UI, right-click selection fallback, and global shortcuts.',
       'bento.c6S': 'Extract Latest Reply',
       'bento.c6M': 'Multi-QA Workbench',
-      'bento.c6C': 'Copy Markdown',
+      'bento.c6B': 'Knowledge Basket Panel',
+      'bento.c6O': 'Conversation Minimap',
       'sec.eyebrow': 'ZERO-COMPROMISE PRIVACY',
       'sec.title': 'Your Conversations Never Leave Your Device',
       'sec.desc':
@@ -273,8 +280,11 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '539 Automated Regression Tests',
+      'sec.b4Title': '664 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
+      'changelog.eyebrow': 'RELEASE HISTORY',
+      'changelog.title': 'Release History & Iterations',
+      'changelog.desc': 'Browse every minor iteration grouped by major release — from a single-page exporter to a full offline AI knowledge workbench.',
       'presets.eyebrow': 'BUILT-IN EXPORT PRESETS',
       'presets.title': 'Three Built-In Presets for Instant Workflows',
       'presets.p1Title': 'Obsidian Archive',
@@ -350,6 +360,7 @@
     renderHeroWorkbench();
     renderBentoRedaction();
     renderMiniDeck();
+    renderChangelog();
   }
 
   document.getElementById('themeToggle')?.addEventListener('click', () => {
@@ -822,6 +833,305 @@
       copyText(btn.dataset.copy || '', t('toastCopied'));
     });
   });
+
+  /* ==================== VERSION CHANGELOG ==================== */
+  const CHANGELOG_DATA = [
+    {
+      major: 'v4.x',
+      labelZh: 'v4.x · 当前系列',
+      labelEn: 'v4.x · Current',
+      summaryZh: '聚焦工作流闭环、伴随式知识篮侧边栏、跨平台接力体验、备份可靠性与 CI 自动化护航。',
+      summaryEn: 'Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.',
+      items: [
+        {
+          version: 'v4.4.0',
+          latest: true,
+          badgeZh: '当前最新',
+          badgeEn: 'Latest',
+          titleZh: '侧边栏高亮批处理与旧历史清理',
+          titleEn: 'Side Panel Highlight Batch Tools & Old-History Cleanup',
+          pointsZh: [
+            'Side Panel 新增高亮平台筛选芯片、批量加入知识篮、一键导出 Markdown 与直达接力',
+            'Options 备份面板新增过期未星标历史记录清理（自动保留星标内容）',
+            '持续优化深度思考（thinking）块过滤准确度并对齐 664/664 全量测试',
+          ],
+          pointsEn: [
+            'Added highlight platform filter chips, batch add-to-basket, .md export, and direct handoff in Side Panel',
+            'Added old-history cleanup in Options that prunes expired unstarred records while preserving starred items',
+            'Improved thinking-block filtering accuracy and verified 664/664 passing regression tests',
+          ],
+        },
+        {
+          version: 'v4.3.0',
+          titleZh: '接力支持度徽章、高亮搜索命中与存储配额条',
+          titleEn: 'Handoff Support Badges, Highlight Search Hits & Quota Bar',
+          pointsZh: [
+            '跨平台接力（Handoff）界面展示各平台上传支持度徽章与「包含提问」开关',
+            'Side Panel 高亮搜索支持 XSS 安全 <mark> 命中高亮及批量摘要/Prompt 工具',
+            'Options 备份面板新增本地存储配额可视化进度条与高占用预警',
+          ],
+          pointsEn: [
+            'Added platform upload support badges and includeQuestion toggle to the Handoff UI',
+            'Added XSS-safe <mark> search hit highlighting and batch summary/prompt actions in Side Panel',
+            'Added storage quota meter with high-usage warning in Options backup panel',
+          ],
+        },
+        {
+          version: 'v4.2.0',
+          titleZh: '备份 v2、智能标签页跳转与 .md 附件接力',
+          titleEn: 'Backup v2, Smart Tab Jump & .md Attachment Handoff',
+          pointsZh: [
+            '备份 v2 支持状态提示、导入前预览确认、知识篮数据纳入备份与重载提示',
+            '高亮来源链接智能复用已打开标签页（忽略 hash 差异）',
+            'Handoff 支持能力映射、.md 附件上传模式（含安全下载/文本回退）与通义/千问别名域名适配',
+            '串行化高亮写入（移除 localStorage 回退，失败自动回滚 DOM），完善悬停批注与离线知识库抽屉',
+          ],
+          pointsEn: [
+            'Backup v2 with status hints, import preview confirmation, knowledge basket coverage, and reload tips',
+            'Smart tab reuse when jumping to highlight sources (ignoring URL hash)',
+            'Handoff capability matrix, .md attachment upload mode with safe fallbacks, and Tongyi/Qianwen alias support',
+            'Serialized highlighter writes with rollback on failure, hover note tooltips, and integrated KB drawer',
+          ],
+        },
+        {
+          version: 'v4.1.0',
+          titleZh: '命令面板增强、导出预检与图表/公式复制',
+          titleEn: 'Command Palette Recents, Preflight Badge & Diagrams Tab',
+          pointsZh: [
+            '预览窗新增命令面板触发按钮、最近使用置顶与敏感词未脱敏导出预检徽章',
+            '新增图表（Diagrams）标签页，支持 SVG/Mermaid 提取、PNG/SVG/MD 复制与 ZIP 打包',
+            '表格与公式支持复制 Markdown，公式额外支持 PowerPoint 原生 MathML 复制与 KaTeX 预览',
+            '适配 Grok 新版 data-testid DOM 并清理追踪/页脚噪点',
+          ],
+          pointsEn: [
+            'Added command palette button, recent commands pinning, and unredacted-secret preflight badge',
+            'Added Diagrams tab with SVG/Mermaid extraction, PNG/SVG/MD copy, and ZIP export',
+            'Added Markdown copy for tables/formulas plus PowerPoint MathML copy and KaTeX preview',
+            'Updated Grok adapter for new data-testid DOM and stripped trace/footer noise',
+          ],
+        },
+        {
+          version: 'v4.0.0',
+          titleZh: 'CI 自动化、Ctrl/Cmd+K 命令面板与模块化重构',
+          titleEn: 'CI Workflow, Ctrl/Cmd+K Palette & Modular Refactor',
+          pointsZh: [
+            '接入 GitHub Actions CI 自动执行版本一致性校验与全量回归测试',
+            '预览工作台新增 Ctrl/Cmd+K 全局命令面板与 ZIP 图片下载进度反馈',
+            '从 core.js 拆分 modal-styles 与 modal-actions，全面打通弹窗中英双语 i18n',
+          ],
+          pointsEn: [
+            'Added GitHub Actions CI running version parity checks and full regression tests',
+            'Added Ctrl/Cmd+K command palette and ZIP image download progress events',
+            'Extracted modal-styles and modal-actions from core.js and wired full modal ZH/EN i18n',
+          ],
+        },
+      ],
+    },
+    {
+      major: 'v3.x',
+      labelZh: 'v3.x · 20 平台与知识图谱',
+      labelEn: 'v3.x · 20 Platforms & PKM',
+      summaryZh: '达成 20 平台适配里程碑，补齐声明式自动化、学术核验、本地 BM25 检索与批量语料导出体系。',
+      summaryEn: 'Reached the 20-platform milestone and added declarative automation, academic verification, local BM25 search, and corpus exports.',
+      items: [
+        {
+          version: 'v3.16.0',
+          titleZh: '3.x 系列收官：Options 架构清理与可视化自动化规则',
+          titleEn: '3.x Finale: Options IA Cleanup & Visual Auto-Rules',
+          pointsZh: [
+            '重构 Options 信息架构、分层导出栏、标签芯片与排序持久化',
+            '新增可视化自动化规则配置与预览弹窗底部「更多工具」折叠抽屉',
+          ],
+          pointsEn: [
+            'Refactored Options IA with layered export bar, tag chips, and persisted sort order',
+            'Added visual auto-rule builder and collapsible More Tools drawer in preview modal',
+          ],
+        },
+        {
+          version: 'v3.13.0–v3.15.0',
+          titleZh: '历史排序统计、Excel CSV 与 JSONL 语料导出',
+          titleEn: 'History Sorting, Excel CSV & JSONL Corpus Export',
+          pointsZh: [
+            '支持多种历史排序模式及已选条目的字数/阅读时长统计',
+            '新增 Excel 友好 CSV 导出、反选操作、JSONL 语料导出与批量移除标签',
+          ],
+          pointsEn: [
+            'Added history sort modes and selected character/reading-time statistics',
+            'Added Excel-friendly CSV export, invert selection, JSONL corpus export, and batch tag removal',
+          ],
+        },
+        {
+          version: 'v3.9.0–v3.12.0',
+          titleZh: '阅读状态工作流与全格式单条再导出',
+          titleEn: 'Read-Status Workflow & Full Per-Record Re-export',
+          pointsZh: [
+            '阅读状态筛选与历史列表实时联动，支持可点击状态徽章、进度展示与安全批量删除',
+            '新增批量加标签、合并 Anki/RIS 导出与单条记录全格式再导出（Podcast/SRT/VTT/Anki/RIS）',
+          ],
+          pointsEn: [
+            'Synced readStatus filter with history list, adding clickable badges, live progress, and safe batch delete',
+            'Added batch add-tag, merged Anki/RIS exports, and full per-record re-export formats',
+          ],
+        },
+        {
+          version: 'v3.5.0–v3.8.0',
+          titleZh: '话题分章、演进时间线与播客字幕导出',
+          titleEn: 'Topic Chapters, Evolution Timeline & Podcast Subtitles',
+          pointsZh: [
+            '新增 WebVTT / SRT 字幕、播客脚本与合集章节导出',
+            '新增长对话话题自动分章、双向引用回链面板（Backlinks）与对话演进时间线',
+          ],
+          pointsEn: [
+            'Added WebVTT/SRT subtitles, podcast scripts, and anthology chapter exports',
+            'Added automatic topic chapter splitting, backlinks panel, and evolution timeline',
+          ],
+        },
+        {
+          version: 'v3.0.0–v3.4.0',
+          titleZh: '20 平台里程碑、BM25 检索与纯净复制',
+          titleEn: '20-Platform Milestone, BM25 Search & Clean Copy',
+          pointsZh: [
+            '陆续接入秘塔、文心一言、知乎直答、腾讯 ima.copilot 与纳米 AI 搜索（达成 20 平台适配）',
+            '新增声明式自动化规则、学术核验工具、离线知识图谱、本地 BM25 检索与可选本地 AI 引擎',
+            '新增去水纯净复制、Notion/飞书/语雀适配、星标轮次导出、万能快捷键与站点规则热分享导出',
+          ],
+          pointsEn: [
+            'Added Metaso, Yiyan, Zhida, Tencent ima.copilot, and Nami AI Search (20 platform adapters)',
+            'Added declarative auto-rules, scholar verification, offline knowledge graph, local BM25 search, and optional local AI',
+            'Added clean copy, Notion/Feishu/Yuque formatting, starred-turn export, hotkey actions, and rule sharing',
+          ],
+        },
+      ],
+    },
+    {
+      major: 'v2.x',
+      labelZh: 'v2.x · 离线工作台奠基',
+      labelEn: 'v2.x · Offline Foundation',
+      summaryZh: '完成从单条导出扩展到离线知识库 2.0、多格式出版引擎、分发工坊与按需注入架构的跨越。',
+      summaryEn: 'Evolved from a single-reply exporter into Offline KB 2.0, multi-format publishing engines, distribution studio, and lazy loading.',
+      items: [
+        {
+          version: 'v2.8.0',
+          titleZh: '层级统一、Side Panel 瘦身与生态包管理',
+          titleEn: 'Z-Index Unification, Side Panel Slimming & Eco Packs',
+          pointsZh: [
+            '统一全站 z-index 层级、移除原生 prompt 弹窗、优化 Side Panel 窄栏体验',
+            '完善生态包规则管理并补齐 6 平台 stopSelectors 防流式误触发',
+          ],
+          pointsEn: [
+            'Unified z-index layers, replaced native prompts, and streamlined Side Panel layout',
+            'Added eco-pack rule management and stopSelectors across 6 platforms',
+          ],
+        },
+        {
+          version: 'v2.7.0',
+          titleZh: '按需注入瘦身与新版千问适配',
+          titleEn: 'On-Demand Lazy Loader & New Qwen Adapter',
+          pointsZh: [
+            '11 个重型导出器改为本地按需注入（Lazy Loader），大幅降低常驻内存',
+            '适配新版千问 DOM，新增一键采样结构按钮并升级品牌矢量 Logo',
+          ],
+          pointsEn: [
+            'Moved 11 heavy exporters to local on-demand injection to cut resident memory',
+            'Adapted new Qwen DOM, added 1-click structure sampler, and refreshed vector Logo',
+          ],
+        },
+        {
+          version: 'v2.6.0',
+          titleZh: '多平台分发工坊、Anki 闪卡与学习周报',
+          titleEn: 'Distribution Studio, Anki Cards & Learning Reports',
+          pointsZh: [
+            '支持知乎 / 掘金 / CSDN 与 X Thread 权重拆条导出',
+            '新增 Anki Basic/Cloze 闪卡导出、7/30 天离线学习报告与 Side Panel 每日回顾',
+          ],
+          pointsEn: [
+            'Added Zhihu/Juejin/CSDN and weighted X Thread splitting',
+            'Added Anki Basic/Cloze exports, 7/30-day offline reports, and Side Panel daily review',
+          ],
+        },
+        {
+          version: 'v2.5.0',
+          titleZh: '跨浏览器兼容、离线生态包与健康诊断',
+          titleEn: 'Cross-Browser Builds, Eco Packs & Diagnostics',
+          pointsZh: [
+            '新增跨浏览器兼容层与三端打包、离线生态包、脱敏合规审计与开发者工程 Hub',
+          ],
+          pointsEn: [
+            'Added cross-browser compatibility, multi-target packaging, eco-packs, redaction audit, and Dev Hub',
+          ],
+        },
+        {
+          version: 'v2.3.0',
+          titleZh: '微信公众号排版、原生 PPTX 与跨平台接力',
+          titleEn: 'WeChat Styling, Native PPTX & Context Handoff',
+          pointsZh: [
+            '新增微信公众号无损内联排版复制、原生可编辑 PPTX 与跨平台上下文接力原型',
+          ],
+          pointsEn: [
+            'Added lossless inline-styled WeChat copy, editable native PPTX, and initial context handoff',
+          ],
+        },
+        {
+          version: 'v2.1.0–v2.2.0',
+          titleZh: '离线知识库 2.0、Deep Research 与工作流闭环',
+          titleEn: 'Offline KB 2.0, Deep Research & Workflow Closure',
+          pointsZh: [
+            '上线 IndexedDB 离线知识库 2.0（本地倒排索引、Obsidian MOC 双链索引）',
+            '支持 Deep Research 目录/参考文献导出、主题工坊与 Logseq 原生大纲导出',
+          ],
+          pointsEn: [
+            'Launched IndexedDB Offline KB 2.0 with local inverted index and Obsidian MOC generator',
+            'Added Deep Research TOC/citations, custom theme workshop, and Logseq outline export',
+          ],
+        },
+      ],
+    },
+  ];
+
+  let activeMajorIdx = 0;
+
+  function renderChangelog() {
+    const tabsEl = document.getElementById('clMajorTabs');
+    const summaryEl = document.getElementById('clMajorSummary');
+    const timelineEl = document.getElementById('clTimeline');
+    if (!tabsEl || !summaryEl || !timelineEl) return;
+
+    const isEn = currentLang === 'en';
+    tabsEl.innerHTML = CHANGELOG_DATA.map((group, idx) => {
+      const active = idx === activeMajorIdx;
+      const label = isEn ? group.labelEn : group.labelZh;
+      return `<button class="cl-major-tab${active ? ' active' : ''}" type="button" role="tab" aria-selected="${active}" data-major-idx="${idx}">
+        <span>${escapeHtml(label)}</span>
+        <span class="cl-major-count">${group.items.length}</span>
+      </button>`;
+    }).join('');
+
+    tabsEl.querySelectorAll('.cl-major-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeMajorIdx = Number(btn.dataset.majorIdx) || 0;
+        renderChangelog();
+      });
+    });
+
+    const current = CHANGELOG_DATA[activeMajorIdx] || CHANGELOG_DATA[0];
+    summaryEl.textContent = isEn ? current.summaryEn : current.summaryZh;
+
+    timelineEl.innerHTML = current.items.map((item) => {
+      const title = isEn ? item.titleEn : item.titleZh;
+      const badge = isEn ? item.badgeEn : item.badgeZh;
+      const points = isEn ? item.pointsEn : item.pointsZh;
+      return `<article class="cl-item${item.latest ? ' is-latest' : ''}">
+        <div class="cl-item-head">
+          <span class="cl-version">${escapeHtml(item.version)}</span>
+          ${badge ? `<span class="cl-badge">${escapeHtml(badge)}</span>` : ''}
+          <span class="cl-title">${escapeHtml(title)}</span>
+        </div>
+        <ul class="cl-points">
+          ${points.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}
+        </ul>
+      </article>`;
+    }).join('');
+  }
 
   /* ==================== RULE PICKER PULSE LOOP ==================== */
   const pickerBoxes = document.querySelectorAll('.picker-box');

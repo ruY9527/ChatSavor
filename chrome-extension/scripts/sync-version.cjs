@@ -12,6 +12,7 @@ const bridgePath = path.join(root, 'src/content/bridge.js');
 const readmePath = path.join(repoRoot, 'README.md');
 const userUsePath = path.join(repoRoot, 'USER_USE.md');
 const docsHtmlPath = path.join(repoRoot, 'docs/index.html');
+const docsAppPath = path.join(repoRoot, 'docs/app.js');
 
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 const version = pkg.version;
@@ -55,6 +56,23 @@ if (checkOnly) {
     const pillMatch = /class="version-pill">v([0-9]+\.[0-9]+\.[0-9]+)<\/span>/.exec(docsRaw);
     if (!pillMatch || pillMatch[1] !== version) {
       diffs.push(`docs/index.html version-pill: ${pillMatch ? pillMatch[1] : 'missing'} != ${version}`);
+    }
+    const heroHtmlMatch = /data-i18n="hero\.badge">v([0-9]+\.[0-9]+\.[0-9]+)/.exec(docsRaw);
+    if (!heroHtmlMatch || heroHtmlMatch[1] !== version) {
+      diffs.push(`docs/index.html hero.badge: ${heroHtmlMatch ? heroHtmlMatch[1] : 'missing'} != ${version}`);
+    }
+  }
+  if (fs.existsSync(docsAppPath)) {
+    const docsAppRaw = fs.readFileSync(docsAppPath, 'utf8');
+    const heroMatches = [...docsAppRaw.matchAll(/'hero\.badge':\s*'v([0-9]+\.[0-9]+\.[0-9]+)/g)];
+    if (heroMatches.length < 2) {
+      diffs.push(`docs/app.js hero.badge: expected zh/en entries, found ${heroMatches.length}`);
+    } else {
+      for (const m of heroMatches) {
+        if (m[1] !== version) {
+          diffs.push(`docs/app.js hero.badge: ${m[1]} != ${version}`);
+        }
+      }
     }
   }
 
