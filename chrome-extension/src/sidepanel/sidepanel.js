@@ -1669,6 +1669,51 @@
     }).join('\n\n---\n\n');
   }
 
+  function renderKbHighlightChips(baseItems) {
+    var host = $('sp-kb-hl-chips');
+    if (!host) return;
+    var counts = {};
+    var order = [];
+    (baseItems || []).forEach(function (h) {
+      var p = String((h && h.platform) || '其他').trim() || '其他';
+      if (!counts[p]) { counts[p] = 0; order.push(p); }
+      counts[p] += 1;
+    });
+    order.sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    if (kbState.hlPlatform && !counts[kbState.hlPlatform]) kbState.hlPlatform = '';
+    host.textContent = '';
+    if (!baseItems.length) return;
+    function makeChip(label, value) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sp-kb-chip' + ((kbState.hlPlatform || '') === value ? ' is-active' : '');
+      btn.textContent = label;
+      btn.setAttribute('data-platform', value);
+      btn.addEventListener('click', function () {
+        kbState.hlPlatform = (kbState.hlPlatform === value && value) ? '' : value;
+        renderKbHighlights();
+      });
+      host.appendChild(btn);
+    }
+    makeChip('全部 (' + baseItems.length + ')', '');
+    order.forEach(function (p) { makeChip(p + ' (' + counts[p] + ')', p); });
+  }
+
+  function downloadHighlightMarkdown(items) {
+    var md = buildHighlightsDigestMarkdown(items);
+    var filename = 'chatsavor-highlights-' + new Date().toISOString().slice(0, 10) + '.md';
+    var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (ignored) {} }, 500);
+    return filename;
+  }
+
   function renderKbHighlights() {
     var list = $('sp-kb-hl-list');
     if (!list) return;
@@ -1678,8 +1723,13 @@
     var sorted = kbState.highlights.slice().sort(function (a, b) {
       return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
     });
-    var filtered = sorted.filter(function (h) {
-      if (!h || !h.quote) return false;
+    var valid = sorted.filter(function (h) { return h && h.quote; });
+    renderKbHighlightChips(valid);
+    var filtered = valid.filter(function (h) {
+      if (kbState.hlPlatform) {
+        var hp = String(h.platform || '其他').trim() || '其他';
+        if (hp !== kbState.hlPlatform) return false;
+      }
       if (color && h.color !== color) return false;
       if (onlyNotes && !String(h.note || '').trim()) return false;
       if (q) {
@@ -1718,8 +1768,92 @@
       copyLocalText(prompt).then(function () { showToast('✓ 已复制深挖 Prompt'); })
         .catch(function (err) { showToast('复制失败：' + String(err && err.message || err), 'error'); });
     });
+    var batchBasketBtn = document.createElement('button');
+    batchBasketBtn.type = 'button';
+    batchBasketBtn.className = 'sp-mini-btn sp-kb-hl-batch-basket';
+    batchBasketBtn.textContent = '全部入篮';
+    batchBasketBtn.addEventListener('click', function () {
+      var bStore = window.ChatSavorBasketStore;
+      if (!bStore || typeof bStore.addItem !== 'function') {
+        showToast('知识篮模块未就绪', 'error');
+        return;
+      }
+      var added = 0;
+      var dup = 0;
+      var chain = Promise.resolve();
+      filtered.forEach(function (h) {
+        chain = chain.then(function () {
+          var noteText = String(h.note || '').trim();
+          return bStore.addItem({
+            platform: h.platform || 'Highlight',
+            title: h.title || '划词高亮',
+            sourceUrl: h.sourceUrl || '',
+            markdown: String(h.quote || '') + (noteText ? ('\n\n**批注**：' + noteText) : ''),
+            question: '高亮复用',
+            captureType: 'highlight',
+          }).then(function (res) {
+            if (res && res.duplicate) dup += 1;
+            else if (res && res.ok) added += 1;
+          }).catch(function () {});
+        });
+      });
+      chain.then(function () {
+        showToast('✓ 已入篮 ' + added + ' 条' + (dup ? ('（跳过重复 ' + dup + ' 条）') : ''));
+        if (typeof refreshBasket === 'function') refreshBasket();
+      });
+    });
+    var batchExportBtn = document.createElement('button');
+    batchExportBtn.type = 'button';
+    batchExportBtn.className = 'sp-mini-btn sp-kb-hl-batch-export';
+    batchExportBtn.textContent = '导出 .md';
+    batchExportBtn.addEventListener('click', function () {
+      var fn = downloadHighlightMarkdown(filtered);
+      showToast('✓ 已导出 ' + fn);
+    });
     batchBar.appendChild(batchDigestBtn);
     batchBar.appendChild(batchPromptBtn);
+    batchBar.appendChild(batchBasketBtn);
+    batchBar.appendChild(batchExportBtn);
+
+    var handoffApi = window.ChatSavorHandoff;
+    if (handoffApi && typeof handoffApi.listTargets === 'function' && typeof handoffApi.startHandoff === 'function') {
+      var targetSel = document.createElement('select');
+      targetSel.className = 'sp-select sp-kb-hl-handoff-target';
+      targetSel.setAttribute('aria-label', '接力目标平台');
+      handoffApi.listTargets().forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.label;
+        targetSel.appendChild(opt);
+      });
+      var handoffBtn = document.createElement('button');
+      handoffBtn.type = 'button';
+      handoffBtn.className = 'sp-mini-btn sp-kb-hl-batch-handoff';
+      handoffBtn.textContent = '接力深挖 →';
+      handoffBtn.addEventListener('click', function () {
+        var md = buildHighlightsDigestMarkdown(filtered);
+        var filename = typeof handoffApi.buildFilename === 'function'
+          ? handoffApi.buildFilename('highlights-digest', 'ChatSavor')
+          : 'highlights-digest.md';
+        handoffApi.startHandoff(targetSel.value, md, {
+          sourcePlatform: 'ChatSavor KB',
+          title: '高亮摘要（' + filtered.length + ' 条）',
+          turnCount: filtered.length,
+          mode: 'file',
+          filename: filename,
+        }).then(function (res) {
+          if (res && res.ok) {
+            showToast('✓ 正在打开目标平台并上传 ' + filename);
+          } else {
+            copyLocalText(md).then(function () {
+              showToast('接力失败，已复制到剪贴板', 'error');
+            }).catch(function () {});
+          }
+        });
+      });
+      batchBar.appendChild(targetSel);
+      batchBar.appendChild(handoffBtn);
+    }
     list.appendChild(batchBar);
     var hlStore = window.ChatSavorHighlightStore;
     filtered.forEach(function (h) {

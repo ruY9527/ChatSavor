@@ -1264,7 +1264,7 @@
   function highlightStoreApi() { return window.ChatSavorHighlightStore || null; }
 
   var LAST_BACKUP_KEY = 'chatsavor_last_backup_at';
-  var BASKETS_STORAGE_KEY = 'chatsavor_baskets';
+  var BASKETS_STORAGE_KEY = 'chatsavor_baskets_v1';
 
   function formatBackupStatus(isoOrTs) {
     if (!isoOrTs) return '尚未导出过全量备份，建议定期备份历史记录、高亮批注与知识篮。';
@@ -1427,8 +1427,43 @@
     });
   }
 
+  function pruneOldHistory() {
+    var days = Number(($('pruneHistoryDays') && $('pruneHistoryDays').value) || 90) || 90;
+    var keepStarred = $('pruneKeepStarred') ? $('pruneKeepStarred').checked : true;
+    var cutoff = Date.now() - days * 86400000;
+    load('history', [], function(existing) {
+      var list = Array.isArray(existing) ? existing.map(normalizeItem) : [];
+      var toRemove = list.filter(function(item) {
+        var ts = Number(item.timestamp || item.createdAt || item.updatedAt || 0);
+        if (!ts || ts >= cutoff) return false;
+        if (keepStarred && item.starred) return false;
+        return true;
+      });
+      if (!toRemove.length) {
+        message('没有符合条件（' + days + ' 天前' + (keepStarred ? '且未星标' : '') + '）的旧历史记录。');
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        if (!window.confirm('将清理 ' + toRemove.length + ' 条' + days + ' 天前的历史记录' + (keepStarred ? '（保留星标记录）' : '') + '，确定继续吗？')) {
+          message('已取消清理。');
+          return;
+        }
+      }
+      var removeIds = {};
+      toRemove.forEach(function(item) { removeIds[item.id] = true; });
+      var kept = list.filter(function(item) { return !removeIds[item.id]; });
+      save('history', kept, function() {
+        selectedIds = {};
+        renderHistory('');
+        renderStorageQuota();
+        message('已清理 ' + toRemove.length + ' 条旧历史记录（剩余 ' + kept.length + ' 条）。');
+      });
+    });
+  }
+
   renderBackupStatus();
   var pendingImportMode = 'merge';
+  if ($('pruneHistoryBtn')) $('pruneHistoryBtn').addEventListener('click', pruneOldHistory);
   if ($('exportBackup')) $('exportBackup').addEventListener('click', exportBackup);
   if ($('importBackupMerge')) $('importBackupMerge').addEventListener('click', function() { pendingImportMode = 'merge'; $('backupFile').click(); });
   if ($('importBackupOverwrite')) $('importBackupOverwrite').addEventListener('click', function() { pendingImportMode = 'overwrite'; $('backupFile').click(); });

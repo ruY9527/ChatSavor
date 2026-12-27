@@ -788,3 +788,31 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   padding: 0 2px;
   border-radius: 3px;
 }
+
+.sp-kb-batch-bar {
+  flex-wrap: wrap;
+}
+
+.sp-kb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.sp-kb-chip {
+  border: 1px solid var(--sp-border);
+  background: var(--sp-bg);
+  color: var(--sp-muted);
+  border-radius: 999px;
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.sp-kb-chip.is-active {
+  background: var(--sp-accent-soft);
+  color: var(--sp-accent);
+  border-color: var(--sp-accent);
+  font-weight: 600;
+}
