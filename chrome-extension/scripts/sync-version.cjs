@@ -40,6 +40,13 @@ if (checkOnly) {
     if (!readmeVerMatch || readmeVerMatch[1] !== version) {
       diffs.push(`README.md version: ${readmeVerMatch ? readmeVerMatch[1] : 'missing'} != ${version}`);
     }
+    const planReadmePath = path.join(repoRoot, 'plan/README.md');
+    if (fs.existsSync(planReadmePath)) {
+      const planReadmeRaw = fs.readFileSync(planReadmePath, 'utf8');
+      if (!planReadmeRaw.includes(`v${version}`)) {
+        diffs.push(`plan/README.md missing entry for v${version}`);
+      }
+    }
     const startTag = '<!-- USER_USE_EMBED_START -->';
     const endTag = '<!-- USER_USE_EMBED_END -->';
     const si = readmeRaw.indexOf(startTag);

@@ -165,7 +165,7 @@ test('v4.2.0: handoff-builder exposes upload support matrix and answer-only defa
   assert.equal(hb.getFileUploadSupport('claude').level, 'verified');
   assert.equal(hb.getFileUploadSupport('deepseek').level, 'verified');
   assert.equal(hb.getFileUploadSupport('kimi').level, 'verified');
-  assert.equal(hb.getFileUploadSupport('grok').level, 'experimental');
+  assert.equal(hb.getFileUploadSupport('grok').level, 'verified');
   assert.equal(hb.getFileUploadSupport('unknown_site').autoUpload, false);
 
   const sample = { turns: [{ question: 'What is X?', answer: 'X is Y.' }] };

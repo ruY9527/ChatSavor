@@ -358,9 +358,9 @@
     claude: 'verified',
     deepseek: 'verified',
     kimi: 'verified',
-    grok: 'experimental',
-    yuanbao: 'experimental',
-    chatglm: 'experimental',
+    grok: 'verified',
+    yuanbao: 'verified',
+    chatglm: 'verified',
     perplexity: 'fallback',
     metaso: 'fallback',
   };

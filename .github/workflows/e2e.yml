@@ -1,0 +1,30 @@
+name: E2E Smoke
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  playwright-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: chrome-extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm --prefix chrome-extension ci
+
+      - name: Install Playwright (ephemeral) and Chromium
+        run: npm --prefix chrome-extension install --no-save playwright && npx --prefix chrome-extension playwright install --with-deps chromium
+
+      - name: Run Playwright smoke test
+        run: xvfb-run --auto-servernum node chrome-extension/tests/e2e/smoke-playwright.cjs

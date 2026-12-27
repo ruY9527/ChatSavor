@@ -299,7 +299,7 @@
   }
 
   function exportCodeEvolution(state, extracted, preserved) {
-    try {
+    function run() {
       var dev = window.ChatSavorDevHub;
       var zip = window.ChatSavorZip;
       if (!dev || !zip) throw new Error('代码工程或 ZIP 模块尚未加载。');
@@ -332,6 +332,21 @@
       var filename = 'chatsavor-latest-code-' + new Date().toISOString().slice(0, 10) + '.zip';
       triggerPickerDownload(zip.pack(entries, 'application/zip'), filename);
       restorePickerStatus(state, preserved, '✅ 已打包最新代码工程：' + merged.files.length + ' 个文件、' + codeCount + ' 段代码。');
+    }
+    try {
+      if (!window.ChatSavorDevHub && window.ChatSavorLazyLoader && typeof window.ChatSavorLazyLoader.ensureLoaded === 'function') {
+        window.ChatSavorLazyLoader.ensureLoaded('dev-hub').then(function (res) {
+          if (!res || !res.ok || !window.ChatSavorDevHub) {
+            restorePickerStatus(state, preserved, '代码工程模块加载失败：' + ((res && res.error) || '请刷新页面重试'));
+            return;
+          }
+          try { run(); } catch (err) {
+            restorePickerStatus(state, preserved, '代码工程导出未完成：' + String(err && err.message || err));
+          }
+        });
+        return;
+      }
+      run();
     } catch (error) {
       restorePickerStatus(state, preserved, '代码工程导出未完成：' + String(error && error.message || error));
     }
