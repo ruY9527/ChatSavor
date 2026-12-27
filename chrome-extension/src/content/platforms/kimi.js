@@ -49,6 +49,17 @@
       return res;
     },
     minTextLength: 2,
+    isLikelyResponse: function (el) {
+      if (!el || !el.closest) return true;
+      var noiseSel = '[class*="thinking"], [class*="reasoning"], .ds-thinking-content, [class*="tool-call"], [class*="tool-use"], [class*="tool-status"], [class*="search-step"]';
+      if (el.closest(noiseSel)) return false;
+      if (el.querySelector && el.querySelector(noiseSel)) {
+        var clone = el.cloneNode(true);
+        clone.querySelectorAll(noiseSel).forEach(function (n) { n.remove(); });
+        if ((clone.textContent || '').trim().length < 2) return false;
+      }
+      return true;
+    },
     excludedSelector: '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-minimap-host, .ai-saver-highlight-popover-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"], [class*="composer"], [class*="input"]',
   });
 })();

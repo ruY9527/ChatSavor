@@ -6,6 +6,8 @@
   'use strict';
 
   var DEFAULT_EXCLUDED_SELECTOR = '.ai-saver-host, .ai-saver-modal-host, .ai-saver-launcher-host, .ai-saver-rulepicker-host, .ai-saver-minimap-host, .ai-saver-highlight-popover-host, form, footer, nav, aside, textarea, [contenteditable="true"], [role="textbox"]';
+  var DEFAULT_THINKING_ANCESTOR_SELECTOR = '.ds-think-content, .ds-thinking-content, [class*="ds-think"], [class*="think-content"], [class*="think-body"], [class*="think-wrapper"], .hyc-component-deepsearch-cot__think, .hyc-common-markdown-style-cot, model-thoughts, [data-plugin-identifier*="think"], [class*="think-stage"], [class*="thinking-content"], [class*="thinking-process"], [class*="thinking-block"], [class*="reasoning-content"], [class*="thought-process"], [class*="cot-content"], [class*="tool-call"], [class*="tool-use"], [class*="tool-status"], [class*="search-step"], [class*="agent-step"], [data-testid*="thinking"], [data-testid*="reasoning"]';
+  var THINKING_STATUS_RE = /^(?:正在思考中?|思考中|深度思考中?|思考已完成|已完成思考|thinking\.{0,3}|thought(?:\s+process)?|reasoning\.{0,3}|已深度思考(?:[（(][^）)]*[）)])?)$/i;
   var DEFAULT_STOP_TOKENS = ['stop generating', 'stop response', '停止生成', '停止输出', '停止回答', '停止回复', '取消生成'];
   var DEFAULT_STOP_SELECTORS = ['[data-testid="stop-button"]', '[data-testid="stop-generating-button"]'];
 
@@ -162,11 +164,28 @@
       }) : false;
     }
 
+    function hasOnlyNoiseContent(el) {
+      if (!el || !el.querySelector || !el.querySelector(DEFAULT_THINKING_ANCESTOR_SELECTOR)) return false;
+      var clone = el.cloneNode(true);
+      clone.querySelectorAll(DEFAULT_THINKING_ANCESTOR_SELECTOR).forEach(function (n) { n.remove(); });
+      return (clone.textContent || '').trim().length < minTextLength;
+    }
+
+    function isThinkingBlocked(el) {
+      if (!el) return true;
+      if (matches(el, DEFAULT_THINKING_ANCESTOR_SELECTOR) || closest(dom, el, DEFAULT_THINKING_ANCESTOR_SELECTOR)) return true;
+      var text = getText(el);
+      if (text.length <= 40 && THINKING_STATUS_RE.test(text)) return true;
+      if (hasOnlyNoiseContent(el)) return true;
+      return false;
+    }
+
     function passesFilters(el, fromTurn) {
       if (!el || !isVisible(el)) return false;
       if (matches(el, excludedSelector) || closest(dom, el, excludedSelector)) return false;
       if (userSelector && !fromTurn && (closest(dom, el, userSelector) || queryAll(dom, userSelector, el).length)) return false;
       if (getText(el).length < minTextLength) return false;
+      if (isThinkingBlocked(el)) return false;
       var likely = config.isLikelyResponse || defaultIsLikelyResponse;
       return likely(el, ctx) !== false;
     }
@@ -201,7 +220,10 @@
     function getResponses() {
       // On non-active SPA routes (e.g. x.com/home) expose no replies at all.
       if (config.isActiveRoute && !route()) return [];
-      if (config.findResponses) return config.findResponses(ctx) || [];
+      if (config.findResponses) {
+        var custom = config.findResponses(ctx) || [];
+        return custom.filter(function (el) { return el && !isThinkingBlocked(el); });
+      }
       return defaultFindResponses();
     }
 

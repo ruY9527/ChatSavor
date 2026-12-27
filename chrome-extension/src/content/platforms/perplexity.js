@@ -18,8 +18,8 @@
     stopSelectors: ['[data-testid="stop-button"]', 'button[aria-label*="Stop"]', 'button[aria-label*="stop"]'],
     minTextLength: 2,
     isLikelyResponse: function (el) {
-      if (el.querySelector('.ai-saver-host')) return false;
-      return true;
+      if (!el || !el.querySelector) return true;
+      return !el.querySelector('[data-role="user"], [data-message-author-role="user"], [class*="user-message"]');
     },
   });
 })();
