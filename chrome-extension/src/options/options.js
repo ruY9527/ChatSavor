@@ -52,7 +52,7 @@
       if ($('minimapEnabled')) $('minimapEnabled').checked = prefs.minimapEnabled !== false && prefs.minimapEnabled !== 'false' && prefs.minimapEnabled !== '0';
       if ($('minimapMinTurns')) {
         var mt = parseInt(prefs.minimapMinTurns, 10);
-        $('minimapMinTurns').value = String(isFinite(mt) && mt >= 1 ? Math.min(99, mt) : 3);
+        $('minimapMinTurns').value = String(isFinite(mt) && mt >= 0 ? Math.min(99, mt) : 3);
       }
       if ($('minimapDefaultExpanded')) $('minimapDefaultExpanded').checked = prefs.minimapDefaultExpanded === true || prefs.minimapDefaultExpanded === 'true' || prefs.minimapDefaultExpanded === '1';
       if ($('highlighterEnabled')) $('highlighterEnabled').checked = prefs.highlighterEnabled !== false && prefs.highlighterEnabled !== 'false' && prefs.highlighterEnabled !== '0';
@@ -319,7 +319,7 @@
       minimapMinTurns: (function() {
         var raw = $('minimapMinTurns') ? parseInt($('minimapMinTurns').value, 10) : 3;
         if (!isFinite(raw)) raw = 3;
-        return Math.max(1, Math.min(99, raw));
+        return Math.max(0, Math.min(99, raw));
       })(),
       minimapDefaultExpanded: $('minimapDefaultExpanded') ? $('minimapDefaultExpanded').checked : false,
       highlighterEnabled: $('highlighterEnabled') ? $('highlighterEnabled').checked : (prefs.highlighterEnabled !== false),

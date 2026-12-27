@@ -103,9 +103,10 @@
     '.mm-batch-bar .mm-preview:hover{background:#4338ca;color:#fff}',
     '.mm-batch-bar .mm-copy{font-weight:600;color:var(--mm-accent)}',
     '.mm-batch-bar .mm-cancel{color:var(--mm-muted)}',
-    '.mm-tooltip{position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);max-width:240px;padding:6px 9px;border-radius:8px;background:rgba(15,23,42,.92);color:#f8fafc;font-size:11.5px;line-height:1.45;white-space:normal;word-break:break-word;box-shadow:0 8px 24px rgba(2,6,23,.35);pointer-events:none;z-index:2}',
+    '.mm-tooltip{position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);width:max-content;min-width:140px;max-width:260px;box-sizing:border-box;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,.94);color:#f8fafc;font-size:11.5px;line-height:1.45;white-space:normal;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;box-shadow:0 8px 24px rgba(2,6,23,.35);pointer-events:none;z-index:2}',
+    '.mm-tooltip[hidden]{display:none}',
     '.mm-root.dark .mm-tooltip{background:rgba(2,6,23,.95);border:1px solid rgba(148,163,184,.25)}',
-    '.mm-toast{position:absolute;right:calc(100% + 10px);bottom:0;max-width:240px;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,.94);color:#f8fafc;font-size:11.5px;line-height:1.45;box-shadow:0 8px 24px rgba(2,6,23,.32);pointer-events:none;z-index:3}',
+    '.mm-toast{position:absolute;right:calc(100% + 10px);bottom:0;width:max-content;min-width:120px;max-width:260px;box-sizing:border-box;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,.94);color:#f8fafc;font-size:11.5px;line-height:1.45;white-space:normal;word-break:break-word;box-shadow:0 8px 24px rgba(2,6,23,.32);pointer-events:none;z-index:3}',
   ].join('\n');
 
   var state = {
@@ -197,7 +198,7 @@
   function minimapEnabled() { return !isFalseValue(prefValue('minimapEnabled', true)); }
   function minimapMinTurns() {
     var n = parseInt(prefValue('minimapMinTurns', 3), 10);
-    if (!isFinite(n) || n < 1) n = 3;
+    if (!isFinite(n) || n < 0) n = 3;
     return Math.min(99, n);
   }
   function prefDefaultExpanded() { return isTrueValue(prefValue('minimapDefaultExpanded', false)); }

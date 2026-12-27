@@ -579,3 +579,15 @@ test('CM-9 manifest, preferences, options page and locale catalogs are wired for
   p.storageListeners.forEach(fn => fn({ prefs: { newValue: enabledPrefs } }, 'local'));
   assert.ok(hostOf(p), 're-enabling restores the minimap live');
 });
+
+test('CM-10 rail hover tooltip and toast never collapse into a 20px vertical strip', () => {
+  const src = read('src/content/chat-minimap.js');
+  assert.match(src, /\.mm-tooltip\{[^}]*width:max-content/);
+  assert.match(src, /\.mm-tooltip\{[^}]*min-width:140px/);
+  assert.match(src, /\.mm-tooltip\{[^}]*max-width:260px/);
+  assert.match(src, /\.mm-tooltip\{[^}]*-webkit-line-clamp:3/);
+  assert.match(src, /\.mm-tooltip\[hidden\]\{display:none\}/);
+  assert.match(src, /\.mm-toast\{[^}]*width:max-content/);
+  assert.match(src, /if \(!isFinite\(n\) \|\| n < 0\) n = 3;/, 'minimapMinTurns=0 must be supported for always-on display');
+  assert.match(read('src/options/options.html'), /id="minimapMinTurns"[^>]*min="0"/);
+});
