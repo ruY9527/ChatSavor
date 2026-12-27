@@ -1,5 +1,5 @@
 // Restore already-open supported tabs after install/reload; never reload the web page.
-if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-vault.js', 'lib/basket-store.js');
+if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-vault.js', 'lib/basket-store.js', 'lib/highlight-store.js');
 (function() {
   'use strict';
   var manifest = chrome.runtime.getManifest();
@@ -314,6 +314,41 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
     if (message && message.type === 'CHATSAVOR_CONNECTION_REPORT') {
       getReport(message.tabId, sendResponse);
       return true; // keep the message channel open for async storage.session reads
+    }
+    if (message && message.type === 'CHATSAVOR_HIGHLIGHTS_OP') {
+      var hlStore = globalThis.ChatSavorHighlightStore;
+      if (!hlStore) {
+        sendResponse({ ok: false, handled: true, error: 'highlight store unavailable' });
+        return true;
+      }
+      var op = String(message.op || '');
+      var hpPayload = message.payload || {};
+      var opPromise;
+      if (op === 'add') {
+        opPromise = hlStore.add(hpPayload.record);
+      } else if (op === 'update') {
+        opPromise = hlStore.update(hpPayload.id, hpPayload.patch);
+      } else if (op === 'remove') {
+        opPromise = hlStore.remove(hpPayload.id);
+      } else if (op === 'clearByUrl') {
+        opPromise = hlStore.clearByUrl(hpPayload.urlHash);
+      } else if (op === 'importRecords') {
+        opPromise = hlStore.importRecords(hpPayload.incoming, hpPayload.mode);
+      } else {
+        sendResponse({ ok: false, handled: true, error: 'unknown highlight op: ' + op });
+        return true;
+      }
+      Promise.resolve(opPromise).then(function(result) {
+        sendResponse({ ok: true, handled: true, result: result });
+      }).catch(function(err) {
+        sendResponse({
+          ok: false,
+          handled: true,
+          error: String((err && err.message) || err),
+          code: err && err.code ? String(err.code) : undefined,
+        });
+      });
+      return true;
     }
     if (message && message.type === 'CHATSAVOR_BASKET_ADD') {
       var store = globalThis.ChatSavorBasketStore;

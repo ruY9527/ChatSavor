@@ -1,7 +1,8 @@
 // ChatSavor — local persistence for text highlights & annotations (v2.3-A / v4.1).
-// Primary store: chrome.storage.local (shared across content scripts, sidepanel,
-// options and popup), with automatic one-time migration from legacy per-origin
-// IndexedDB records and fallback to localStorage outside extension contexts.
+// Primary store: chrome.storage.local (single source of truth shared across content
+// scripts, sidepanel, options and popup), serialized through the background service
+// worker when available so concurrent tabs never overwrite each other.
+// Falls back to localStorage ONLY outside extension contexts.
 // Exposed as window.ChatSavorHighlightStore.
 (function () {
   'use strict';
@@ -12,6 +13,8 @@
   var STORE_NAME = 'highlights';
   var STORAGE_KEY = 'chatsavor_highlights';
   var MIGRATED_KEY = 'chatsavor_highlights_idb_migrated';
+  var MIGRATED_ORIGINS_KEY = 'chatsavor_highlights_idb_migrated_origins';
+  var BG_OP_MSG = 'CHATSAVOR_HIGHLIGHTS_OP';
   var VALID_COLORS = { yellow: true, green: true, blue: true };
   var MAX_QUOTE = 2000;
   var MAX_NOTE = 4000;
@@ -77,6 +80,83 @@
     return null;
   }
 
+  function isInvalidatedError(err) {
+    var msg = String((err && err.message) || err || '');
+    return /context invalidated|extension context/i.test(msg);
+  }
+
+  function makeInvalidatedError(message) {
+    var err = new Error(message || 'Extension context invalidated');
+    err.code = 'EXTENSION_CONTEXT_INVALIDATED';
+    return err;
+  }
+
+  function isServiceWorkerContext() {
+    return typeof window === 'undefined' && typeof self !== 'undefined';
+  }
+
+  function canUseBackgroundProxy() {
+    if (isServiceWorkerContext()) return false;
+    try {
+      return typeof chrome !== 'undefined' &&
+        chrome.runtime &&
+        typeof chrome.runtime.sendMessage === 'function' &&
+        !!chrome.runtime.id;
+    } catch (ignored) {
+      return false;
+    }
+  }
+
+  function sendBackgroundOp(op, payload) {
+    if (!canUseBackgroundProxy()) return Promise.resolve({ fallback: true });
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function done(fn, val) { if (!settled) { settled = true; fn(val); } }
+      try {
+        chrome.runtime.sendMessage({ type: BG_OP_MSG, op: op, payload: payload || {} }, function (response) {
+          var lastErr = null;
+          try { lastErr = chrome && chrome.runtime && chrome.runtime.lastError; } catch (ignored) {}
+          if (lastErr) {
+            if (isInvalidatedError(lastErr.message)) {
+              done(reject, makeInvalidatedError(lastErr.message));
+              return;
+            }
+            // Background worker temporarily unavailable or older build without handler -> fall back.
+            done(resolve, { fallback: true });
+            return;
+          }
+          if (response && response.handled === true) {
+            if (response.ok) {
+              done(resolve, { handled: true, result: response.result });
+            } else {
+              var err = new Error(response.error || 'highlight op failed');
+              if (response.code) err.code = response.code;
+              done(reject, err);
+            }
+            return;
+          }
+          // Mock or non-handling listener -> fall back to direct chrome.storage.local.
+          done(resolve, { fallback: true });
+        });
+      } catch (error) {
+        if (isInvalidatedError(error)) {
+          done(reject, makeInvalidatedError(error && error.message));
+          return;
+        }
+        done(resolve, { fallback: true });
+      }
+    });
+  }
+
+  function getOriginKey() {
+    try {
+      if (typeof location !== 'undefined' && location.origin && /^https?:\/\//i.test(location.origin)) {
+        return location.origin;
+      }
+    } catch (ignored) {}
+    return 'extension';
+  }
+
   function parseList(raw) {
     var value = raw;
     if (typeof raw === 'string') {
@@ -98,25 +178,26 @@
     if (api && typeof api.set === 'function') {
       return new Promise(function (resolve, reject) {
         try {
+          if (typeof chrome !== 'undefined' && chrome.runtime && 'id' in chrome.runtime && !chrome.runtime.id) {
+            reject(makeInvalidatedError('Extension context invalidated'));
+            return;
+          }
+        } catch (ignored) {}
+        try {
           api.get(STORAGE_KEY, function (result) {
-            try {
-              if (chrome && chrome.runtime && chrome.runtime.lastError) {
-                var fallback = readLocalStorage();
-                if (fallback != null) { resolve(fallback); return; }
-                reject(new Error(chrome.runtime.lastError.message || 'storage.local.get failed'));
-                return;
-              }
-            } catch (ignored) {}
-            if (result && result[STORAGE_KEY] != null) {
-              resolve(result[STORAGE_KEY]);
+            var lastErr = null;
+            try { lastErr = chrome && chrome.runtime && chrome.runtime.lastError; } catch (ignored) {}
+            if (lastErr) {
+              var msg = lastErr.message || 'storage.local.get failed';
+              reject(isInvalidatedError(msg) ? makeInvalidatedError(msg) : new Error(msg));
               return;
             }
-            resolve(readLocalStorage());
+            // In extension contexts, chrome.storage.local is the sole source of truth.
+            // Never fall back to per-origin webpage localStorage (which can clobber shared data).
+            resolve(result && result[STORAGE_KEY] != null ? result[STORAGE_KEY] : null);
           });
         } catch (error) {
-          var fallback = readLocalStorage();
-          if (fallback != null) resolve(fallback);
-          else reject(error);
+          reject(isInvalidatedError(error) ? makeInvalidatedError(error && error.message) : error);
         }
       });
     }
@@ -130,19 +211,28 @@
     if (api && typeof api.set === 'function') {
       return new Promise(function (resolve, reject) {
         try {
+          if (typeof chrome !== 'undefined' && chrome.runtime && 'id' in chrome.runtime && !chrome.runtime.id) {
+            reject(makeInvalidatedError('Extension context invalidated'));
+            return;
+          }
+        } catch (ignored) {}
+        try {
           var payload = {};
           payload[STORAGE_KEY] = serialized;
           api.set(payload, function () {
-            try {
-              if (chrome && chrome.runtime && chrome.runtime.lastError) {
-                reject(new Error(chrome.runtime.lastError.message || 'storage.local.set failed'));
-                return;
-              }
-            } catch (ignored) {}
-            try { if (root.localStorage) root.localStorage.setItem(STORAGE_KEY, serialized); } catch (ignored) {}
+            var lastErr = null;
+            try { lastErr = chrome && chrome.runtime && chrome.runtime.lastError; } catch (ignored) {}
+            if (lastErr) {
+              var msg = lastErr.message || 'storage.local.set failed';
+              reject(isInvalidatedError(msg) ? makeInvalidatedError(msg) : new Error(msg));
+              return;
+            }
+            // Do NOT mirror into webpage localStorage inside extension contexts.
             resolve(clean);
           });
-        } catch (error) { reject(error); }
+        } catch (error) {
+          reject(isInvalidatedError(error) ? makeInvalidatedError(error && error.message) : error);
+        }
       });
     }
     try { if (root.localStorage) root.localStorage.setItem(STORAGE_KEY, serialized); } catch (ignored) {}
@@ -161,14 +251,49 @@
     } catch (ignored) { return false; }
   }
 
-  function isMigratedFlagSet() {
-    try { return !!(root.localStorage && root.localStorage.getItem(MIGRATED_KEY) === '1'); }
-    catch (ignored) { return false; }
+  function readMigratedOrigins() {
+    var api = storageApi();
+    if (!api) return Promise.resolve({});
+    return new Promise(function (resolve) {
+      try {
+        api.get(MIGRATED_ORIGINS_KEY, function (result) {
+          try {
+            if (chrome && chrome.runtime && chrome.runtime.lastError) { resolve({}); return; }
+          } catch (ignored) {}
+          var map = result && result[MIGRATED_ORIGINS_KEY];
+          if (map && typeof map === 'object' && !Array.isArray(map)) { resolve(Object.assign({}, map)); return; }
+          resolve({});
+        });
+      } catch (ignored) { resolve({}); }
+    });
+  }
+
+  function isMigratedForOrigin() {
+    var origin = getOriginKey();
+    if (!storageApi()) {
+      try { return !!(root.localStorage && root.localStorage.getItem(MIGRATED_KEY) === '1'); }
+      catch (ignored) { return false; }
+    }
+    return readMigratedOrigins().then(function (map) { return map[origin] === true; });
   }
 
   function setMigratedFlag() {
-    try { if (root.localStorage) root.localStorage.setItem(MIGRATED_KEY, '1'); }
-    catch (ignored) {}
+    var origin = getOriginKey();
+    var api = storageApi();
+    if (!api || typeof api.set !== 'function') {
+      try { if (root.localStorage) root.localStorage.setItem(MIGRATED_KEY, '1'); }
+      catch (ignored) {}
+      return Promise.resolve();
+    }
+    return readMigratedOrigins().then(function (map) {
+      map[origin] = true;
+      var payload = {};
+      payload[MIGRATED_ORIGINS_KEY] = map;
+      return new Promise(function (resolve) {
+        try { api.set(payload, function () { resolve(); }); }
+        catch (ignored) { resolve(); }
+      });
+    });
   }
 
   function readLegacyIndexedDB() {
@@ -272,11 +397,14 @@
 
   function ensureLegacyMigrated() {
     if (migrationPromise) return migrationPromise;
-    if (!storageApi() || !hasIndexedDB() || isMigratedFlagSet()) {
+    if (!storageApi() || !hasIndexedDB() || isServiceWorkerContext()) {
       migrationPromise = Promise.resolve();
       return migrationPromise;
     }
-    migrationPromise = migrateLegacyFromIndexedDB(false).then(function () {});
+    migrationPromise = Promise.resolve(isMigratedForOrigin()).then(function (done) {
+      if (done) return;
+      return migrateLegacyFromIndexedDB(false).then(function () {});
+    }).catch(function () {});
     return migrationPromise;
   }
 
@@ -319,12 +447,15 @@
 
   function add(record, callback) {
     var clean = normalize(record);
-    var task = enqueue(function () {
-      return readList().then(function (records) {
-        var idx = -1;
-        for (var i = 0; i < records.length; i++) if (records[i].id === clean.id) { idx = i; break; }
-        if (idx === -1) records.push(clean); else records[idx] = clean;
-        return writeList(records).then(function () { return clean; });
+    var task = sendBackgroundOp('add', { record: clean }).then(function (bg) {
+      if (bg && bg.handled) return bg.result;
+      return enqueue(function () {
+        return readList().then(function (records) {
+          var idx = -1;
+          for (var i = 0; i < records.length; i++) if (records[i].id === clean.id) { idx = i; break; }
+          if (idx === -1) records.push(clean); else records[idx] = clean;
+          return writeList(records).then(function () { return clean; });
+        });
       });
     });
     return withCallback(task, callback);
@@ -333,19 +464,22 @@
   function update(id, patch, callback) {
     var key = String(id || '');
     var changes = patch && typeof patch === 'object' ? patch : {};
-    var task = enqueue(function () {
-      return readList().then(function (records) {
-        var idx = -1;
-        for (var i = 0; i < records.length; i++) if (records[i].id === key) { idx = i; break; }
-        if (idx === -1) return null;
-        var merged = normalize(Object.assign({}, records[idx], changes, {
-          id: records[idx].id,
-          urlHash: records[idx].urlHash,
-          createdAt: records[idx].createdAt,
-          updatedAt: now(),
-        }));
-        records[idx] = merged;
-        return writeList(records).then(function () { return merged; });
+    var task = sendBackgroundOp('update', { id: key, patch: changes }).then(function (bg) {
+      if (bg && bg.handled) return bg.result;
+      return enqueue(function () {
+        return readList().then(function (records) {
+          var idx = -1;
+          for (var i = 0; i < records.length; i++) if (records[i].id === key) { idx = i; break; }
+          if (idx === -1) return null;
+          var merged = normalize(Object.assign({}, records[idx], changes, {
+            id: records[idx].id,
+            urlHash: records[idx].urlHash,
+            createdAt: records[idx].createdAt,
+            updatedAt: now(),
+          }));
+          records[idx] = merged;
+          return writeList(records).then(function () { return merged; });
+        });
       });
     });
     return withCallback(task, callback);
@@ -353,10 +487,13 @@
 
   function remove(id, callback) {
     var key = String(id || '');
-    var task = enqueue(function () {
-      return readList().then(function (records) {
-        var next = records.filter(function (r) { return r.id !== key; });
-        return writeList(next).then(function () { return true; });
+    var task = sendBackgroundOp('remove', { id: key }).then(function (bg) {
+      if (bg && bg.handled) return bg.result;
+      return enqueue(function () {
+        return readList().then(function (records) {
+          var next = records.filter(function (r) { return r.id !== key; });
+          return writeList(next).then(function () { return true; });
+        });
       });
     });
     return withCallback(task, callback);
@@ -364,10 +501,13 @@
 
   function clearByUrl(urlHash, callback) {
     var hash = String(urlHash || '');
-    var task = enqueue(function () {
-      return readList().then(function (records) {
-        var next = records.filter(function (r) { return r.urlHash !== hash; });
-        return writeList(next).then(function () { return true; });
+    var task = sendBackgroundOp('clearByUrl', { urlHash: hash }).then(function (bg) {
+      if (bg && bg.handled) return bg.result;
+      return enqueue(function () {
+        return readList().then(function (records) {
+          var next = records.filter(function (r) { return r.urlHash !== hash; });
+          return writeList(next).then(function () { return true; });
+        });
       });
     });
     return withCallback(task, callback);
@@ -376,37 +516,40 @@
   function importRecords(incoming, mode, callback) {
     var list = Array.isArray(incoming) ? incoming.map(normalize) : [];
     var strategy = mode === 'overwrite' ? 'overwrite' : 'merge';
-    var task = enqueue(function () {
-      return readList().then(function (existing) {
-        var next;
-        var imported = 0;
-        if (strategy === 'overwrite') {
-          var dedup = {};
-          next = [];
-          list.forEach(function (item) {
-            if (!dedup[item.id]) {
-              dedup[item.id] = true;
-              next.push(item);
-            }
+    var task = sendBackgroundOp('importRecords', { incoming: list, mode: strategy }).then(function (bg) {
+      if (bg && bg.handled) return bg.result;
+      return enqueue(function () {
+        return readList().then(function (existing) {
+          var next;
+          var imported = 0;
+          if (strategy === 'overwrite') {
+            var dedup = {};
+            next = [];
+            list.forEach(function (item) {
+              if (!dedup[item.id]) {
+                dedup[item.id] = true;
+                next.push(item);
+              }
+            });
+            imported = next.length;
+          } else {
+            var byId = {};
+            next = existing.slice();
+            next.forEach(function (item, idx) { byId[item.id] = idx; });
+            list.forEach(function (item) {
+              if (byId[item.id] === undefined) {
+                byId[item.id] = next.length;
+                next.push(item);
+                imported++;
+              } else if ((item.updatedAt || 0) > (next[byId[item.id]].updatedAt || 0)) {
+                next[byId[item.id]] = item;
+                imported++;
+              }
+            });
+          }
+          return writeList(next).then(function (saved) {
+            return { imported: imported, total: saved.length, mode: strategy };
           });
-          imported = next.length;
-        } else {
-          var byId = {};
-          next = existing.slice();
-          next.forEach(function (item, idx) { byId[item.id] = idx; });
-          list.forEach(function (item) {
-            if (byId[item.id] === undefined) {
-              byId[item.id] = next.length;
-              next.push(item);
-              imported++;
-            } else if ((item.updatedAt || 0) > (next[byId[item.id]].updatedAt || 0)) {
-              next[byId[item.id]] = item;
-              imported++;
-            }
-          });
-        }
-        return writeList(next).then(function (saved) {
-          return { imported: imported, total: saved.length, mode: strategy };
         });
       });
     });
@@ -446,6 +589,7 @@
     clearByUrl: clearByUrl,
     importRecords: importRecords,
     migrateLegacyFromIndexedDB: migrateLegacyFromIndexedDB,
+    isInvalidatedError: isInvalidatedError,
     countByTurn: countByTurn,
     close: close,
   };

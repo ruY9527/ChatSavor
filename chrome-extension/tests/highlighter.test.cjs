@@ -791,3 +791,42 @@ test('HL-15 legacy IndexedDB migration never deadlocks on hung open and bridge s
   assert.equal(resp.ok, true);
   assert.equal(resp.migrated, 2);
 });
+
+test('HL-16 no localStorage mirroring/fallback in extension context, rollback on write failure, and background CHATSAVOR_HIGHLIGHTS_OP serialization', async t => {
+  const p = setup(t, {
+    html: '<div data-role="user">Q</div><div data-role="assistant"><p id="a1">Important architectural insight.</p></div>',
+    url: 'https://grok.com/c/root-fix',
+  });
+  // Seed stale webpage localStorage; extension context must IGNORE it.
+  p.w.localStorage.setItem('chatsavor_highlights', JSON.stringify([{ id: 'stale_local', quote: 'stale', urlHash: 'x' }]));
+  const initial = await p.hlStore.listAll();
+  assert.equal(initial.length, 0, 'must not fall back to stale webpage localStorage when chrome.storage.local is empty');
+
+  // Writing a highlight must NOT mirror into webpage localStorage.
+  await p.hlStore.add({ id: 'fresh_1', urlHash: 'u1', quote: 'fresh insight', color: 'yellow' });
+  const lsAfter = JSON.parse(p.w.localStorage.getItem('chatsavor_highlights') || '[]');
+  assert.equal(lsAfter.length, 1);
+  assert.equal(lsAfter[0].id, 'stale_local', 'must not overwrite or mirror webpage localStorage in extension context');
+
+  // Simulate Extension context invalidated during createHighlightFromSelection -> optimistic <mark> must roll back.
+  const origSet = p.w.chrome.storage.local.set;
+  p.w.chrome.storage.local.set = (values, cb) => {
+    p.w.chrome.runtime.lastError = { message: 'Extension context invalidated.' };
+    if (cb) cb();
+    p.w.chrome.runtime.lastError = null;
+  };
+  const a1 = p.document.getElementById('a1');
+  selectSubstring(p, a1, 'architectural');
+  const host = popover(p, 'selection');
+  assert.ok(host);
+  host.shadowRoot.querySelector('.cs-hl-color[data-color="yellow"]').click();
+  await flush(30);
+  assert.equal(marks(p).length, 0, 'optimistic mark must be rolled back when persistence fails');
+  assert.equal(p.hl.getRecords().length, 0, 'in-memory records must be rolled back on write failure');
+  p.w.chrome.storage.local.set = origSet;
+
+  // Verify background.js declares CHATSAVOR_HIGHLIGHTS_OP and imports highlight-store.js.
+  const bgSource = read('src/background.js');
+  assert.ok(bgSource.includes("lib/highlight-store.js"), 'background.js must import lib/highlight-store.js');
+  assert.ok(bgSource.includes("CHATSAVOR_HIGHLIGHTS_OP"), 'background.js must handle CHATSAVOR_HIGHLIGHTS_OP');
+});

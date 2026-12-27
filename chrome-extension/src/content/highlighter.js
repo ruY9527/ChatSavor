@@ -915,6 +915,31 @@
 
   // ── Highlight CRUD ──────────────────────────────────────────────────
 
+  function isContextInvalidatedErr(err) {
+    if (!err) return false;
+    if (err.code === 'EXTENSION_CONTEXT_INVALIDATED') return true;
+    var store = storeApi();
+    if (store && typeof store.isInvalidatedError === 'function') {
+      try { return store.isInvalidatedError(err); } catch (ignored) {}
+    }
+    return /context invalidated|extension context/i.test(String(err.message || err || ''));
+  }
+
+  function applyMarkVisuals(record) {
+    if (!record) return;
+    var marks = marksFor(record.id);
+    marks.forEach(function (mark) {
+      mark.setAttribute('data-cs-hl-color', record.color);
+      mark.style.backgroundColor = COLORS[record.color] || COLORS.yellow;
+      mark.setAttribute('title', noteTooltipText(record.note));
+    });
+    if (record.note) {
+      if (marks.length) appendNoteDot(marks[marks.length - 1], record.id, record.note);
+    } else {
+      removeNoteDots(record.id);
+    }
+  }
+
   function createHighlightFromSelection(color, openNote) {
     var pending = state.pendingSelection;
     if (!pending || !pending.replyEl || !pending.quote) return null;
@@ -947,10 +972,37 @@
     ensureRestoreObserver();
     if (store && typeof store.add === 'function') {
       try {
-        Promise.resolve(store.add(record)).catch(function () {
-          showToast('高亮保存失败，请刷新页面或重新加载扩展后重试', true);
+        Promise.resolve(store.add(record)).catch(function (err) {
+          // Roll back optimistic DOM mutation so the UI never lies about saved data.
+          unwrapId(record.id);
+          state.records = state.records.filter(function (item) { return item.id !== record.id; });
+          delete state.byId[record.id];
+          if (!state.records.length) disconnectRestoreObserver();
+          if (state.editor && state.editor.id === record.id) closeEditor();
+          notifyChanged('remove', record);
+          showToast(
+            isContextInvalidatedErr(err)
+              ? '扩展已重载，请刷新当前页面后再标黄'
+              : ('高亮保存失败，已撤销本次标记：' + String((err && err.message) || err || '存储错误')),
+            true
+          );
         });
-      } catch (ignored) {}
+      } catch (err) {
+        unwrapId(record.id);
+        state.records = state.records.filter(function (item) { return item.id !== record.id; });
+        delete state.byId[record.id];
+        if (!state.records.length) disconnectRestoreObserver();
+        notifyChanged('remove', record);
+        showToast(
+          isContextInvalidatedErr(err)
+            ? '扩展已重载，请刷新当前页面后再标黄'
+            : '高亮保存失败，已撤销本次标记',
+          true
+        );
+        state.pendingSelection = null;
+        closeSelectionPopover();
+        return null;
+      }
     }
     state.pendingSelection = null;
     closeSelectionPopover();
@@ -962,36 +1014,50 @@
   function updateRecord(id, patch) {
     var record = state.byId[id];
     if (!record) return null;
+    var prev = cloneRecord(record);
     var changes = patch && typeof patch === 'object' ? patch : {};
     if (changes.color !== undefined) record.color = COLORS[changes.color] ? changes.color : 'yellow';
     if (changes.note !== undefined) record.note = String(changes.note || '').slice(0, 4000);
     if (changes.quote !== undefined) record.quote = String(changes.quote || '').slice(0, MAX_QUOTE);
     record.updatedAt = Date.now();
-    if (changes.color !== undefined) {
-      marksFor(id).forEach(function (mark) {
-        mark.setAttribute('data-cs-hl-color', record.color);
-        mark.style.backgroundColor = COLORS[record.color] || COLORS.yellow;
-      });
-    }
-    if (changes.note !== undefined) {
-      var tip = noteTooltipText(record.note);
-      var marks = marksFor(id);
-      marks.forEach(function (mark) { mark.setAttribute('title', tip); });
-      if (record.note) {
-        if (marks.length) appendNoteDot(marks[marks.length - 1], id, record.note);
-      } else {
-        removeNoteDots(id);
-      }
+    if (changes.color !== undefined || changes.note !== undefined) {
+      applyMarkVisuals(record);
     }
     var store = storeApi();
     if (store && typeof store.update === 'function') {
       try {
         Promise.resolve(store.update(id, { color: record.color, note: record.note, quote: record.quote })).then(function (saved) {
           if (!saved && typeof store.add === 'function') return store.add(record);
-        }).catch(function () {
-          showToast('批注保存失败，请刷新页面或重新加载扩展后重试', true);
+        }).catch(function (err) {
+          if (state.byId[id]) {
+            state.byId[id].color = prev.color;
+            state.byId[id].note = prev.note;
+            state.byId[id].quote = prev.quote;
+            state.byId[id].updatedAt = prev.updatedAt;
+            applyMarkVisuals(state.byId[id]);
+            notifyChanged('update', state.byId[id]);
+          }
+          showToast(
+            isContextInvalidatedErr(err)
+              ? '扩展已重载，请刷新当前页面后再修改批注'
+              : ('批注保存失败，已恢复原内容：' + String((err && err.message) || err || '存储错误')),
+            true
+          );
         });
-      } catch (ignored) {}
+      } catch (err) {
+        record.color = prev.color;
+        record.note = prev.note;
+        record.quote = prev.quote;
+        record.updatedAt = prev.updatedAt;
+        applyMarkVisuals(record);
+        notifyChanged('update', record);
+        showToast(
+          isContextInvalidatedErr(err)
+            ? '扩展已重载，请刷新当前页面后再修改批注'
+            : '批注保存失败，已恢复原内容',
+          true
+        );
+      }
     }
     notifyChanged('update', record);
     return record;
@@ -999,6 +1065,7 @@
 
   function removeRecord(id) {
     var record = state.byId[id];
+    var snapshot = record ? cloneRecord(record) : null;
     unwrapId(id);
     state.records = state.records.filter(function (item) { return item.id !== id; });
     delete state.byId[id];
@@ -1006,8 +1073,20 @@
     var store = storeApi();
     if (store && typeof store.remove === 'function') {
       try {
-        Promise.resolve(store.remove(id)).catch(function () {
-          showToast('删除高亮同步失败', true);
+        Promise.resolve(store.remove(id)).catch(function (err) {
+          if (snapshot && !state.byId[snapshot.id]) {
+            state.records.push(snapshot);
+            state.byId[snapshot.id] = snapshot;
+            ensureRestoreObserver();
+            try { restoreRecords(); } catch (ignored) {}
+            notifyChanged('add', snapshot);
+          }
+          showToast(
+            isContextInvalidatedErr(err)
+              ? '扩展已重载，请刷新当前页面后再删除高亮'
+              : '删除高亮同步失败，已恢复',
+            true
+          );
         });
       } catch (ignored) {}
     }
