@@ -828,6 +828,10 @@ window.ChatSavorCore = (function() {
     tabTable.type = 'button';
     tabTable.className = 'tab';
     tabTable.textContent = tModal('modalTabTable', '表格') + ' (0)';
+    var tabDiagram = document.createElement('button');
+    tabDiagram.type = 'button';
+    tabDiagram.className = 'tab';
+    tabDiagram.textContent = tModal('modalTabDiagrams', '图表') + ' (0)';
     tabs.appendChild(tabGroup);
 
     var tabsControls = document.createElement('div');
@@ -909,8 +913,12 @@ window.ChatSavorCore = (function() {
     var tableDiv = document.createElement('div');
     tableDiv.className = 'table-list';
     tableDiv.style.display = 'none';
+    var diagramDiv = document.createElement('div');
+    diagramDiv.className = 'diagram-list';
+    diagramDiv.style.display = 'none';
     var codeBlocks = [];
     var tableBlocks = [];
+    var diagramBlocks = [];
 
     function structuredFileName(block) {
       return block && block.filename ? block.filename : ('snippet_' + String((block && block.index || 0) + 1) + '.' + (block && block.lang ? block.lang : 'txt'));
@@ -1080,10 +1088,141 @@ window.ChatSavorCore = (function() {
       });
     }
 
+    function rasterizeDiagramToPngBlob(diagram, scale) {
+      return new Promise(function(resolve, reject) {
+        if (!diagram || !diagram.dataUri) { reject(new Error('无效的 SVG 图表')); return; }
+        var img = new Image();
+        img.onload = function() {
+          try {
+            var w = diagram.width || img.naturalWidth || 800;
+            var h = diagram.height || img.naturalHeight || 600;
+            var factor = scale || 2;
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(w * factor));
+            canvas.height = Math.max(1, Math.round(h * factor));
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(function(blob) {
+              if (!blob) reject(new Error('PNG 生成失败'));
+              else resolve(blob);
+            }, 'image/png');
+          } catch (err) { reject(err); }
+        };
+        img.onerror = function() { reject(new Error('SVG 渲染失败')); };
+        img.src = diagram.dataUri;
+      });
+    }
+
+    function rebuildDiagramTab(md) {
+      diagramBlocks = structuredApi && typeof structuredApi.extractDiagrams === 'function' ? structuredApi.extractDiagrams(md) : [];
+      tabDiagram.textContent = tModal('modalTabDiagrams', '图表') + ' (' + diagramBlocks.length + ')';
+      if (diagramBlocks.length) {
+        if (!tabDiagram.parentNode) tabGroup.appendChild(tabDiagram);
+      } else if (tabDiagram.parentNode) {
+        tabDiagram.parentNode.removeChild(tabDiagram);
+        if (tabDiagram.classList.contains('active')) selectTab(tabPreview, previewDiv);
+      }
+      diagramDiv.innerHTML = '';
+      if (!diagramBlocks.length) return;
+      var svgCount = diagramBlocks.filter(function(d) { return d.kind === 'svg'; }).length;
+      var mmdCount = diagramBlocks.length - svgCount;
+      var bar = document.createElement('div');
+      bar.className = 'structured-bar';
+      var barLabel = document.createElement('strong');
+      barLabel.textContent = '共 ' + diagramBlocks.length + ' 张图表' + (svgCount && mmdCount ? ('（流程图/SVG ' + svgCount + ' · Mermaid ' + mmdCount + '）') : '');
+      bar.appendChild(barLabel);
+      if (typeof structuredApi.buildDiagramZip === 'function' && window.ChatSavorZip) {
+        var zipDiagrams = makeBtn('打包全部图表 (.zip)', 'btn btn-secondary', function() {
+          var meta = metaApi().getPageMeta(options.platformId, md);
+          var baseName = metaApi().buildFilename(meta, 'zip').replace(/\.zip$/i, '');
+          var res = structuredApi.buildDiagramZip(diagramBlocks, baseName);
+          saveBlob(res.blob, res.filename);
+          copyStatus.textContent = '✅ 已打包 ' + res.count + ' 张图表。';
+        });
+        bar.appendChild(zipDiagrams);
+      }
+      diagramDiv.appendChild(bar);
+
+      diagramBlocks.forEach(function(diagram) {
+        var card = document.createElement('div');
+        card.className = 'structured-card diagram-card';
+        var head = document.createElement('div');
+        head.className = 'structured-head';
+        var name = document.createElement('strong');
+        var dimText = diagram.width && diagram.height ? (' · ' + diagram.width + ' × ' + diagram.height) : '';
+        name.textContent = (diagram.kind === 'mermaid' ? 'Mermaid 图表 ' : '流程图 / SVG ') + diagram.index + dimText;
+        var spacer = document.createElement('span');
+        spacer.className = 'spacer';
+        head.appendChild(name);
+        head.appendChild(spacer);
+
+        if (diagram.kind === 'svg') {
+          var copyPng = makeBtn('复制 PNG', 'btn btn-secondary', function() {
+            copyWithFeedback(copyPng, function() {
+              if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem !== 'function') {
+                return Promise.reject(new Error('当前环境不支持复制图片，请点击「下载 .png」'));
+              }
+              return rasterizeDiagramToPngBlob(diagram, 2).then(function(blob) {
+                return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function() { return true; });
+              });
+            });
+          });
+          copyPng.setAttribute('title', '高清光栅化为 PNG 复制到剪贴板，可直接粘贴到 PPT / Word / Notion');
+          var downloadPng = makeBtn('下载 .png', 'btn btn-secondary', function() {
+            rasterizeDiagramToPngBlob(diagram, 2).then(function(blob) {
+              var meta = metaApi().getPageMeta(options.platformId, md);
+              var baseName = metaApi().buildFilename(meta, 'png').replace(/\.png$/i, '');
+              saveBlob(blob, baseName + '_diagram' + diagram.index + '.png');
+            }).catch(function(err) { copyStatus.textContent = 'PNG 导出失败：' + String(err && err.message || err); });
+          });
+          var downloadSvg = makeBtn('下载 .svg', 'btn btn-secondary', function() {
+            var meta = metaApi().getPageMeta(options.platformId, md);
+            var baseName = metaApi().buildFilename(meta, 'svg').replace(/\.svg$/i, '');
+            saveBlob(new Blob([diagram.svgText], { type: 'image/svg+xml;charset=utf-8' }), baseName + '_diagram' + diagram.index + '.svg');
+          });
+          var copyMd = makeBtn('复制 MD', 'btn btn-secondary', function() {
+            copyWithFeedback(copyMd, function() { return window.ChatSavorMarkdown.copyText(diagram.markdown).then(function() { return true; }); });
+          });
+          head.appendChild(copyPng); head.appendChild(downloadPng); head.appendChild(downloadSvg); head.appendChild(copyMd);
+
+          var previewBox = document.createElement('div');
+          previewBox.className = 'diagram-preview';
+          var img = document.createElement('img');
+          img.setAttribute('alt', diagram.alt || ('Diagram ' + diagram.index));
+          img.setAttribute('src', diagram.dataUri);
+          previewBox.appendChild(img);
+          card.appendChild(head);
+          card.appendChild(previewBox);
+        } else {
+          var copyMmdMd = makeBtn('复制 MD', 'btn btn-secondary', function() {
+            copyWithFeedback(copyMmdMd, function() { return window.ChatSavorMarkdown.copyText(diagram.markdown).then(function() { return true; }); });
+          });
+          var copyMmdSrc = makeBtn('复制源码', 'btn btn-secondary', function() {
+            copyWithFeedback(copyMmdSrc, function() { return window.ChatSavorMarkdown.copyText(diagram.source).then(function() { return true; }); });
+          });
+          var downloadMmd = makeBtn('下载 .mmd', 'btn btn-secondary', function() {
+            var meta = metaApi().getPageMeta(options.platformId, md);
+            var baseName = metaApi().buildFilename(meta, 'mmd').replace(/\.mmd$/i, '');
+            saveBlob(new Blob([diagram.source], { type: 'text/plain;charset=utf-8' }), baseName + '_diagram' + diagram.index + '.mmd');
+          });
+          head.appendChild(copyMmdMd); head.appendChild(copyMmdSrc); head.appendChild(downloadMmd);
+
+          var pre = document.createElement('pre');
+          pre.textContent = diagram.source;
+          card.appendChild(head);
+          card.appendChild(pre);
+        }
+        diagramDiv.appendChild(card);
+      });
+    }
+
     function rebuildStructured(md) {
       if (!structuredApi) return;
       rebuildCodeTab(md);
       rebuildTableTab(md);
+      rebuildDiagramTab(md);
     }
 
     // Single source of truth for formula tab count, visibility and list items.
@@ -1366,10 +1505,11 @@ window.ChatSavorCore = (function() {
     body.appendChild(formulaDiv);
     body.appendChild(codeDiv);
     body.appendChild(tableDiv);
+    body.appendChild(diagramDiv);
 
     function selectTab(activeTab, activeView) {
-      [tabPreview, tabMarkdown, tabFormulas, tabCode, tabTable].forEach(function(tab) { tab.classList.toggle('active', tab === activeTab); });
-      [previewDiv, mdDiv, formulaDiv, codeDiv, tableDiv].forEach(function(view) { view.style.display = view === activeView ? '' : 'none'; });
+      [tabPreview, tabMarkdown, tabFormulas, tabCode, tabTable, tabDiagram].forEach(function(tab) { tab.classList.toggle('active', tab === activeTab); });
+      [previewDiv, mdDiv, formulaDiv, codeDiv, tableDiv, diagramDiv].forEach(function(view) { view.style.display = view === activeView ? '' : 'none'; });
     }
 
     tabPreview.addEventListener('click', function() {
@@ -1381,6 +1521,7 @@ window.ChatSavorCore = (function() {
     tabFormulas.addEventListener('click', function() { selectTab(tabFormulas, formulaDiv); });
     tabCode.addEventListener('click', function() { selectTab(tabCode, codeDiv); });
     tabTable.addEventListener('click', function() { selectTab(tabTable, tableDiv); });
+    tabDiagram.addEventListener('click', function() { selectTab(tabDiagram, diagramDiv); });
 
     var compatibility = document.createElement('p');
     compatibility.className = 'compatibility';

@@ -204,3 +204,41 @@ test('REG table/formula tabs prevent flex-shrink clipping, render KaTeX preview,
   const tableBtns = [...shadow2.querySelectorAll('.table-card .structured-head button')].map(b => b.textContent);
   assert.deepEqual(tableBtns, ['复制 MD', '复制 TSV (Excel)', '下载 .csv']);
 });
+
+test('REG diagrams tab extracts SVG flowcharts and Mermaid blocks with PNG/SVG/MD/ZIP actions', t => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: 'https://grok.com/c/diagram-tab', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole(),
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  for (const script of ['src/content/dom.js', 'src/lib/turndown.js', 'src/lib/marked.js', 'src/lib/katex.js', 'src/lib/zip.js', 'src/content/markdown.js', 'src/content/modal-styles.js', 'src/content/modal-actions.js', 'src/content/prefs-store.js', 'src/content/structured-extractor.js', 'src/content/core.js']) {
+    window.eval(fs.readFileSync(path.join(root, script), 'utf8'));
+  }
+
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 680"><rect x="10" y="10" width="200" height="40"/><text x="20" y="35">步骤一</text><text x="20" y="85">步骤二</text></svg>';
+  const svgUri = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+  const md = `研究流程：\n\n![研究流程图](${svgUri})\n\n\`\`\`mermaid\nflowchart TD\n  A[输入] --> B[输出]\n\`\`\`\n`;
+
+  const diagrams = window.ChatSavorStructured.extractDiagrams(md);
+  assert.equal(diagrams.length, 2);
+  assert.equal(diagrams[0].kind, 'svg');
+  assert.equal(diagrams[0].width, 420);
+  assert.equal(diagrams[0].height, 680);
+  assert.ok(diagrams[0].svgText.includes('步骤一'));
+  assert.equal(diagrams[1].kind, 'mermaid');
+  assert.ok(diagrams[1].source.includes('flowchart TD'));
+
+  const zipRes = window.ChatSavorStructured.buildDiagramZip(diagrams, 'flow');
+  assert.equal(zipRes.count, 2);
+  assert.equal(zipRes.filename, 'flow_diagrams.zip');
+
+  window.ChatSavorCore.showPreviewModal(md, {});
+  const shadow = window.document.querySelector('.ai-saver-modal-host').shadowRoot;
+  const tabs = [...shadow.querySelectorAll('.tab')].map(b => b.textContent);
+  assert.ok(tabs.includes('图表 (2)'), 'Charts tab appears with count');
+  const cards = [...shadow.querySelectorAll('.diagram-card')];
+  assert.equal(cards.length, 2);
+  assert.deepEqual([...cards[0].querySelectorAll('.structured-head button')].map(b => b.textContent), ['复制 PNG', '下载 .png', '下载 .svg', '复制 MD']);
+  assert.ok(cards[0].querySelector('.diagram-preview img'), 'SVG card renders image preview');
+  assert.deepEqual([...cards[1].querySelectorAll('.structured-head button')].map(b => b.textContent), ['复制 MD', '复制源码', '下载 .mmd']);
+});

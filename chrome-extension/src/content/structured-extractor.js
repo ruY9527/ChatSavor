@@ -324,6 +324,118 @@
     return lines.join('\n');
   }
 
+  // ── Diagrams (SVG flowcharts & Mermaid blocks) ────────────────────────────
+  function decodeSvgDataUri(uri) {
+    var m = /^data:image\/svg\+xml((?:;[^,]*)?),([\s\S]*)$/i.exec(String(uri || '').trim());
+    if (!m) return '';
+    try {
+      if (/;base64/i.test(m[1])) {
+        var bin = atob(m[2].replace(/\s+/g, ''));
+        return decodeURIComponent(escape(bin));
+      }
+      return decodeURIComponent(m[2]);
+    } catch (ignored) { return ''; }
+  }
+
+  function parseSvgDims(svgText) {
+    var tag = /<svg\b[^>]*>/i.exec(String(svgText || ''));
+    if (!tag) return { width: 0, height: 0 };
+    var vb = /viewBox\s*=\s*["']([^"']+)["']/i.exec(tag[0]);
+    if (vb) {
+      var nums = vb[1].trim().split(/[\s,]+/).map(Number);
+      if (nums.length >= 4 && nums[2] > 0 && nums[3] > 0) {
+        return { width: Math.round(nums[2]), height: Math.round(nums[3]) };
+      }
+    }
+    var wm = /\bwidth\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(tag[0]);
+    var hm = /\bheight\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(tag[0]);
+    return {
+      width: wm ? Math.round(parseFloat(wm[1])) : 0,
+      height: hm ? Math.round(parseFloat(hm[1])) : 0,
+    };
+  }
+
+  function extractDiagrams(markdown) {
+    var text = String(markdown == null ? '' : markdown).replace(/\r\n?/g, '\n');
+    var lines = text.split('\n');
+    var diagrams = [];
+    var fence = null;
+    var mermaidBuf = null;
+    var svgImgRe = /!\[([^\]]*)\]\((data:image\/svg\+xml[^)\s]+)\)/gi;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (fence) {
+        if (isFenceClose(line, fence)) {
+          if (mermaidBuf !== null) {
+            var src = mermaidBuf.join('\n').trim();
+            if (src) {
+              var mIdx = diagrams.length + 1;
+              diagrams.push({
+                index: mIdx,
+                kind: 'mermaid',
+                alt: 'Mermaid 图表',
+                source: src,
+                markdown: '```mermaid\n' + src + '\n```',
+                filename: 'diagram_' + mIdx + '.mmd',
+              });
+            }
+          }
+          fence = null;
+          mermaidBuf = null;
+        } else if (mermaidBuf !== null) {
+          mermaidBuf.push(line);
+        }
+        continue;
+      }
+      var open = isFenceOpen(line);
+      if (open) {
+        fence = open;
+        var info = parseInfoString(open.info);
+        mermaidBuf = String(info.lang || '').toLowerCase() === 'mermaid' ? [] : null;
+        continue;
+      }
+      svgImgRe.lastIndex = 0;
+      var match;
+      while ((match = svgImgRe.exec(line)) !== null) {
+        var alt = (match[1] || '').trim();
+        var dataUri = match[2];
+        var svgText = decodeSvgDataUri(dataUri);
+        if (!svgText || svgText.indexOf('<svg') === -1) continue;
+        var dims = parseSvgDims(svgText);
+        var sIdx = diagrams.length + 1;
+        diagrams.push({
+          index: sIdx,
+          kind: 'svg',
+          alt: alt || '流程图 / SVG 图表',
+          dataUri: dataUri,
+          svgText: svgText,
+          width: dims.width,
+          height: dims.height,
+          markdown: match[0],
+          filename: 'diagram_' + sIdx + '.svg',
+        });
+      }
+    }
+    return diagrams;
+  }
+
+  function buildDiagramZip(diagrams, baseName) {
+    var list = Array.isArray(diagrams) ? diagrams : [];
+    var zipApi = (typeof window !== 'undefined' && window.ChatSavorZip) || (typeof globalThis !== 'undefined' && globalThis.ChatSavorZip);
+    if (!zipApi) throw new Error('ZIP_UNAVAILABLE');
+    var entries = list.map(function (d, idx) {
+      var name = d.filename || ('diagram_' + (idx + 1) + (d.kind === 'mermaid' ? '.mmd' : '.svg'));
+      var content = d.kind === 'mermaid' ? (d.source || '') : (d.svgText || '');
+      return { name: safePath(name), content: content };
+    });
+    var blob = typeof zipApi.pack === 'function' ? zipApi.pack(entries) : new Blob([zipApi.packBytes(entries)], { type: 'application/zip' });
+    return {
+      blob: blob,
+      filename: safePath((baseName || 'chatsavor') + '_diagrams', 'zip'),
+      count: entries.length,
+    };
+  }
+
   // ── Structured JSON / JSONL corpus ────────────────────────────────────────
   function normalizeCitations(list) {
     return (Array.isArray(list) ? list : []).map(function (item, i) {
@@ -386,6 +498,8 @@
     tableToCsv: tableToCsv,
     tableToTsv: tableToTsv,
     tableToMarkdown: tableToMarkdown,
+    extractDiagrams: extractDiagrams,
+    buildDiagramZip: buildDiagramZip,
     buildStructuredExport: buildStructuredExport,
     parseInfoString: parseInfoString,
     safePath: safePath,
