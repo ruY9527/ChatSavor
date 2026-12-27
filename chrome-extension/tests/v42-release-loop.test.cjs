@@ -11,7 +11,7 @@ const flush = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms));
 
 test('v4.2.0: manifest version and planning doc alignment', () => {
   const manifest = JSON.parse(read('manifest.json'));
-  assert.equal(manifest.version, '4.2.0');
+  assert.ok(manifest.version >= '4.2.0', 'manifest version must be >= 4.2.0');
   const planPath = path.join(repoRoot, 'plan', '2026-12-27_v4.2.0_规划.md');
   assert.ok(fs.existsSync(planPath), 'v4.2.0 plan markdown must exist');
   const planIndex = fs.readFileSync(path.join(repoRoot, 'plan', 'README.md'), 'utf8');

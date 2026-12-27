@@ -1277,12 +1277,45 @@
     return '上次备份：' + dateStr + '（' + days + ' 天前）。';
   }
 
+  function renderStorageQuota() {
+    var textEl = $('storageQuotaText');
+    var barEl = $('storageQuotaBar');
+    if (!textEl || !barEl) return;
+    var QUOTA = 10 * 1024 * 1024;
+    function applyBytes(bytes) {
+      var used = Math.max(0, Number(bytes) || 0);
+      var pct = Math.min(100, Math.round((used / QUOTA) * 1000) / 10);
+      var kb = Math.round((used / 1024) * 10) / 10;
+      textEl.textContent = kb + ' KB / 10 MB（' + pct + '%）' + (pct >= 80 ? ' · 建议备份清理' : '');
+      barEl.style.width = Math.max(used > 0 ? 1 : 0, pct) + '%';
+      barEl.style.background = pct >= 80 ? '#ef4444' : (pct >= 50 ? '#f59e0b' : '#3b82f6');
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.getBytesInUse === 'function') {
+        chrome.storage.local.getBytesInUse(null, function(bytes) {
+          applyBytes(bytes);
+        });
+        return;
+      }
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
+        chrome.storage.local.get(null, function(all) {
+          var serialized = '';
+          try { serialized = JSON.stringify(all || {}); } catch (ignored) {}
+          applyBytes(serialized.length);
+        });
+        return;
+      }
+    } catch (ignored) {}
+    applyBytes(0);
+  }
+
   function renderBackupStatus() {
     var el = $('backupStatusHint');
     if (!el) return;
     load(LAST_BACKUP_KEY, '', function(val) {
       el.textContent = formatBackupStatus(val);
     });
+    renderStorageQuota();
   }
 
   function summarizeBackupPayload(payload, mode) {

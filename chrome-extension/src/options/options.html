@@ -655,6 +655,15 @@
         <input type="file" id="backupFile" accept="application/json" style="display:none">
       </div>
       <p style="font-size:12px;color:var(--cs-muted);margin:10px 0 0">提示：更新本地未打包扩展时，请在 <code>chrome://extensions/</code> 点击 <strong>↻ 重新加载</strong>（不要移除重装，否则会分配新的扩展 ID 导致本地数据隔离）。</p>
+      <div id="storageQuotaWrap" style="margin-top:12px;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-bg);">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--cs-muted);margin-bottom:6px;">
+          <span>本地存储占用（chrome.storage.local）</span>
+          <span id="storageQuotaText">计算中…</span>
+        </div>
+        <div style="height:6px;border-radius:999px;background:var(--cs-border);overflow:hidden;">
+          <div id="storageQuotaBar" style="height:100%;width:0%;background:#3b82f6;transition:width 180ms ease;"></div>
+        </div>
+      </div>
       <hr style="border:none;border-top:1px solid var(--cs-border);margin:18px 0">
       <h2 style="font-size:15px">生态包（.chatsavor.json）与浏览器能力</h2>
       <p id="compatCapabilityHint" class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px"></p>

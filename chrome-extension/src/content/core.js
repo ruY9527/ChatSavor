@@ -2181,9 +2181,43 @@ window.ChatSavorCore = (function() {
           handoffModeSel.appendChild(opt);
         });
         handoffModeSel.value = cachedPrefs.handoffMode === 'file' ? 'file' : 'text';
+        var handoffIncludeQWrap = document.createElement('label');
+        handoffIncludeQWrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#475569;cursor:pointer;white-space:nowrap;';
+        var handoffIncludeQ = document.createElement('input');
+        handoffIncludeQ.type = 'checkbox';
+        handoffIncludeQ.checked = false;
+        handoffIncludeQ.setAttribute('aria-label', '附件包含提问上下文');
+        handoffIncludeQWrap.appendChild(handoffIncludeQ);
+        handoffIncludeQWrap.appendChild(document.createTextNode('含提问'));
+        var handoffSupportBadge = document.createElement('span');
+        handoffSupportBadge.className = 'cs-handoff-support-badge';
+        handoffSupportBadge.style.cssText = 'font-size:11px;padding:2px 6px;border-radius:999px;white-space:nowrap;';
+        function syncHandoffFileUi() {
+          var isFile = handoffModeSel.value === 'file';
+          handoffIncludeQWrap.style.display = isFile ? 'inline-flex' : 'none';
+          handoffSupportBadge.style.display = isFile ? 'inline-block' : 'none';
+          if (isFile && typeof handoffApi.getFileUploadSupport === 'function') {
+            var sup = handoffApi.getFileUploadSupport(handoffTargetSel.value);
+            handoffSupportBadge.textContent = sup.label;
+            handoffSupportBadge.setAttribute('data-level', sup.level);
+            if (sup.level === 'verified') {
+              handoffSupportBadge.style.background = '#dcfce7';
+              handoffSupportBadge.style.color = '#166534';
+            } else if (sup.level === 'experimental') {
+              handoffSupportBadge.style.background = '#fef9c3';
+              handoffSupportBadge.style.color = '#854d0e';
+            } else {
+              handoffSupportBadge.style.background = '#f1f5f9';
+              handoffSupportBadge.style.color = '#475569';
+            }
+          }
+        }
         handoffModeSel.addEventListener('change', function() {
           persistPref('handoffMode', handoffModeSel.value === 'file' ? 'file' : 'text');
+          syncHandoffFileUi();
         });
+        handoffTargetSel.addEventListener('change', syncHandoffFileUi);
+        syncHandoffFileUi();
         var btnHandoff = makeBtn('跨平台接力', 'btn btn-format', function() {
           try {
             var mode = handoffModeSel.value === 'file' ? 'file' : 'text';
@@ -2194,7 +2228,7 @@ window.ChatSavorCore = (function() {
             var handoffPayload = {
               sourcePlatform: meta.platform || options.platformId || 'AI',
               title: meta.title || '',
-              question: includeQuestion ? (question || '') : '',
+              question: (mode === 'file' ? handoffIncludeQ.checked : includeQuestion) ? (question || '') : '',
               answer: effectiveMd(),
             };
             if (Array.isArray(options.turns) && options.turns.length) {
@@ -2206,14 +2240,22 @@ window.ChatSavorCore = (function() {
               redactConfig: redactOptions(),
             });
             var mdApiForFile = window.ChatSavorMarkdown;
-            var fileAnswerOnly = String(baseMarkdown || effectiveMd() || '');
-            if (mdApiForFile && typeof mdApiForFile.stripQuestionBlock === 'function') {
-              try { fileAnswerOnly = mdApiForFile.stripQuestionBlock(fileAnswerOnly); } catch (ignored) {}
+            var fileContent;
+            if (handoffIncludeQ.checked && typeof handoffApi.buildAttachmentMarkdown === 'function') {
+              fileContent = handoffApi.buildAttachmentMarkdown(handoffPayload, {
+                strategy: 'all',
+                includeQuestion: true,
+              });
+            } else {
+              fileContent = String(baseMarkdown || effectiveMd() || '');
+              if (mdApiForFile && typeof mdApiForFile.stripQuestionBlock === 'function') {
+                try { fileContent = mdApiForFile.stripQuestionBlock(fileContent); } catch (ignored) {}
+              }
             }
             if (redactionEnabled()) {
-              fileAnswerOnly = applyRedaction(fileAnswerOnly).text;
+              fileContent = applyRedaction(fileContent).text;
             }
-            var handoffContent = mode === 'file' ? fileAnswerOnly : built.text;
+            var handoffContent = mode === 'file' ? fileContent : built.text;
             var handoffFilename = typeof handoffApi.buildFilename === 'function'
               ? handoffApi.buildFilename(meta.title || '', meta.platform || options.platformId || 'AI')
               : 'chatsavor_handoff.md';
@@ -2248,6 +2290,8 @@ window.ChatSavorCore = (function() {
         handoffPair.className = 'cs-tool-pair';
         handoffPair.appendChild(handoffTargetSel);
         handoffPair.appendChild(handoffModeSel);
+        handoffPair.appendChild(handoffIncludeQWrap);
+        handoffPair.appendChild(handoffSupportBadge);
         handoffPair.appendChild(btnHandoff);
         researchDock.appendChild(handoffPair);
       }
