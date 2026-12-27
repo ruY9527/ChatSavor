@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: chrome-extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm --prefix chrome-extension ci
+
+      - name: Verify version and docs alignment
+        run: npm --prefix chrome-extension run check:version
+
+      - name: Run full unit & contract test suite
+        run: npm --prefix chrome-extension test
+
+      - name: Package Chrome, Edge, and Firefox releases
+        run: npm --prefix chrome-extension run pack:release -- --target=all
+
+      - name: Publish GitHub Release with browser archives
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            chrome-extension/dist/ChatSavor-${{ github.ref_name }}-chrome.zip
+            chrome-extension/dist/ChatSavor-${{ github.ref_name }}-edge.zip
+            chrome-extension/dist/ChatSavor-${{ github.ref_name }}-firefox.zip

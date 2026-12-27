@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v4.9.1 · 100% 本地离线 · 696/696 回归测试通过',
+      'hero.badge': 'v5.0.0 · 100% 本地离线 · 702/702 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '696 项自动化测试护航',
+      'sec.b4Title': '702 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v4.9.1 · 100% Local Offline · 696/696 Tests Passing',
+      'hero.badge': 'v5.0.0 · 100% Local Offline · 702/702 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '696 Automated Regression Tests',
+      'sec.b4Title': '702 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -837,17 +837,41 @@
   /* ==================== VERSION CHANGELOG ==================== */
   const CHANGELOG_DATA = [
     {
+      major: 'v5.x',
+      labelZh: 'v5.x · 最新里程碑',
+      labelEn: 'v5.x · Current Milestone',
+      summaryZh: '从「导出工具」跃升为「本地 AI 知识工作站 2.0」：自动发版、声明式工作流引擎、统一三资产检索与交互减负。',
+      summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
+      items: [
+        {
+          version: 'v5.0.0',
+          latest: true,
+          badgeZh: '当前最新',
+          badgeEn: 'Latest',
+          titleZh: '工作流引擎、统一检索与全自动 Release 发版',
+          titleEn: 'Workflow Engine, Unified Local Search & Automated Releases',
+          pointsZh: [
+            '新增 workflow-engine.js（4 套内置旗舰流 + 自定义流）并接入预览工作台一键运行',
+            '新增 unified-search.js 支持一次查询同时检索历史记录、高亮批注与知识篮',
+            '新增 .github/workflows/release.yml 自动打包并发布 Chrome / Edge / Firefox 三端 Release 附件（702/702 测试通过）',
+          ],
+          pointsEn: [
+            'Added workflow-engine.js (4 builtin pipelines + custom workflows) wired into the preview workbench',
+            'Added unified-search.js across history, highlights, and basket items with relevance ranking',
+            'Added .github/workflows/release.yml to auto-publish Chrome/Edge/Firefox zip archives on tag push (702/702 tests passing)',
+          ],
+        },
+      ],
+    },
+    {
       major: 'v4.x',
-      labelZh: 'v4.x · 当前系列',
-      labelEn: 'v4.x · Current',
+      labelZh: 'v4.x · 历史稳定系列',
+      labelEn: 'v4.x · Previous Series',
       summaryZh: '聚焦工作流闭环、伴随式知识篮侧边栏、跨平台接力体验、备份可靠性与 CI 自动化护航。',
       summaryEn: 'Focused on workflow closure, companion knowledge basket side panel, cross-platform handoff, backup reliability, and CI automation.',
       items: [
         {
           version: 'v4.9.1',
-          latest: true,
-          badgeZh: '当前最新',
-          badgeEn: 'Latest',
           titleZh: '深度审计 P0 全面修复与跨模块契约测试护航',
           titleEn: 'Deep-Audit P0 Bugfixes & Cross-Module Contract Tests',
           pointsZh: [

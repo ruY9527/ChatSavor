@@ -13,7 +13,7 @@ const read = rel => fs.readFileSync(path.join(extRoot, rel), 'utf8');
 test('v4.5.0: version aligned at >= 4.5.0 and plan indexed', () => {
   const pkg = JSON.parse(read('package.json'));
   const manifest = JSON.parse(read('manifest.json'));
-  assert.match(pkg.version, /^4\.(?:[5-9]|\d{2,})\.\d+$/);
+  assert.match(pkg.version, /^(?:4\.(?:[5-9]|\d{2,})|[5-9]\.\d+)\.\d+$/);
   assert.equal(manifest.version, pkg.version);
   const planReadme = fs.readFileSync(path.join(repoRoot, 'plan/README.md'), 'utf8') + fs.readFileSync(path.join(repoRoot, 'plan/archive/README.md'), 'utf8');
   assert.match(planReadme, /v4\.5\.0/);

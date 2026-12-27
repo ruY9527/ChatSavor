@@ -2085,6 +2085,51 @@ window.ChatSavorCore = (function() {
       dockLabelResearch.setAttribute('aria-hidden', 'true');
       dockLabelResearch.textContent = '学术与大纲';
       researchDock.appendChild(dockLabelResearch);
+      if (window.ChatSavorWorkflow || window.ChatSavorLazyLoader) {
+        var wfSel = document.createElement('select');
+        wfSel.className = 'btn btn-format cs-workflow-select';
+        wfSel.setAttribute('aria-label', '一键工作流');
+        wfSel.style.cssText = 'padding:3px 6px;font-size:12px;';
+        [
+          ['obsidian-daily', '⚡ Obsidian 沉淀'],
+          ['academic-archive', '⚡ 学术论文归档'],
+          ['social-distribution', '⚡ 自媒体分发'],
+          ['handoff-deep-dive', '⚡ 跨平台接力深挖']
+        ].forEach(function(pair) {
+          var opt = document.createElement('option');
+          opt.value = pair[0]; opt.textContent = pair[1];
+          wfSel.appendChild(opt);
+        });
+        var btnWorkflow = makeBtn('运行流', 'btn btn-secondary cs-workflow-run', function() {
+          ensureLazyGlobal('workflow', 'ChatSavorWorkflow', function(wfApi) {
+            wfApi.runWorkflow(wfSel.value, { markdown: effectiveMd() }, {
+              redact: function(txt) {
+                var rApi = redactorApi();
+                return rApi && typeof rApi.redact === 'function' ? rApi.redact(txt, redactOptions()) : { text: txt, count: 0 };
+              },
+              cleanCopy: function(txt) {
+                var cApi = window.ChatSavorCleanCopy;
+                return cApi && typeof cApi.clean === 'function' ? cApi.clean(txt) : txt;
+              },
+              preflightMath: function(txt) {
+                var sApi = window.ChatSavorScholar;
+                return sApi && typeof sApi.preflightMath === 'function' ? sApi.preflightMath(txt) : { issues: [] };
+              }
+            }).then(function(res) {
+              if (!res || !res.ok) {
+                copyStatus.textContent = '⚠️ 工作流执行失败：' + ((res && res.error) || '未知错误');
+                return;
+              }
+              if (res.prefsPatch && Object.keys(res.prefsPatch).length) {
+                persistPrefsPatch(res.prefsPatch);
+              }
+              copyStatus.textContent = '✅ 已执行工作流「' + res.workflow.name + '」（' + res.log.join(' → ') + '）';
+            });
+          });
+        });
+        researchDock.appendChild(wfSel);
+        researchDock.appendChild(btnWorkflow);
+      }
       if (researchApi || window.ChatSavorLazyLoader) {
         var btnToc = makeBtn('插入目录', 'btn btn-format', function() {
           ensureLazyGlobal('research', 'ChatSavorResearch', function(api) {

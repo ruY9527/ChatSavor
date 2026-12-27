@@ -22,7 +22,9 @@
     'dev-hub': { global: 'ChatSavorDevHub', files: ['src/lib/dev-hub.js'] },
     logseq: { global: 'ChatSavorLogseq', files: ['src/lib/logseq-builder.js'] },
     research: { global: 'ChatSavorResearch', files: ['src/lib/research-enhancer.js'] },
-    'platform-health': { global: 'ChatSavorPlatformHealth', files: ['src/lib/platform-health.js'] }
+    'platform-health': { global: 'ChatSavorPlatformHealth', files: ['src/lib/platform-health.js'] },
+    workflow: { global: 'ChatSavorWorkflow', files: ['src/lib/workflow-engine.js'] },
+    'unified-search': { global: 'ChatSavorUnifiedSearch', files: ['src/lib/unified-search.js'] }
   };
 
   // Cache successful file injections as well as the public globals. The file cache

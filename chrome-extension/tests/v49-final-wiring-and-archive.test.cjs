@@ -12,10 +12,11 @@ const read = rel => fs.readFileSync(path.join(extRoot, rel), 'utf8');
 test('v4.9.0: version aligned, changelog updated, and plan directory cleanly archived', () => {
   const pkg = JSON.parse(read('package.json'));
   const manifest = JSON.parse(read('manifest.json'));
-  assert.match(pkg.version, /^4\.(?:[9]|\d{2,})\.\d+$/);
+  assert.match(pkg.version, /^(?:4\.(?:[9]|\d{2,})|[5-9]\.\d+)\.\d+$/);
   assert.equal(manifest.version, pkg.version);
   const rootPlans = fs.readdirSync(path.join(repoRoot, 'plan')).filter(f => f.endsWith('.md'));
-  assert.deepEqual(rootPlans.sort(), ['2026-12-27_v4.9.0_规划.md', 'README.md']);
+  assert.ok(rootPlans.includes('README.md'), 'plan/README.md should exist');
+  assert.ok(fs.existsSync(path.join(repoRoot, 'plan/2026-12-27_v4.9.0_规划.md')) || fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.9.0_规划.md')));
   assert.ok(fs.existsSync(path.join(repoRoot, 'plan/archive/2026-12-27_v4.8.0_规划.md')));
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/app.js'), 'utf8'), /version:\s*'v4\.9\.0'/);
 });

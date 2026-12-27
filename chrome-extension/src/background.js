@@ -551,7 +551,9 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/dev-hub.js': true,
         'src/lib/logseq-builder.js': true,
         'src/lib/research-enhancer.js': true,
-        'src/lib/platform-health.js': true
+        'src/lib/platform-health.js': true,
+        'src/lib/workflow-engine.js': true,
+        'src/lib/unified-search.js': true
       };
       var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
       var targetTabId = sender && sender.tab && sender.tab.id;
