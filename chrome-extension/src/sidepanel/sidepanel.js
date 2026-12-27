@@ -1170,6 +1170,23 @@
       if (el) el.addEventListener(id === 'sp-kb-search' ? 'input' : 'change', renderKbNotes);
     });
     if ($('sp-kb-unified-search')) $('sp-kb-unified-search').addEventListener('input', renderKbUnifiedSearch);
+    if ($('sp-kb-unified-clear')) $('sp-kb-unified-clear').addEventListener('click', function () {
+      kbState.unifiedType = '';
+      if ($('sp-kb-unified-search')) $('sp-kb-unified-search').value = '';
+      renderKbUnifiedSearch();
+    });
+    if ($('sp-kb-unified-handoff-target')) {
+      var updateUnifiedHandoffBadge = function () {
+        var b = $('sp-kb-unified-handoff-badge');
+        var api = window.ChatSavorHandoff;
+        if (!b || !api || typeof api.getFileUploadSupport !== 'function') return;
+        var sup = api.getFileUploadSupport($('sp-kb-unified-handoff-target').value);
+        b.textContent = sup.label || '';
+        b.setAttribute('data-level', sup.level || 'fallback');
+      };
+      $('sp-kb-unified-handoff-target').addEventListener('change', updateUnifiedHandoffBadge);
+      updateUnifiedHandoffBadge();
+    }
     if ($('sp-kb-unified-export')) $('sp-kb-unified-export').addEventListener('click', function () {
       var us = window.ChatSavorUnifiedSearch;
       if (!us || typeof us.formatUnifiedMarkdown !== 'function') return;
@@ -2222,6 +2239,7 @@
       basketItems: (basket && Array.isArray(basket.items)) ? basket.items : []
     });
     var activeType = kbState.unifiedType || '';
+    if ($('sp-kb-unified-clear')) $('sp-kb-unified-clear').hidden = !(q || activeType);
     if (chipsHost) {
       chipsHost.textContent = '';
       [

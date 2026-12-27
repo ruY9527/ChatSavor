@@ -218,13 +218,17 @@
         };
       } else if (window.ChatSavorPlatformHealth && typeof window.ChatSavorPlatformHealth.inspect === 'function') {
         var pageInfo = lastStatus || {};
+        var replyNum = typeof pageInfo.replyCount === 'number' ? pageInfo.replyCount : (typeof pageInfo.count === 'number' ? pageInfo.count : 0);
         report.health = window.ChatSavorPlatformHealth.inspect({
           url: host ? ('https://' + host + '/') : '',
           adapterId: pageInfo.platformId || pageInfo.platform || 'generic',
           adapterName: pageInfo.platform || pageInfo.platformId || 'generic',
-          replyCount: typeof pageInfo.replyCount === 'number' ? pageInfo.replyCount : (typeof pageInfo.count === 'number' ? pageInfo.count : 0),
+          replyCount: replyNum,
           userCount: typeof pageInfo.userCount === 'number' ? pageInfo.userCount : 0
         });
+        if (report.health && replyNum === 0 && !report.health.recommendation) {
+          report.health.recommendation = '未检测到 AI 回复容器：可点击「采样结构」诊断，或使用「站点规则拾取 / 划词兜底」。';
+        }
       }
       if (chrome.runtime.sendMessage && tab) {
         try { report.recovery = await chrome.runtime.sendMessage({ type: 'CHATSAVOR_CONNECTION_REPORT', tabId: tab.id }); } catch (ignored) {}

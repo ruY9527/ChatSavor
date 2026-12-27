@@ -16,7 +16,7 @@
       'nav.changelog': '版本演进',
       'nav.install': '快速安装',
       'nav.cta': '免费安装',
-      'hero.badge': 'v5.4.0 · 100% 本地离线 · 716/716 回归测试通过',
+      'hero.badge': 'v5.5.0 · 100% 本地离线 · 719/719 回归测试通过',
       'hero.title1': '把每一场 AI 深度对话，',
       'hero.title2': '炼成永久的高保真知识资产',
       'hero.subtitle':
@@ -127,7 +127,7 @@
       'sec.b2Desc': '无打包混淆黑盒，每行代码可审计',
       'sec.b3Title': '按需最小权限原则',
       'sec.b3Desc': '外链图抓取仅在导出离线包时按需授权',
-      'sec.b4Title': '716 项自动化测试护航',
+      'sec.b4Title': '719 项自动化测试护航',
       'sec.b4Desc': 'node:test + JSDOM 全量回归 0 fail',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': '版本演进与迭代说明',
@@ -169,7 +169,7 @@
       'nav.changelog': 'Changelog',
       'nav.install': 'Install',
       'nav.cta': 'Install Free',
-      'hero.badge': 'v5.4.0 · 100% Local Offline · 716/716 Tests Passing',
+      'hero.badge': 'v5.5.0 · 100% Local Offline · 719/719 Tests Passing',
       'hero.title1': 'Turn Every AI Conversation into',
       'hero.title2': 'Permanent, Publication-Grade Knowledge',
       'hero.subtitle':
@@ -280,7 +280,7 @@
       'sec.b2Desc': 'No opaque bundler — every line is auditable',
       'sec.b3Title': 'Least-Privilege Permissions',
       'sec.b3Desc': 'Optional image fetch permission requested only on demand',
-      'sec.b4Title': '716 Automated Regression Tests',
+      'sec.b4Title': '719 Automated Regression Tests',
       'sec.b4Desc': 'node:test + JSDOM full suite with 0 failures',
       'changelog.eyebrow': 'RELEASE HISTORY',
       'changelog.title': 'Release History & Iterations',
@@ -844,10 +844,25 @@
       summaryEn: 'Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.',
       items: [
         {
-          version: 'v5.4.0',
+          version: 'v5.5.0',
           latest: true,
           badgeZh: '当前最新',
           badgeEn: 'Latest',
+          titleZh: '全库体验收口、平台改版健康引导与发布就绪',
+          titleEn: 'Unified Search Polish, Adapter Health Guidance & Release Ready',
+          pointsZh: [
+            'Side Panel 全库统一检索新增接力能力徽章与一键「清空」重置按钮',
+            'Popup 诊断新增回复命中为 0 时的可操作中文引导（采样结构 / 站点规则拾取 / 划词兜底）',
+            '新增 v55 契约测试并通过 719/719 全量回归与三端纯净发布打包',
+          ],
+          pointsEn: [
+            'Added handoff capability badge and one-click Clear button in Side Panel unified search',
+            'Added actionable guidance in Popup health diagnostics when zero reply containers are matched',
+            'Added v55 tests and verified 719/719 passing tests plus multi-browser release packages',
+          ],
+        },
+        {
+          version: 'v5.4.0',
           titleZh: '全库直达接力、工作流排序分享与快捷聚焦',
           titleEn: 'Unified Search Handoff, Workflow Sort/Share & Quick Focus',
           pointsZh: [
