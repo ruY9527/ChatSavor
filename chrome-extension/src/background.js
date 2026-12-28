@@ -554,7 +554,9 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/platform-health.js': true,
         'src/lib/workflow-engine.js': true,
         'src/lib/unified-search.js': true,
-        'src/lib/rule-share.js': true
+        'src/lib/rule-share.js': true,
+        'src/lib/smart-collections.js': true,
+        'src/lib/srs-review.js': true
       };
       var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
       var targetTabId = sender && sender.tab && sender.tab.id;
@@ -578,6 +580,7 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
   // there is exactly one conversion path and one error path.
   var COMMAND_MAP = { 'convert-latest': 'LATEST', 'open-multi-qa': 'OPEN_MULTI_QA', 'toggle-minimap': 'TOGGLE_MINIMAP' };
   var SELECTION_MENU_ID = 'chatsavor-convert-selection';
+  var SELECTION_COPY_MD_MENU_ID = 'chatsavor-copy-selection-md';
   var BASKET_MENU_ID = 'chatsavor-add-to-basket';
 
   function applySidePanelBehavior(openOnActionClick) {
@@ -681,6 +684,11 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
   function createSelectionMenu() {
     try {
       chrome.contextMenus.create({
+        id: SELECTION_COPY_MD_MENU_ID,
+        title: '复制选中内容为 Markdown',
+        contexts: ['selection'],
+      }, function() { void chrome.runtime.lastError; });
+      chrome.contextMenus.create({
         id: SELECTION_MENU_ID,
         title: '使用 ChatSavor 转换选中内容',
         contexts: ['selection'],
@@ -748,6 +756,12 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
           }
         }).catch(function(error) {
           console.warn('[ChatSavor] basket context menu failed:', String(error && error.message || error));
+        });
+        return;
+      }
+      if (info.menuItemId === SELECTION_COPY_MD_MENU_ID) {
+        dispatchCommand(tabId, 'SELECTION_COPY_MD', { force: true }).catch(function(error) {
+          console.warn('[ChatSavor] copy selection md failed:', String(error && error.message || error));
         });
         return;
       }

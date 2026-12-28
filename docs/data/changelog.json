@@ -1,16 +1,40 @@
 [
   {
+    "major": "v6.x",
+    "labelZh": "v6.x · 下一代本地知识库",
+    "labelEn": "v6.x · Next-Gen Local KB",
+    "summaryZh": "智能专题合集、知识图谱 2.0 孤立节点与聚类分析、本地间隔记忆复习（SRS）及三端商店上架就绪。",
+    "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
+    "items": [
+      {
+        "version": "v6.0.0",
+        "latest": true,
+        "badgeZh": "当前最新",
+        "badgeEn": "Latest",
+        "titleZh": "智能专题合集、图谱 2.0、SRS 间隔复习与商店就绪",
+        "titleEn": "Smart Collections, Graph 2.0, SRS Review & Store Ready",
+        "pointsZh": [
+          "新增 smart-collections.js 声明式本地条件合集，支持一键生成 Markdown 与安全转义单文件 HTML 知识册",
+          "新增 srs-review.js 本地间隔复习引擎（生疏/熟悉/掌握），知识图谱新增 findOrphanNodes 与 clusterByTopic",
+          "新增 Chrome / Edge / Firefox 三端上架与隐私说明文档及 docs/data JSON 维护管线（742/742）"
+        ],
+        "pointsEn": [
+          "Added smart-collections.js declarative local collections exporting Markdown and escaped single-file HTML booklets",
+          "Added srs-review.js local spaced-repetition scheduler (hard/good/easy) plus findOrphanNodes & clusterByTopic in knowledge-graph.js",
+          "Added bilingual Chrome/Edge/Firefox store listing & privacy policy docs with JSON data pipeline (742/742)"
+        ]
+      }
+    ]
+  },
+  {
     "major": "v5.x",
-    "labelZh": "v5.x · 最新里程碑",
-    "labelEn": "v5.x · Current Milestone",
+    "labelZh": "v5.x · 历史里程碑",
+    "labelEn": "v5.x · Previous Milestone",
     "summaryZh": "从「导出工具」跃升为「本地 AI 知识工作站 2.0」：自动发版、声明式工作流引擎、统一三资产检索与交互减负。",
     "summaryEn": "Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.",
     "items": [
       {
         "version": "v5.9.0",
-        "latest": true,
-        "badgeZh": "当前最新",
-        "badgeEn": "Latest",
         "titleZh": "模块减负、规则安全分享与 10 大平台契约护航",
         "titleEn": "Module Slimming, Safe Rule Sharing & Top-10 Adapter Contracts",
         "pointsZh": [

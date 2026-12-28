@@ -1,6 +1,6 @@
 {
   "name": "chatsavor",
-  "version": "5.9.0",
+  "version": "6.0.0",
   "private": true,
   "scripts": {
     "test": "node --test",

@@ -247,11 +247,41 @@
     return { outgoing: outgoing, incoming: incoming };
   }
 
+  function findOrphanNodes(records) {
+    var list = Array.isArray(records) ? records : [];
+    var backlinks = buildBacklinksIndex(list);
+    return list.filter(function (rec, idx) {
+      if (!rec) return false;
+      var id = String(rec.id || idx);
+      var out = backlinks.outgoing[id] || [];
+      var inc = backlinks.incoming[id] || [];
+      var hasTags = Array.isArray(rec.tags) && rec.tags.length > 0;
+      return out.length === 0 && inc.length === 0 && !hasTags;
+    }).map(function (rec, idx) {
+      return { id: String(rec.id || idx), title: String(rec.title || '未命名对话'), platform: String(rec.platform || rec.platformId || 'Unknown') };
+    });
+  }
+
+  function clusterByTopic(records) {
+    var list = Array.isArray(records) ? records : [];
+    var clusters = Object.create(null);
+    list.forEach(function (rec, idx) {
+      if (!rec) return;
+      var tags = Array.isArray(rec.tags) && rec.tags.length ? rec.tags : ['未分类'];
+      var key = String(tags[0] || '未分类').trim() || '未分类';
+      if (!clusters[key]) clusters[key] = [];
+      clusters[key].push({ id: String(rec.id || idx), title: String(rec.title || '未命名对话'), platform: String(rec.platform || rec.platformId || 'Unknown') });
+    });
+    return clusters;
+  }
+
   root.ChatSavorKnowledgeGraph = {
     MAX_GRAPH_NODES: MAX_GRAPH_NODES,
     findRelatedNotes: findRelatedNotes,
     suggestWikilinks: suggestWikilinks,
     buildBacklinksIndex: buildBacklinksIndex,
+    findOrphanNodes: findOrphanNodes,
+    clusterByTopic: clusterByTopic,
     buildGraphData: buildGraphData,
     renderGraphSvg: renderGraphSvg
   };

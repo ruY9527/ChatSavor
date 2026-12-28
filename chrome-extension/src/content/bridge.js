@@ -2,7 +2,7 @@
 (function() {
   'use strict';
   // Report the code actually executed in the tab, even after an extension update.
-  var SCRIPT_VERSION = '5.9.0';
+  var SCRIPT_VERSION = '6.0.0';
   if (window.ChatSavorBridge && window.ChatSavorBridge.version === SCRIPT_VERSION && window.ChatSavorBridge.supportsMultiQA === true && window.ChatSavorBridge.supportsMinimap === true && window.ChatSavorBridge.supportsBasket === true) {
     window.ChatSavorBridge.connect();
     window.ChatSavorBridge.removeLegacyLauncher();
@@ -65,11 +65,57 @@
     };
   }
 
+  function showBriefToast(message, isError) {
+    try {
+      var id = 'chatsavor-selection-toast';
+      var existing = document.getElementById(id);
+      if (existing) existing.remove();
+      var el = document.createElement('div');
+      el.id = id;
+      el.setAttribute('role', 'status');
+      el.textContent = String(message || '');
+      el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647;' +
+        'padding:8px 14px;border-radius:999px;font-size:13px;font-family:system-ui,-apple-system,sans-serif;' +
+        'color:#fff;background:' + (isError ? '#dc2626' : '#0f172a') + ';' +
+        'box-shadow:0 8px 24px rgba(15,23,42,0.28);pointer-events:none;opacity:1;transition:opacity 0.25s ease;';
+      (document.body || document.documentElement).appendChild(el);
+      setTimeout(function() {
+        el.style.opacity = '0';
+        setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+      }, 2000);
+    } catch (ignored) {}
+  }
+
+  function findEnclosingKatex(node) {
+    var cur = node && node.nodeType === 1 ? node : (node && node.parentNode);
+    while (cur && cur.nodeType === 1) {
+      if (cur.matches && (cur.matches('.katex-display') || cur.matches('.katex'))) {
+        if (cur.parentElement && cur.parentElement.matches && cur.parentElement.matches('.katex-display')) {
+          return cur.parentElement;
+        }
+        return cur;
+      }
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+
   function selectedContainer() {
     var selection = window.getSelection();
     if (!selection || !selection.rangeCount || !selection.toString().trim()) return null;
     var container = document.createElement('div');
-    for (var i = 0; i < selection.rangeCount; i++) container.appendChild(selection.getRangeAt(i).cloneContents());
+    for (var i = 0; i < selection.rangeCount; i++) {
+      var range = selection.getRangeAt(i);
+      var frag = range.cloneContents();
+      var startKatex = findEnclosingKatex(range.startContainer);
+      var endKatex = findEnclosingKatex(range.endContainer);
+      // Expand partial selection inside a single rendered KaTeX formula so LaTeX annotation is preserved.
+      if (startKatex && startKatex === endKatex && !(frag.querySelector && frag.querySelector('annotation[encoding="application/x-tex"]'))) {
+        container.appendChild(startKatex.cloneNode(true));
+      } else {
+        container.appendChild(frag);
+      }
+    }
     return container;
   }
 
@@ -425,6 +471,21 @@
         };
       }
       return { ok: true, captured: captured, status: status() };
+    }
+    if (command === 'SELECTION_COPY_MD') {
+      if (!window.ChatSavorCore || !window.ChatSavorMarkdown) throw new Error('转换脚本没有完整加载，请在扩展弹窗中点击“重新连接页面”。');
+      var mdSelBox = selectedContainer();
+      if (!mdSelBox) throw new Error('请先在网页中选中要转为 Markdown 的内容。');
+      var mdSelRes = window.ChatSavorCore.extractMarkdown(mdSelBox);
+      var mdOut = mdSelRes && mdSelRes.markdown ? mdSelRes.markdown.trim() : '';
+      if (!mdOut) throw new Error('选中的内容没有可转换的文字。');
+      return Promise.resolve(window.ChatSavorMarkdown.copyText(mdOut)).then(function() {
+        showBriefToast('✓ 已复制选中内容为 Markdown', false);
+        return { ok: true, copied: true, markdown: mdOut, status: status() };
+      }).catch(function(err) {
+        showBriefToast('复制失败：' + String(err && err.message || err), true);
+        return { ok: false, error: String(err && err.message || err), status: status() };
+      });
     }
     if (command === 'SCAN' || command === 'CONNECT') {
       if (adapter) adapter.scan(command === 'SCAN');

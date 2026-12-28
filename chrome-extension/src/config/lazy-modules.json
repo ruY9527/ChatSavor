@@ -135,5 +135,17 @@
     "files": [
       "src/lib/rule-share.js"
     ]
+  },
+  "smart-collections": {
+    "global": "ChatSavorSmartCollections",
+    "files": [
+      "src/lib/smart-collections.js"
+    ]
+  },
+  "srs-review": {
+    "global": "ChatSavorSrsReview",
+    "files": [
+      "src/lib/srs-review.js"
+    ]
   }
 }

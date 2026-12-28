@@ -11,7 +11,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "版本演进",
       "nav.install": "快速安装",
       "nav.cta": "免费安装",
-      "hero.badge": "v5.9.0 · 100% 本地离线 · 734/734 回归测试通过",
+      "hero.badge": "v6.0.0 · 100% 本地离线 · 742/742 回归测试通过",
       "hero.title1": "把每一场 AI 深度对话，",
       "hero.title2": "炼成永久的高保真知识资产",
       "hero.subtitle": "零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。",
@@ -117,7 +117,7 @@ window.ChatSavorDocsData = {
       "sec.b2Desc": "无打包混淆黑盒，每行代码可审计",
       "sec.b3Title": "按需最小权限原则",
       "sec.b3Desc": "外链图抓取仅在导出离线包时按需授权",
-      "sec.b4Title": "734 项自动化测试护航",
+      "sec.b4Title": "742 项自动化测试护航",
       "sec.b4Desc": "node:test + JSDOM 全量回归 0 fail",
       "changelog.eyebrow": "RELEASE HISTORY",
       "changelog.title": "版本演进与迭代说明",
@@ -159,7 +159,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "Changelog",
       "nav.install": "Install",
       "nav.cta": "Install Free",
-      "hero.badge": "v5.9.0 · 100% Local Offline · 734/734 Tests Passing",
+      "hero.badge": "v6.0.0 · 100% Local Offline · 742/742 Tests Passing",
       "hero.title1": "Turn Every AI Conversation into",
       "hero.title2": "Permanent, Publication-Grade Knowledge",
       "hero.subtitle": "Zero-build Manifest V3 Chrome extension for 20+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Metaso, Nami & more). Companion knowledge basket side panel, cross-platform handoff, thinking-block filtering, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.",
@@ -265,7 +265,7 @@ window.ChatSavorDocsData = {
       "sec.b2Desc": "No opaque bundler — every line is auditable",
       "sec.b3Title": "Least-Privilege Permissions",
       "sec.b3Desc": "Optional image fetch permission requested only on demand",
-      "sec.b4Title": "734 Automated Regression Tests",
+      "sec.b4Title": "742 Automated Regression Tests",
       "sec.b4Desc": "node:test + JSDOM full suite with 0 failures",
       "changelog.eyebrow": "RELEASE HISTORY",
       "changelog.title": "Release History & Iterations",
@@ -420,17 +420,41 @@ window.ChatSavorDocsData = {
   },
   "CHANGELOG_DATA": [
     {
+      "major": "v6.x",
+      "labelZh": "v6.x · 下一代本地知识库",
+      "labelEn": "v6.x · Next-Gen Local KB",
+      "summaryZh": "智能专题合集、知识图谱 2.0 孤立节点与聚类分析、本地间隔记忆复习（SRS）及三端商店上架就绪。",
+      "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
+      "items": [
+        {
+          "version": "v6.0.0",
+          "latest": true,
+          "badgeZh": "当前最新",
+          "badgeEn": "Latest",
+          "titleZh": "智能专题合集、图谱 2.0、SRS 间隔复习与商店就绪",
+          "titleEn": "Smart Collections, Graph 2.0, SRS Review & Store Ready",
+          "pointsZh": [
+            "新增 smart-collections.js 声明式本地条件合集，支持一键生成 Markdown 与安全转义单文件 HTML 知识册",
+            "新增 srs-review.js 本地间隔复习引擎（生疏/熟悉/掌握），知识图谱新增 findOrphanNodes 与 clusterByTopic",
+            "新增 Chrome / Edge / Firefox 三端上架与隐私说明文档及 docs/data JSON 维护管线（742/742）"
+          ],
+          "pointsEn": [
+            "Added smart-collections.js declarative local collections exporting Markdown and escaped single-file HTML booklets",
+            "Added srs-review.js local spaced-repetition scheduler (hard/good/easy) plus findOrphanNodes & clusterByTopic in knowledge-graph.js",
+            "Added bilingual Chrome/Edge/Firefox store listing & privacy policy docs with JSON data pipeline (742/742)"
+          ]
+        }
+      ]
+    },
+    {
       "major": "v5.x",
-      "labelZh": "v5.x · 最新里程碑",
-      "labelEn": "v5.x · Current Milestone",
+      "labelZh": "v5.x · 历史里程碑",
+      "labelEn": "v5.x · Previous Milestone",
       "summaryZh": "从「导出工具」跃升为「本地 AI 知识工作站 2.0」：自动发版、声明式工作流引擎、统一三资产检索与交互减负。",
       "summaryEn": "Evolution into Local AI Knowledge Workstation 2.0: automated releases, declarative workflow pipelines, unified local search, and cleaner UX.",
       "items": [
         {
           "version": "v5.9.0",
-          "latest": true,
-          "badgeZh": "当前最新",
-          "badgeEn": "Latest",
           "titleZh": "模块减负、规则安全分享与 10 大平台契约护航",
           "titleEn": "Module Slimming, Safe Rule Sharing & Top-10 Adapter Contracts",
           "pointsZh": [

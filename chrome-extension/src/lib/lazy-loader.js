@@ -25,7 +25,9 @@
     'platform-health': { global: 'ChatSavorPlatformHealth', files: ['src/lib/platform-health.js'] },
     workflow: { global: 'ChatSavorWorkflow', files: ['src/lib/workflow-engine.js'] },
     'unified-search': { global: 'ChatSavorUnifiedSearch', files: ['src/lib/unified-search.js'] },
-    'rule-share': { global: 'ChatSavorRuleShare', files: ['src/lib/rule-share.js'] }
+    'rule-share': { global: 'ChatSavorRuleShare', files: ['src/lib/rule-share.js'] },
+    'smart-collections': { global: 'ChatSavorSmartCollections', files: ['src/lib/smart-collections.js'] },
+    'srs-review': { global: 'ChatSavorSrsReview', files: ['src/lib/srs-review.js'] }
   };
 
   // Cache successful file injections as well as the public globals. The file cache

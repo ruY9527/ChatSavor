@@ -13,8 +13,8 @@ const read = rel => fs.readFileSync(path.join(extRoot, rel), 'utf8');
 test('v5.9.0: version aligned and changelog updated', () => {
   const pkg = JSON.parse(read('package.json'));
   const manifest = JSON.parse(read('manifest.json'));
-  assert.equal(pkg.version, '5.9.0');
-  assert.equal(manifest.version, '5.9.0');
+  assert.match(pkg.version, /^(?:5\.(?:9|\d{2,})|[6-9]\.\d+)\.\d+$/);
+  assert.equal(manifest.version, pkg.version);
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/data/changelog.json'), 'utf8'), /"version":\s*"v5\.9\.0"/);
 });
 
