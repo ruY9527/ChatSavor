@@ -352,6 +352,26 @@
     }
   }
 
+  function buildCodeEvolutionSummary(state) {
+    var dev = window.ChatSavorDevHub;
+    if (!dev || !state || !Array.isArray(state.items)) return null;
+    var selected = state.items.filter(function (item) { return item.selected; });
+    var blocks = [];
+    selected.forEach(function (item) {
+      var md = (item._extracted && item._extracted.answerMd) || item.answerPreview || '';
+      dev.extractCodeBlocks(md).forEach(function (b) { blocks.push(b); });
+    });
+    if (!blocks.length) return null;
+    var merged = typeof dev.mergeCodeEvolution === 'function' ? dev.mergeCodeEvolution(blocks) : { files: [], totalBlocks: blocks.length };
+    return {
+      blockCount: blocks.length,
+      fileCount: (merged.files || []).length,
+      files: (merged.files || []).map(function (f) {
+        return { filename: f.filename || f.path || 'snippet', revisions: (f.revisions && f.revisions.length) || 1 };
+      })
+    };
+  }
+
   function selectedCodeBlockCount(state) {
     var dev = window.ChatSavorDevHub;
     return state.items.filter(function (item) { return item.selected; }).reduce(function (sum, item) {

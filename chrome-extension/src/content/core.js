@@ -214,29 +214,77 @@ window.ChatSavorCore = (function() {
       (vault ? '&vault=' + encodeURIComponent(vault) : '') + (append ? '&append=true' : '');
   }
 
+  function evaluateExportAutoRules(markdown, pageMeta) {
+    var api = window.ChatSavorAutoRules;
+    var rules = cachedPrefs && Array.isArray(cachedPrefs.autoRules) ? cachedPrefs.autoRules : [];
+    if (!api || typeof api.matchRules !== 'function' || !rules.length) return null;
+    try {
+      var ctx = {
+        platform: (pageMeta && (pageMeta.platformId || pageMeta.platform)) || '',
+        markdown: String(markdown || ''),
+        chars: String(markdown || '').length,
+        tags: (pageMeta && Array.isArray(pageMeta.tags)) ? pageMeta.tags : []
+      };
+      var matched = api.matchRules(ctx, rules);
+      if (!matched.length) return null;
+      var actions = api.resolveActions(matched);
+      if (pageMeta && actions.addTags && actions.addTags.length) {
+        var mergedTags = Array.isArray(pageMeta.tags) ? pageMeta.tags.slice() : [];
+        actions.addTags.forEach(function(t) { if (mergedTags.indexOf(t) === -1) mergedTags.push(t); });
+        pageMeta.tags = mergedTags;
+      }
+      if (pageMeta && actions.subDir) pageMeta.autoSubDir = actions.subDir;
+      return {
+        matchedNames: matched.map(function(r) { return r.name; }),
+        actions: actions
+      };
+    } catch (ignored) {
+      return null;
+    }
+  }
+
   // For binary/document exports: never inject raw YAML into the rendered body.
   function exportPlain(markdown, ext) {
     var meta = metaApi();
     var pageMeta = meta ? meta.getPageMeta(null, markdown) : null;
+    var autoResult = evaluateExportAutoRules(markdown, pageMeta);
+    var effectiveMd = markdown;
+    if (autoResult && autoResult.actions && autoResult.actions.forceRedaction && window.ChatSavorRedactor && typeof window.ChatSavorRedactor.redact === 'function') {
+      effectiveMd = window.ChatSavorRedactor.redact(effectiveMd, {
+        mode: cachedPrefs.redactMode || 'placeholder',
+        customWords: cachedPrefs.redactWords || '',
+        policyRules: Array.isArray(cachedPrefs.redactionPolicyRules) ? cachedPrefs.redactionPolicyRules : []
+      }).text;
+    }
     var filename = meta ? meta.buildFilename(pageMeta, ext || 'md') : 'ai-response.' + (ext || 'md');
-    saveHistory(markdown, pageMeta);
-    return { text: markdown, filename: filename, meta: pageMeta };
+    saveHistory(effectiveMd, pageMeta);
+    return { text: effectiveMd, filename: filename, meta: pageMeta, autoRules: autoResult };
   }
 
   function exportText(markdown) {
     var meta = metaApi();
     if (!meta) return { text: markdown, filename: 'ai-response' };
     var pageMeta = meta.getPageMeta(null, markdown);
-    return { text: meta.withFrontmatter(markdown, pageMeta, frontmatterEnabled()), filename: meta.buildFilename(pageMeta, 'md').replace(/\.md$/, ''), meta: pageMeta };
+    var autoResult = evaluateExportAutoRules(markdown, pageMeta);
+    return { text: meta.withFrontmatter(markdown, pageMeta, frontmatterEnabled()), filename: meta.buildFilename(pageMeta, 'md').replace(/\.md$/, ''), meta: pageMeta, autoRules: autoResult };
   }
   function downloadText(markdown, ext, mimeType) {
     var meta = metaApi();
     var pageMeta = meta ? meta.getPageMeta(null, markdown) : null;
-    var text = meta ? meta.withFrontmatter(markdown, pageMeta, frontmatterEnabled()) : markdown;
+    var autoResult = evaluateExportAutoRules(markdown, pageMeta);
+    var body = markdown;
+    if (autoResult && autoResult.actions && autoResult.actions.forceRedaction && window.ChatSavorRedactor && typeof window.ChatSavorRedactor.redact === 'function') {
+      body = window.ChatSavorRedactor.redact(body, {
+        mode: cachedPrefs.redactMode || 'placeholder',
+        customWords: cachedPrefs.redactWords || '',
+        policyRules: Array.isArray(cachedPrefs.redactionPolicyRules) ? cachedPrefs.redactionPolicyRules : []
+      }).text;
+    }
+    var text = meta ? meta.withFrontmatter(body, pageMeta, frontmatterEnabled()) : body;
     var filename = meta ? meta.buildFilename(pageMeta, ext) : 'ai-response.' + ext;
     downloadBlob(text, filename, mimeType);
-    setTimeout(function() { saveHistory(markdown, pageMeta); }, 0);
-    return { text: text, filename: filename };
+    setTimeout(function() { saveHistory(body, pageMeta); }, 0);
+    return { text: text, filename: filename, autoRules: autoResult };
   }
 
   var historyQueue = Promise.resolve();

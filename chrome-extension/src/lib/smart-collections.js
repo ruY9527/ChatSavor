@@ -24,6 +24,11 @@
       id: 'code-cookbook',
       name: '代码实战手册',
       rule: { hasCode: true }
+    },
+    {
+      id: 'srs-hard-review',
+      name: '近期生疏待巩固',
+      rule: { srsHardOnly: true }
     }
   ];
 
@@ -65,14 +70,25 @@
       hasFormula: r.hasFormula === true,
       hasCode: r.hasCode === true,
       hasImages: r.hasImages === true,
-      starredOnly: r.starredOnly === true
+      starredOnly: r.starredOnly === true,
+      srsHardOnly: r.srsHardOnly === true
     };
+  }
+
+  function isRecordSrsHard(rec, srsMap) {
+    if (!rec) return false;
+    if (rec.srs && rec.srs.lastRating === 'hard') return true;
+    var map = srsMap && typeof srsMap === 'object' ? srsMap : null;
+    if (!map) return false;
+    var entry = map['history_' + rec.id] || map['highlight_' + rec.id] || map[rec.id];
+    return !!(entry && entry.lastRating === 'hard');
   }
 
   function filterRecords(records, rule, options) {
     var list = Array.isArray(records) ? records : [];
     var r = normalizeRule(rule);
     var now = (options && Number(options.now)) || Date.now();
+    var srsMap = (options && options.srsMap) || null;
     var cutoff = r.days > 0 ? now - r.days * 86400000 : 0;
 
     return list.filter(function (rec) {
@@ -95,6 +111,7 @@
         if (status !== r.readStatus) return false;
       }
       if (r.starredOnly && !rec.starred) return false;
+      if (r.srsHardOnly && !isRecordSrsHard(rec, srsMap)) return false;
       if (r.hasFormula && !hasFormulaContent(rec)) return false;
       if (r.hasCode && !hasCodeContent(rec)) return false;
       if (r.hasImages && !hasImageContent(rec)) return false;

@@ -97,7 +97,8 @@
       platforms: topEntries(platforms, 10),
       topKeywords: topEntries(keywords, 12),
       topLanguages: topEntries(languages, 8),
-      starredItems: starredItems
+      starredItems: starredItems,
+      srsStats: opts.srsStats || null
     };
   }
 
@@ -138,6 +139,14 @@
       lines.push('## 常用代码语言');
       lines.push('');
       lines.push(s.topLanguages.map(function (l) { return '`' + l.key + '` (' + l.count + ')'; }).join(' · '));
+    }
+
+    if (s.srsStats && typeof s.srsStats === 'object') {
+      lines.push('');
+      lines.push('## SRS 间隔复习');
+      lines.push('');
+      lines.push('- 待复习：**' + (Number(s.srsStats.due) || 0) + '** · 学习中：**' + (Number(s.srsStats.learning) || 0) + '** · 已掌握：**' + (Number(s.srsStats.mastered) || 0) + '**');
+      if (s.srsStats.streak) lines.push('- 连续复习：**' + s.srsStats.streak + '** 天');
     }
 
     if (s.starredItems.length) {

@@ -237,6 +237,29 @@
       detailText.textContent = '检测结果已复制，可粘贴给开发者；不含聊天文字和对话网址。';
     });
   });
+  // v6.2.0: Surface top-3 custom workflow quick buttons if saved in prefs.
+  try {
+    var wfContainer = document.getElementById('popup-quick-workflows');
+    if (wfContainer && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+      chrome.storage.local.get(['prefs'], function(res) {
+        var list = (res && res.prefs && Array.isArray(res.prefs.customWorkflows)) ? res.prefs.customWorkflows.slice(0, 3) : [];
+        if (!list.length) return;
+        wfContainer.textContent = '';
+        wfContainer.hidden = false;
+        list.forEach(function(wf) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'action-btn';
+          b.textContent = '⚡ ' + (wf.name || '工作流');
+          b.addEventListener('click', function() {
+            command('LATEST').catch(function() {});
+          });
+          wfContainer.appendChild(b);
+        });
+      });
+    }
+  } catch (ignored) {}
+
   run(async function() {
     var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     tab = tabs[0];

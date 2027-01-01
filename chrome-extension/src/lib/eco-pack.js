@@ -240,7 +240,9 @@
       templates: null,
       cardThemes: [],
       redactionRules: [],
-      autoRules: []
+      autoRules: [],
+      customSmartCollections: [],
+      customWorkflows: []
     };
 
     if (Array.isArray(data.siteRules)) {
@@ -275,6 +277,34 @@
         pack.autoRules = data.autoRules.slice(0, MAX_ITEMS_PER_SECTION).filter(isPlainObject);
       }
     }
+    if (Array.isArray(data.customSmartCollections)) {
+      pack.customSmartCollections = data.customSmartCollections
+        .slice(0, MAX_ITEMS_PER_SECTION)
+        .filter(isPlainObject)
+        .map(function (c) {
+          return {
+            id: sanitizeText(c.id || '', 64),
+            name: sanitizeText(c.name || '', 60),
+            rule: isPlainObject(c.rule) ? c.rule : {}
+          };
+        })
+        .filter(function (c) { return !!c.name; });
+    }
+    if (Array.isArray(data.customWorkflows)) {
+      pack.customWorkflows = data.customWorkflows
+        .slice(0, MAX_ITEMS_PER_SECTION)
+        .filter(isPlainObject)
+        .map(function (w) {
+          return {
+            id: sanitizeText(w.id || '', 64),
+            name: sanitizeText(w.name || '', 60),
+            target: sanitizeText(w.target || 'obsidian', 32),
+            format: sanitizeText(w.format || '', 24),
+            steps: Array.isArray(w.steps) ? w.steps.slice(0, 12).map(function (s) { return sanitizeText(s, 32); }) : []
+          };
+        })
+        .filter(function (w) { return !!w.name; });
+    }
 
     return { ok: errors.length === 0, errors: errors, pack: errors.length === 0 ? pack : null };
   }
@@ -291,7 +321,10 @@
       siteRules: Array.isArray(src.siteRules) ? src.siteRules : [],
       templates: isPlainObject(src.templates) ? src.templates : undefined,
       cardThemes: Array.isArray(src.cardThemes) ? src.cardThemes : [],
-      redactionRules: Array.isArray(src.redactionRules) ? src.redactionRules : []
+      redactionRules: Array.isArray(src.redactionRules) ? src.redactionRules : [],
+      autoRules: Array.isArray(src.autoRules) ? src.autoRules : [],
+      customSmartCollections: Array.isArray(src.customSmartCollections) ? src.customSmartCollections : [],
+      customWorkflows: Array.isArray(src.customWorkflows) ? src.customWorkflows : []
     };
     var check = validatePack(candidate);
     if (!check.ok) {

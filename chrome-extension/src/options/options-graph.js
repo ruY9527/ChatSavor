@@ -17,6 +17,7 @@
     var message = ctx.message || function () {};
     var openPreview = ctx.openPreview || null;
     var onAddTag = ctx.onAddTag || null;
+    var onInsertLink = ctx.onInsertLink || null;
     var onFilterByQuery = ctx.onFilterByQuery || null;
 
     var renderBtn = $('renderKnowledgeGraph');
@@ -124,6 +125,34 @@
           actions.appendChild(tagBtn);
         }
         detail.appendChild(actions);
+
+        var kg = root.ChatSavorKnowledgeGraph;
+        if (kg && typeof kg.suggestWikilinks === 'function' && typeof onInsertLink === 'function') {
+          var suggestions = kg.suggestWikilinks(rec, lastRecords, { limit: 3 });
+          if (suggestions && suggestions.length) {
+            var sugBox = document.createElement('div');
+            sugBox.className = 'kg-wikilink-suggestions';
+            sugBox.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--cs-border);display:flex;gap:6px;flex-wrap:wrap;align-items:center;';
+            var sugLabel = document.createElement('span');
+            sugLabel.style.cssText = 'font-size:11.5px;color:var(--cs-muted);';
+            sugLabel.textContent = '推荐双链：';
+            sugBox.appendChild(sugLabel);
+            suggestions.forEach(function (s) {
+              var linkBtn = document.createElement('button');
+              linkBtn.type = 'button';
+              linkBtn.className = 'btn secondary kg-insert-wikilink-btn';
+              linkBtn.textContent = '＋ [[' + (s.title || s.id) + ']]';
+              linkBtn.addEventListener('click', function () {
+                Promise.resolve(onInsertLink(rec, s.title || s.id)).then(function () {
+                  message('已为「' + (rec.title || '笔记') + '」插入 [[' + (s.title || s.id) + ']] 双链。');
+                  render();
+                });
+              });
+              sugBox.appendChild(linkBtn);
+            });
+            detail.appendChild(sugBox);
+          }
+        }
         return;
       }
 

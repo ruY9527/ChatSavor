@@ -137,12 +137,35 @@
     }).join('\n') + '\n';
   }
 
+  function runAcademicPipeline(markdown, options) {
+    var opts = options || {};
+    var src = String(markdown || '');
+    var refFormat = String(opts.refFormat || 'bibtex').toLowerCase();
+    var preflight = null;
+    if (typeof globalThis !== 'undefined' && globalThis.ChatSavorScholar && typeof globalThis.ChatSavorScholar.preflightFormulas === 'function') {
+      preflight = globalThis.ChatSavorScholar.preflightFormulas(src);
+    }
+    var out = opts.skipToc ? src : insertToc(src, { title: opts.tocTitle || '目录' });
+    var links = extractLinks(out);
+    var formattedRefs = links.length ? formatReferences(links, refFormat) : '';
+    if (formattedRefs && !/^##\s+参考文献/im.test(out)) {
+      out = out.trim() + '\n\n---\n\n## 参考文献（' + refFormat.toUpperCase() + '）\n\n' + formattedRefs;
+    }
+    return {
+      markdown: out,
+      refCount: links.length,
+      refFormat: refFormat,
+      preflight: preflight
+    };
+  }
+
   var api = {
     extractHeadings: extractHeadings,
     buildToc: buildToc,
     insertToc: insertToc,
     extractLinks: extractLinks,
     formatReferences: formatReferences,
+    runAcademicPipeline: runAcademicPipeline,
   };
 
   if (typeof window !== 'undefined') window.ChatSavorResearch = api;

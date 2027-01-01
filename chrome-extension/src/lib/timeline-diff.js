@@ -98,8 +98,46 @@
     return lines.join('\n').trim();
   }
 
+  function buildLineDiffPairs(prevText, nextText) {
+    var aLines = String(prevText || '').replace(/\r\n?/g, '\n').split('\n');
+    var bLines = String(nextText || '').replace(/\r\n?/g, '\n').split('\n');
+    var rows = [];
+    var i = 0;
+    var j = 0;
+    var maxLook = 8;
+    while (i < aLines.length || j < bLines.length) {
+      if (i < aLines.length && j < bLines.length && aLines[i] === bLines[j]) {
+        rows.push({ type: 'same', left: aLines[i], right: bLines[j] });
+        i += 1; j += 1;
+        continue;
+      }
+      var matchInB = -1;
+      for (var k = 1; k <= maxLook && j + k < bLines.length; k++) {
+        if (i < aLines.length && aLines[i] === bLines[j + k]) { matchInB = k; break; }
+      }
+      var matchInA = -1;
+      for (var m = 1; m <= maxLook && i + m < aLines.length; m++) {
+        if (j < bLines.length && aLines[i + m] === bLines[j]) { matchInA = m; break; }
+      }
+      if (matchInB !== -1 && (matchInA === -1 || matchInB <= matchInA)) {
+        for (var x = 0; x < matchInB; x++) rows.push({ type: 'add', left: '', right: bLines[j + x] });
+        j += matchInB;
+      } else if (matchInA !== -1) {
+        for (var y = 0; y < matchInA; y++) rows.push({ type: 'del', left: aLines[i + y], right: '' });
+        i += matchInA;
+      } else {
+        if (i < aLines.length) { rows.push({ type: 'del', left: aLines[i], right: '' }); i += 1; }
+        if (j < bLines.length) { rows.push({ type: 'add', left: '', right: bLines[j] }); j += 1; }
+      }
+    }
+    var added = rows.filter(function (r) { return r.type === 'add'; }).length;
+    var removed = rows.filter(function (r) { return r.type === 'del'; }).length;
+    return { rows: rows, added: added, removed: removed };
+  }
+
   root.ChatSavorTimeline = {
     diffLinesSimple: diffLinesSimple,
+    buildLineDiffPairs: buildLineDiffPairs,
     buildEvolutionTimeline: buildEvolutionTimeline,
     formatTimelineMarkdown: formatTimelineMarkdown
   };

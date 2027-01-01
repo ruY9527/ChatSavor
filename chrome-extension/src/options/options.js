@@ -484,18 +484,30 @@
     if (button) button.disabled = true;
     message('正在从本地历史生成 ' + days + ' 天学习报告…');
     return listAllHistoryRecords().then(function(records) {
-      var stats = digest.buildDigest(records, { days: days });
-      var markdown = digest.formatDigestMarkdown(stats);
-      currentDigest = { stats: stats, markdown: markdown };
-      var card = $('digestPreviewCard');
-      if (card) { card.hidden = false; card.open = true; }
-      if ($('digestPreviewTitle')) $('digestPreviewTitle').textContent = stats.periodLabel + '预览 · 最近 ' + days + ' 天';
-      if ($('digestPreviewStats')) {
-        $('digestPreviewStats').textContent = '归档 ' + stats.recordCount + ' 篇 · ' + stats.totalChars + ' 字符 · 星标 ' + stats.starredCount + ' 篇';
-      }
-      if ($('digestPreviewMarkdown')) $('digestPreviewMarkdown').textContent = markdown;
-      message('✅ 已生成' + stats.periodLabel + '（纯本地统计，可折叠预览）。');
-      return currentDigest;
+      return new Promise(function(resolve) {
+        load('chatsavor_srs_state_v1', {}, function(srsMap) {
+          var srsApi = globalThis.ChatSavorSrsReview;
+          var srsStats = null;
+          if (srsApi && srsMap && typeof srsMap === 'object') {
+            var cards = Object.keys(srsMap).map(function(k) { return { srs: srsMap[k] }; });
+            srsStats = srsApi.getStats(cards);
+            srsStats.streak = typeof srsApi.computeStreak === 'function' ? srsApi.computeStreak(srsMap) : 0;
+            renderSrsForecastChart(cards, srsStats.streak);
+          }
+          var stats = digest.buildDigest(records, { days: days, srsStats: srsStats });
+          var markdown = digest.formatDigestMarkdown(stats);
+          currentDigest = { stats: stats, markdown: markdown };
+          var card = $('digestPreviewCard');
+          if (card) { card.hidden = false; card.open = true; }
+          if ($('digestPreviewTitle')) $('digestPreviewTitle').textContent = stats.periodLabel + '预览 · 最近 ' + days + ' 天';
+          if ($('digestPreviewStats')) {
+            $('digestPreviewStats').textContent = '归档 ' + stats.recordCount + ' 篇 · ' + stats.totalChars + ' 字符 · 星标 ' + stats.starredCount + ' 篇' + (srsStats ? (' · SRS 待复习 ' + srsStats.due) : '');
+          }
+          if ($('digestPreviewMarkdown')) $('digestPreviewMarkdown').textContent = markdown;
+          message('✅ 已生成' + stats.periodLabel + '（纯本地统计，含 SRS 进度）。');
+          resolve(currentDigest);
+        });
+      });
     }).catch(function(error) {
       message('学习报告生成失败：' + String(error && error.message || error));
       return null;
@@ -2021,6 +2033,29 @@
       });
     }
 
+    function renderSrsForecastChart(cards, streak) {
+      var box = $('srsForecastBox');
+      var srsApi = globalThis.ChatSavorSrsReview;
+      if (!box || !srsApi || typeof srsApi.getForecast !== 'function') return;
+      var buckets = srsApi.getForecast(cards || [], 7, Date.now());
+      var maxCount = Math.max(1, buckets.reduce(function(m, b) { return Math.max(m, b.count); }, 0));
+      var w = 360; var h = 76; var barW = 36; var gap = 14;
+      var svgParts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="未来7天SRS到期复习量">'
+      ];
+      buckets.forEach(function(b, i) {
+        var barH = Math.max(2, Math.round((b.count / maxCount) * 40));
+        var x = 10 + i * (barW + gap);
+        var y = 48 - barH;
+        var fill = i === 0 ? '#4f46e5' : '#94a3b8';
+        svgParts.push('<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="3" fill="' + fill + '"/>');
+        svgParts.push('<text x="' + (x + barW / 2) + '" y="' + (y - 3) + '" text-anchor="middle" font-size="9" fill="#64748b">' + b.count + '</text>');
+        svgParts.push('<text x="' + (x + barW / 2) + '" y="64" text-anchor="middle" font-size="9" fill="#64748b">' + b.label + '</text>');
+      });
+      svgParts.push('</svg>');
+      box.innerHTML = '<div style="margin-bottom:4px;">未来 7 天 SRS 到期复习量' + (streak ? (' · 连续复习 <strong>' + streak + '</strong> 天') : '') + '</div>' + svgParts.join('');
+    }
+
     if (globalThis.ChatSavorOptionsGraph && typeof globalThis.ChatSavorOptionsGraph.mount === 'function') {
       globalThis.ChatSavorOptionsGraph.mount({
         $: $,
@@ -2028,11 +2063,65 @@
         message: message,
         openPreview: openRecordPreview,
         onAddTag: addTagToRecord,
+        onInsertLink: function(rec, targetTitle) {
+          if (!rec || !targetTitle) return Promise.resolve();
+          var linkToken = '[[' + targetTitle + ']]';
+          var curMd = String(rec.markdown || '');
+          if (curMd.indexOf(linkToken) !== -1) return Promise.resolve();
+          var nextMd = curMd.trim() + '\n\n相关：' + linkToken;
+          return new Promise(function(resolve) {
+            persistRecords(function(api2) { return api2.updateRecord(rec.id, { markdown: nextMd }); }, function() {
+              rec.markdown = nextMd;
+              renderHistory();
+              resolve();
+            });
+          });
+        },
         onFilterByQuery: function(q) {
           if ($('historySearch')) $('historySearch').value = q;
           renderHistory(q);
           message('已按「' + q + '」筛选历史记录。');
         }
+      });
+    }
+
+    if (globalThis.ChatSavorOptionsRag && typeof globalThis.ChatSavorOptionsRag.mount === 'function') {
+      globalThis.ChatSavorOptionsRag.mount({
+        $: $,
+        fetchRecords: fetchRecords,
+        loadHighlights: function() {
+          var hs = highlightStoreApi();
+          return hs && typeof hs.listAll === 'function' ? Promise.resolve(hs.listAll()).catch(function() { return []; }) : Promise.resolve([]);
+        },
+        getLocalAiConfig: function() { return prefs && prefs.localAi ? prefs.localAi : { enabled: false }; },
+        onSaveNote: function(note) {
+          var api2 = historyApi();
+          if (api2 && typeof api2.addRecord === 'function') {
+            return Promise.resolve(api2.addRecord(note)).then(function() { renderHistory(); });
+          }
+          return Promise.resolve();
+        },
+        onAddToBasket: function(item) {
+          var bs = globalThis.ChatSavorBasketStore;
+          if (bs && typeof bs.addItem === 'function') return bs.addItem(item);
+          return Promise.resolve();
+        },
+        message: message
+      });
+    }
+
+    if (globalThis.ChatSavorOptionsAutoRules && typeof globalThis.ChatSavorOptionsAutoRules.mountPresets === 'function') {
+      globalThis.ChatSavorOptionsAutoRules.mountPresets({
+        $: $,
+        getRules: function() { return Array.isArray(prefs.autoRules) ? prefs.autoRules : []; },
+        setRules: function(next, done) {
+          prefs.autoRules = next;
+          save('prefs', prefs, function() {
+            if (typeof renderAutoRulesList === 'function') renderAutoRulesList();
+            if (typeof done === 'function') done();
+          });
+        },
+        message: message
       });
     }
 
@@ -2604,18 +2693,35 @@
 
     if ($('buildTimelineBtn')) $('buildTimelineBtn').addEventListener('click', function() {
       var tlApi = globalThis.ChatSavorTimeline;
+      var tlUi = globalThis.ChatSavorOptionsTimeline;
       var box = $('ragSearchResults');
+      var diffBox = $('timelineDiffView');
       var topic = ($('ragSearchInput') && $('ragSearchInput').value || '').trim();
       if (!tlApi || !box) return;
       var db = globalThis.ChatSavorHistoryDB;
       var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
       Promise.resolve(loader).then(function(records) {
-        var tl = tlApi.buildEvolutionTimeline(topic, records || [], { limit: 12 });
+        var list = Array.isArray(records) ? records : [];
+        var tl = tlApi.buildEvolutionTimeline(topic, list, { limit: 12 });
         box.innerHTML = '';
         var pre = document.createElement('pre');
         pre.style.cssText = 'white-space:pre-wrap;word-break:break-word;margin:0;padding:8px 10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-surface,#f8fafc);color:var(--cs-text);max-height:240px;overflow:auto;';
         pre.textContent = tlApi.formatTimelineMarkdown(tl);
         box.appendChild(pre);
+        if (diffBox && tlUi && typeof tlUi.renderDiffViewer === 'function' && tl.entries && tl.entries.length >= 2) {
+          var prevEntry = tl.entries[tl.entries.length - 2];
+          var nextEntry = tl.entries[tl.entries.length - 1];
+          var prevRec = list.find(function(r, idx) { return String((r && r.id) || idx) === String(prevEntry.id); }) || { title: prevEntry.title, markdown: '' };
+          var nextRec = list.find(function(r, idx) { return String((r && r.id) || idx) === String(nextEntry.id); }) || { title: nextEntry.title, markdown: '' };
+          tlUi.renderDiffViewer(diffBox, prevRec, nextRec, {
+            onExportReport: function(reportMd) {
+              downloadBlob(new Blob([reportMd], { type: 'text/markdown;charset=utf-8' }), 'chatsavor-diff-' + new Date().toISOString().slice(0, 10) + '.md');
+              message('已导出演进变更报告 .md。');
+            }
+          });
+        } else if (diffBox) {
+          diffBox.hidden = true;
+        }
       });
     });
 

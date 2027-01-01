@@ -213,8 +213,63 @@
     }
   ];
 
+  var PRESET_RULE_TEMPLATES = [
+    {
+      id: 'tpl-code-vault',
+      name: '含代码自动归入 Notes/Code',
+      enabled: true,
+      priority: 80,
+      when: { platform: [], hasCode: true, keywords: [], tags: [] },
+      then: { subDir: 'Notes/Code', addTags: ['code'] }
+    },
+    {
+      id: 'tpl-math-academic',
+      name: '含公式自动打 #math 并切学术预设',
+      enabled: true,
+      priority: 90,
+      when: { platform: [], hasMath: true, keywords: [], tags: [] },
+      then: { presetId: 'academic', subDir: 'Papers', addTags: ['math', 'paper'] }
+    },
+    {
+      id: 'tpl-secret-redact',
+      name: '含密钥或内网字样强制脱敏并附审计',
+      enabled: true,
+      priority: 200,
+      when: { platform: [], keywords: ['api_key', 'password', 'secret', 'sk-', 'internal.local'], tags: [] },
+      then: { forceRedaction: true, attachAudit: true, addTags: ['redacted'] }
+    },
+    {
+      id: 'tpl-long-readlater',
+      name: '超长对话 (>5000字) 自动标记待读',
+      enabled: true,
+      priority: 50,
+      when: { platform: [], minChars: 5000, keywords: [], tags: [] },
+      then: { subDir: 'Reading', addTags: ['deep-dive', 'read-later'] }
+    },
+    {
+      id: 'tpl-deepseek-research',
+      name: 'DeepSeek 深度回复归档 Research',
+      enabled: true,
+      priority: 70,
+      when: { platform: ['deepseek'], minChars: 800, keywords: [], tags: [] },
+      then: { subDir: 'Research/DeepSeek', addTags: ['deepseek'] }
+    },
+    {
+      id: 'tpl-image-assets',
+      name: '含图片回复归入 AssetsNotes',
+      enabled: true,
+      priority: 40,
+      when: { platform: [], hasImage: true, keywords: [], tags: [] },
+      then: { subDir: 'AssetsNotes', addTags: ['has-image'] }
+    }
+  ];
+
   function listExampleRules() {
     return JSON.parse(JSON.stringify(BUILTIN_EXAMPLE_RULES));
+  }
+
+  function listPresetTemplates() {
+    return JSON.parse(JSON.stringify(PRESET_RULE_TEMPLATES));
   }
 
   root.ChatSavorAutoRules = {
@@ -223,6 +278,7 @@
     matchRules: matchRules,
     resolveActions: resolveActions,
     simulateRules: simulateRules,
-    listExampleRules: listExampleRules
+    listExampleRules: listExampleRules,
+    listPresetTemplates: listPresetTemplates
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

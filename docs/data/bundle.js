@@ -11,7 +11,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "版本演进",
       "nav.install": "快速安装",
       "nav.cta": "免费安装",
-      "hero.badge": "v6.1.0 · 100% 本地离线 · 751/751 回归测试通过",
+      "hero.badge": "v6.2.0 · 100% 本地离线 · 757/757 回归测试通过",
       "hero.title1": "把每一场 AI 深度对话，",
       "hero.title2": "炼成永久的高保真知识资产",
       "hero.subtitle": "零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。",
@@ -159,7 +159,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "Changelog",
       "nav.install": "Install",
       "nav.cta": "Install Free",
-      "hero.badge": "v6.1.0 · 100% Local Offline · 751/751 Tests Passing",
+      "hero.badge": "v6.2.0 · 100% Local Offline · 757/757 Tests Passing",
       "hero.title1": "Turn Every AI Conversation into",
       "hero.title2": "Permanent, Publication-Grade Knowledge",
       "hero.subtitle": "Zero-build Manifest V3 Chrome extension for 20+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Metaso, Nami & more). Companion knowledge basket side panel, cross-platform handoff, thinking-block filtering, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.",
@@ -427,10 +427,25 @@ window.ChatSavorDocsData = {
       "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
       "items": [
         {
-          "version": "v6.1.0",
+          "version": "v6.2.0",
           "latest": true,
           "badgeZh": "当前最新",
           "badgeEn": "Latest",
+          "titleZh": "五大逻辑闭环：Local RAG 问答、Diff 对比、SRS 同步与自动化真实执行",
+          "titleEn": "5 Closed Loops: Local RAG QA, Visual Diff, SRS Sync & Export-Time Auto-Rules",
+          "pointsZh": [
+            "上线 Local RAG 双端问答面板（默认纯离线 BM25 证据卡，开启本机 AI 后带 [1][2] 引用综合回答），支持一键存为含 [[双链]] 的新笔记或入篮",
+            "演进时间线新增红绿可视化行级 Diff 对比与变更报告导出；SRS 评分实时同步历史消化状态、渲染未来 7 天到期柱状图并写入周报/月报",
+            "导出管线真实执行 auto-rules（含 6 套规则模板），eco-pack 生态包覆盖自定义智能专题与工作流，学术条新增一键 TOC+参考文献流水线"
+          ],
+          "pointsEn": [
+            "Launched Local RAG QA panels in Options & Side Panel (offline BM25 evidence cards; opt-in loopback AI synthesis with [1][2] citations) with [[wikilink]] note saving",
+            "Added visual red/green line Diff viewer to Timeline, SRS-to-readStatus sync, 7-day SVG forecast chart, digest SRS stats, and srsHardOnly smart collection",
+            "Wired export-time auto-rules execution with 6 preset templates, extended .chatsavor.json eco-pack for custom collections/workflows, and added runAcademicPipeline"
+          ]
+        },
+        {
+          "version": "v6.1.0",
           "titleZh": "体验闭环、交互激活、架构减负与上架对齐",
           "titleEn": "UI Closing Loop, Interactive Graph & SRS 2.0, Modular Slimming & Store Alignment",
           "pointsZh": [

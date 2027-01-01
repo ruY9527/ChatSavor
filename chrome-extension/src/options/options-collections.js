@@ -44,6 +44,7 @@
 
     var customCollections = [];
     var cachedRecords = [];
+    var cachedSrsMap = {};
     var editingId = '';
     var activeCollectionId = '';
 
@@ -63,6 +64,7 @@
       if (r.tag) parts.push('标签:#' + r.tag);
       if (r.readStatus) parts.push('状态:' + r.readStatus);
       if (r.starredOnly) parts.push('仅星标');
+      if (r.srsHardOnly) parts.push('SRS生疏');
       if (r.hasFormula) parts.push('含公式');
       if (r.hasCode) parts.push('含代码');
       if (r.hasImages) parts.push('含图片');
@@ -73,7 +75,7 @@
     function exportCollection(col, format) {
       var sc = root.ChatSavorSmartCollections;
       if (!sc || !col) return;
-      var matched = sc.filterRecords(cachedRecords, col.rule);
+      var matched = sc.filterRecords(cachedRecords, col.rule, { srsMap: cachedSrsMap });
       if (!matched.length) {
         message('当前专题「' + col.name + '」暂无匹配笔记，无法导出。');
         return;
@@ -207,7 +209,7 @@
       if ($('smartCollectionsCountBadge')) $('smartCollectionsCountBadge').textContent = all.length + ' 个专题';
 
       all.forEach(function (col) {
-        var matched = sc ? sc.filterRecords(cachedRecords, col.rule) : [];
+        var matched = sc ? sc.filterRecords(cachedRecords, col.rule, { srsMap: cachedSrsMap }) : [];
         var card = document.createElement('div');
         card.className = 'sc-card';
         card.dataset.collectionId = col.id;
@@ -284,9 +286,12 @@
     function refresh() {
       load(STORAGE_KEY, [], function (saved) {
         customCollections = Array.isArray(saved) ? saved.map(normalizeCollection).filter(Boolean) : [];
-        fetchRecords({}, function (records) {
-          cachedRecords = Array.isArray(records) ? records : [];
-          renderList();
+        load('chatsavor_srs_state_v1', {}, function (srsMap) {
+          cachedSrsMap = srsMap && typeof srsMap === 'object' ? srsMap : {};
+          fetchRecords({}, function (records) {
+            cachedRecords = Array.isArray(records) ? records : [];
+            renderList();
+          });
         });
       });
     }

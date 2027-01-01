@@ -87,12 +87,56 @@
     return { total: list.length, due: due, learning: learning, mastered: mastered };
   }
 
+  function getForecast(cards, days, nowMs) {
+    var list = Array.isArray(cards) ? cards : [];
+    var count = Math.max(1, Math.min(30, Number(days) || 7));
+    var now = Number(nowMs) || Date.now();
+    var buckets = [];
+    for (var i = 0; i < count; i++) {
+      var start = now + i * DAY_MS;
+      var label = i === 0 ? '今日' : new Date(start).toISOString().slice(5, 10);
+      buckets.push({ dayOffset: i, label: label, count: 0 });
+    }
+    list.forEach(function (card) {
+      var srs = card && card.srs ? card.srs : card;
+      var dueAt = srs ? Number(srs.dueAt || 0) : 0;
+      if (!dueAt || dueAt <= now) {
+        buckets[0].count += 1;
+        return;
+      }
+      var diffDays = Math.floor((dueAt - now) / DAY_MS);
+      if (diffDays >= 0 && diffDays < count) buckets[diffDays].count += 1;
+    });
+    return buckets;
+  }
+
+  function computeStreak(srsMap, nowMs) {
+    var map = srsMap && typeof srsMap === 'object' ? srsMap : {};
+    var daySet = Object.create(null);
+    Object.keys(map).forEach(function (k) {
+      var st = map[k];
+      if (st && st.lastReviewedAt) {
+        daySet[new Date(Number(st.lastReviewedAt)).toISOString().slice(0, 10)] = true;
+      }
+    });
+    var now = Number(nowMs) || Date.now();
+    var streak = 0;
+    for (var i = 0; i < 365; i++) {
+      var key = new Date(now - i * DAY_MS).toISOString().slice(0, 10);
+      if (daySet[key]) streak += 1;
+      else if (i > 0) break;
+    }
+    return streak;
+  }
+
   root.ChatSavorSrsReview = {
     RATING_LABELS: RATING_LABELS,
     normalizeState: normalizeState,
     rateCard: rateCard,
     isDue: isDue,
     sortDueQueue: sortDueQueue,
-    getStats: getStats
+    getStats: getStats,
+    getForecast: getForecast,
+    computeStreak: computeStreak
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

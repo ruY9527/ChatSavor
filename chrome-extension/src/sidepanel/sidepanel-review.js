@@ -122,7 +122,19 @@
       var nextState = srsApi.rateCard(item.srs, rating, Date.now());
       srsMapCache[item.id] = nextState;
       item.srs = nextState;
-      return saveSrsMap(srsMapCache).then(function () {
+      var syncHistory = Promise.resolve();
+      if (item.id && item.id.indexOf('history_') === 0) {
+        var recId = item.id.slice('history_'.length);
+        var db = root.ChatSavorHistoryDB;
+        if (db && typeof db.updateRecord === 'function') {
+          var nextReadStatus = rating === 'easy' ? 'mastered' : 'learning';
+          syncHistory = Promise.resolve(db.updateRecord(recId, {
+            readStatus: nextReadStatus,
+            lastReviewedAt: new Date().toISOString()
+          })).catch(function () {});
+        }
+      }
+      return Promise.all([saveSrsMap(srsMapCache), syncHistory]).then(function () {
         var label = (srsApi.RATING_LABELS && srsApi.RATING_LABELS[rating] && srsApi.RATING_LABELS[rating].zh) || rating;
         showToast('已标记「' + label + '」，下次复习：' + nextState.intervalDays + ' 天后', 'info');
         return refreshDailyReview();

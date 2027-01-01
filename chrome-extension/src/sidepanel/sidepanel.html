@@ -273,6 +273,13 @@
         <div id="sp-kb-unified-chips" class="sp-kb-chips"></div>
         <div id="sp-kb-unified-stats" class="sp-kb-summary" style="font-size:11.5px;color:var(--cs-muted);padding:2px 0;"></div>
         <div id="sp-kb-unified-list" class="sp-kb-list"></div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--cs-border,#e2e8f0);">
+          <div class="sp-kb-toolbar">
+            <input id="sp-kb-rag-input" class="sp-kb-input" type="text" placeholder="问本地知识库（BM25 Top-4）">
+            <button id="sp-kb-rag-btn" class="sp-mini-btn" type="button">问答</button>
+          </div>
+          <div id="sp-kb-rag-list" class="sp-kb-list"></div>
+        </div>
       </div>
     </section>
   </div>
@@ -305,10 +312,12 @@
   <script src="../lib/handoff-builder.js"></script>
   <script src="../lib/workflow-engine.js"></script>
   <script src="../lib/unified-search.js"></script>
+  <script src="../lib/local-rag.js"></script>
   <script src="../lib/srs-review.js"></script>
   <script src="sidepanel-highlights.js"></script>
   <script src="sidepanel-unified.js"></script>
   <script src="sidepanel-review.js"></script>
+  <script src="sidepanel-rag.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

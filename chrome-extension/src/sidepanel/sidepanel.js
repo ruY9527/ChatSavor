@@ -671,6 +671,22 @@
     })
     : null;
 
+  if (window.ChatSavorSidepanelRag && typeof window.ChatSavorSidepanelRag.mount === 'function') {
+    window.ChatSavorSidepanelRag.mount({
+      $: $,
+      getPrefs: function () { return uiState.prefs; },
+      showToast: showToast,
+      addToBasket: function (payload) {
+        var basket = activeBasket();
+        if (!basket || !store) { showToast('当前知识篮不可用', 'error'); return; }
+        store.addItem(payload, basket.id).then(function (res) {
+          if (res && res.state) { uiState.storeState = res.state; render(); }
+          showToast(res && res.ok ? '✅ 已加入当前知识篮' : ((res && res.error) || '入篮失败'), res && res.ok ? 'info' : 'error');
+        });
+      }
+    });
+  }
+
   function renderReviewItems(items) {
     uiState.reviewItems = items || [];
     if (reviewController) reviewController.renderReviewItems(items);

@@ -74,12 +74,13 @@ test('v6.1.0: Options Smart Collections UI mounts, creates custom collection, an
     message: () => {}
   });
 
-  assert.equal(dom.window.document.querySelectorAll('.sc-card').length, 4);
+  const builtinCount = ctx.ChatSavorSmartCollections.BUILTIN_COLLECTIONS.length;
+  assert.equal(dom.window.document.querySelectorAll('.sc-card').length, builtinCount);
   dom.window.document.getElementById('scName').value = '我的星标专题';
   dom.window.document.getElementById('scStarredOnly').checked = true;
   dom.window.document.getElementById('saveSmartCollectionBtn').click();
 
-  assert.equal(dom.window.document.querySelectorAll('.sc-card').length, 5);
+  assert.equal(dom.window.document.querySelectorAll('.sc-card').length, builtinCount + 1);
   assert.equal(store.customSmartCollections.length, 1);
   dom.window.document.querySelector('.sc-card[data-collection-id^="custom-"] .sc-btn-md').click();
   assert.equal(downloaded.length, 1);
