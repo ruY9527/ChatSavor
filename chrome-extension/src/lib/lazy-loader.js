@@ -27,7 +27,9 @@
     'unified-search': { global: 'ChatSavorUnifiedSearch', files: ['src/lib/unified-search.js'] },
     'rule-share': { global: 'ChatSavorRuleShare', files: ['src/lib/rule-share.js'] },
     'smart-collections': { global: 'ChatSavorSmartCollections', files: ['src/lib/smart-collections.js'] },
-    'srs-review': { global: 'ChatSavorSrsReview', files: ['src/lib/srs-review.js'] }
+    'srs-review': { global: 'ChatSavorSrsReview', files: ['src/lib/srs-review.js'] },
+    'prompt-library': { global: 'ChatSavorPromptLibrary', files: ['src/lib/prompt-library.js'] },
+    'kb-health': { global: 'ChatSavorKbHealth', files: ['src/lib/kb-health.js'] }
   };
 
   // Cache successful file injections as well as the public globals. The file cache

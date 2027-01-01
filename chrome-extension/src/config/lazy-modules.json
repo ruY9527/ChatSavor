@@ -147,5 +147,17 @@
     "files": [
       "src/lib/srs-review.js"
     ]
+  },
+  "prompt-library": {
+    "global": "ChatSavorPromptLibrary",
+    "files": [
+      "src/lib/prompt-library.js"
+    ]
+  },
+  "kb-health": {
+    "global": "ChatSavorKbHealth",
+    "files": [
+      "src/lib/kb-health.js"
+    ]
   }
 }

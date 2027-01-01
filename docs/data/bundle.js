@@ -11,7 +11,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "版本演进",
       "nav.install": "快速安装",
       "nav.cta": "免费安装",
-      "hero.badge": "v6.2.0 · 100% 本地离线 · 757/757 回归测试通过",
+      "hero.badge": "v6.3.0 · 100% 本地离线 · 761/761 回归测试通过",
       "hero.title1": "把每一场 AI 深度对话，",
       "hero.title2": "炼成永久的高保真知识资产",
       "hero.subtitle": "零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。",
@@ -159,7 +159,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "Changelog",
       "nav.install": "Install",
       "nav.cta": "Install Free",
-      "hero.badge": "v6.2.0 · 100% Local Offline · 757/757 Tests Passing",
+      "hero.badge": "v6.3.0 · 100% Local Offline · 761/761 Tests Passing",
       "hero.title1": "Turn Every AI Conversation into",
       "hero.title2": "Permanent, Publication-Grade Knowledge",
       "hero.subtitle": "Zero-build Manifest V3 Chrome extension for 20+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Metaso, Nami & more). Companion knowledge basket side panel, cross-platform handoff, thinking-block filtering, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.",
@@ -427,10 +427,25 @@ window.ChatSavorDocsData = {
       "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
       "items": [
         {
-          "version": "v6.2.0",
+          "version": "v6.3.0",
           "latest": true,
           "badgeZh": "当前最新",
           "badgeEn": "Latest",
+          "titleZh": "知识体检与治理中心、Prompt 复用库、右键工作流与护眼专注阅读",
+          "titleEn": "KB Health Dashboard, Prompt Reuse Library, Context-Menu Workflows & Focus Themes",
+          "pointsZh": [
+            "上线「知识库健康体检与标签治理中心」（6 项指标看板、失效 [[双链]] 检测与一键创建占位笔记、标签重命名/合并、无标签笔记批量智能补标）",
+            "新增本地 Prompt 复用库（{{topic}} 占位符、内置追问模板、搜索与 JSON 分享），右键菜单动态同步前 3 个自定义工作流",
+            "智能专题与 PDF 打印新增浅白/学术暖纸/深邃护眼专注主题，对比报告支持生成含 #compare 与 [[来源]] 双链的新笔记沉淀载荷"
+          ],
+          "pointsEn": [
+            "Launched KB Health & Tag Governance Dashboard (6 live metrics, broken [[wikilink]] repair/placeholders, tag rename/merge, auto-tag recommendations)",
+            "Added local Prompt Reuse Library ({{topic}} templates, builtin prompts, search & JSON sharing) and dynamic top-3 workflow context menus",
+            "Added light/sepia/dark focus reading themes to Smart Collections HTML & PDF print, plus compare-report saved-note payload with [[wikilinks]]"
+          ]
+        },
+        {
+          "version": "v6.2.0",
           "titleZh": "五大逻辑闭环：Local RAG 问答、Diff 对比、SRS 同步与自动化真实执行",
           "titleEn": "5 Closed Loops: Local RAG QA, Visual Diff, SRS Sync & Export-Time Auto-Rules",
           "pointsZh": [

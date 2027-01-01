@@ -194,10 +194,13 @@
         tags +
         renderNoteBodyHtml(rec.markdown || rec.content || '', options) + '</article>';
     }).join('');
-    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
+    var readingTheme = (options && (options.theme === 'sepia' || options.theme === 'dark')) ? options.theme : 'light';
+    var htmlClass = readingTheme === 'light' ? '' : (' class="' + readingTheme + '"');
+    return '<!DOCTYPE html><html lang="zh-CN"' + htmlClass + '><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<title>' + escapeHtml(title) + '</title>' +
       '<style>:root{--bg:#f8fafc;--card:#fff;--text:#1e293b;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--code:#f1f5f9}' +
+      'html.sepia{--bg:#f6f1e7;--card:#fcf9f2;--text:#3b2f24;--muted:#7a6856;--border:#e3d8c6;--accent:#9a5b13;--code:#efe6d5}' +
       'html.dark{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--border:#334155;--accent:#818cf8;--code:#0b1220}' +
       'body{font-family:system-ui,-apple-system,sans-serif;margin:0;line-height:1.7;color:var(--text);background:var(--bg)}' +
       '.wrap{display:grid;grid-template-columns:250px 1fr;max-width:1180px;margin:0 auto;gap:20px;padding:20px}' +

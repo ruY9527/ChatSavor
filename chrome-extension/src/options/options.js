@@ -2125,6 +2125,50 @@
       });
     }
 
+    if (globalThis.ChatSavorOptionsKbHealth && typeof globalThis.ChatSavorOptionsKbHealth.mount === 'function') {
+      globalThis.ChatSavorOptionsKbHealth.mount({
+        $: $,
+        load: load,
+        fetchRecords: fetchRecords,
+        message: message,
+        applyTagPatches: function(patches) {
+          return new Promise(function(resolve) {
+            persistRecords(function(api2) {
+              var p = Promise.resolve();
+              (patches || []).forEach(function(pt) {
+                p = p.then(function() { return api2.updateRecord(pt.id, { tags: pt.tags }); });
+              });
+              return p;
+            }, function() {
+              renderHistory();
+              resolve();
+            });
+          });
+        },
+        onCreatePlaceholder: function(targetTitle) {
+          var api2 = historyApi();
+          if (api2 && typeof api2.addRecord === 'function') {
+            return Promise.resolve(api2.addRecord({
+              title: targetTitle,
+              platform: 'LocalNote',
+              tags: ['placeholder'],
+              markdown: '# ' + targetTitle + '\n\n> 由断链体检自动创建的占位笔记，待补充正文。'
+            })).then(function() { renderHistory(); });
+          }
+          return Promise.resolve();
+        }
+      });
+    }
+
+    if (globalThis.ChatSavorOptionsPrompts && typeof globalThis.ChatSavorOptionsPrompts.mount === 'function') {
+      globalThis.ChatSavorOptionsPrompts.mount({
+        $: $,
+        load: load,
+        save: save,
+        message: message
+      });
+    }
+
     if (globalThis.ChatSavorOptionsCollections && typeof globalThis.ChatSavorOptionsCollections.mount === 'function') {
       globalThis.ChatSavorOptionsCollections.mount({
         $: $,

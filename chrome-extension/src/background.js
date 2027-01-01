@@ -556,7 +556,9 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/unified-search.js': true,
         'src/lib/rule-share.js': true,
         'src/lib/smart-collections.js': true,
-        'src/lib/srs-review.js': true
+        'src/lib/srs-review.js': true,
+        'src/lib/prompt-library.js': true,
+        'src/lib/kb-health.js': true
       };
       var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
       var targetTabId = sender && sender.tab && sender.tab.id;
@@ -698,6 +700,21 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         title: '将选中内容收入 ChatSavor 知识篮',
         contexts: ['selection'],
       }, function() { void chrome.runtime.lastError; });
+      if (chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
+        chrome.storage.local.get(['prefs'], function(res) {
+          var workflows = (res && res.prefs && Array.isArray(res.prefs.customWorkflows)) ? res.prefs.customWorkflows.slice(0, 3) : [];
+          workflows.forEach(function(wf, idx) {
+            if (!wf || !wf.name) return;
+            try {
+              chrome.contextMenus.create({
+                id: 'chatsavor-wf-' + idx,
+                title: '工作流：' + String(wf.name).slice(0, 30),
+                contexts: ['page', 'selection'],
+              }, function() { void chrome.runtime.lastError; });
+            } catch (ignored) {}
+          });
+        });
+      }
     } catch (ignored) {}
   }
 

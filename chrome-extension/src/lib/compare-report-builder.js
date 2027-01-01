@@ -528,6 +528,23 @@
     return mode === 'collection' ? buildCollectionReport(basket, opts) : buildCompareReport(basket, opts);
   }
 
+  function buildSavedNotePayload(basket, options) {
+    var b = basket || { name: '多模型对比', items: [] };
+    var md = buildReport(b, options);
+    var links = (Array.isArray(b.items) ? b.items : [])
+      .map(function (it) { return String((it && it.title) || '').trim(); })
+      .filter(Boolean);
+    if (links.length) {
+      md = md.trim() + '\n\n## 来源双链\n\n' + links.map(function (t) { return '- [[' + t + ']]'; }).join('\n') + '\n';
+    }
+    return {
+      title: '对比报告：' + String(b.name || '默认知识篮').slice(0, 48),
+      platform: 'MultiModelCompare',
+      tags: ['compare', 'synthesis'],
+      markdown: md
+    };
+  }
+
   root.ChatSavorCompareReport = {
     VERDICT_META: VERDICT_META,
     verdictLabel: verdictLabel,
@@ -540,5 +557,6 @@
     buildCompareReport: buildCompareReport,
     buildCollectionReport: buildCollectionReport,
     buildReport: buildReport,
+    buildSavedNotePayload: buildSavedNotePayload,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
