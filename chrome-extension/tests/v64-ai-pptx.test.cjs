@@ -142,8 +142,14 @@ test('v6.4.0: Options separates Local AI and BYOK Cloud Key tabs independently',
   assert.match(optsHtml, /id="aiModeTabByok"/);
   assert.match(optsHtml, /id="aiPanelLocal"/);
   assert.match(optsHtml, /id="aiPanelByok"/);
-  assert.match(optsHtml, /data-preset="deepseek"/);
+  for (const preset of ['openai', 'deepseek', 'qwen', 'siliconflow', 'zhipu', 'moonshot', 'openrouter', 'gemini', 'custom']) {
+    assert.match(optsHtml, new RegExp(`data-preset="${preset}"`), `missing BYOK preset: ${preset}`);
+  }
   assert.match(optsHtml, /id="toggleByokKeyVis"/);
+  assert.match(optsHtml, /id="clearByokKeyBtn"/);
+  assert.match(optsHtml, /id="byokTimeoutSec"/);
+  assert.match(optsHtml, /id="byokTemperature"/);
+  assert.match(optsHtml, /id="aiDetectedModels"/);
 });
 
 test('v6.4.0: modal-ai-pptx supports blank free-input mode and topic-only AI prompt', async () => {

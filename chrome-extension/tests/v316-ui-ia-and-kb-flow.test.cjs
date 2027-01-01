@@ -70,17 +70,17 @@ function createEnv(seedStorage = {}, records = []) {
 test('v3.16.0: options navigation splits automation and backup while keeping knowledge graph in kb', () => {
   const { doc, ctx } = createEnv();
   const tabs = Array.from(doc.querySelectorAll('#optionsNav .nav-tab')).map((b) => b.dataset.tab);
-  assert.deepEqual(tabs, ['prefs', 'templates', 'privacy', 'kb', 'automation', 'backup']);
+  assert.deepEqual(tabs, ['prefs', 'templates', 'privacy', 'sites', 'kb', 'automation', 'workflows', 'ai', 'backup', 'ecopack']);
 
   ctx.window.ChatSavorOptions.activateTab('automation');
   assert.equal(doc.querySelector('[data-panel="automation"]').hidden, false);
   assert.equal(doc.querySelector('[data-panel="backup"]').hidden, true);
   assert.ok(doc.querySelector('[data-panel="automation"] #autoRuleForm'));
-  assert.ok(doc.querySelector('[data-panel="automation"] #localAiEnabled'));
+  assert.ok(doc.querySelector('[data-panel="ai"] #localAiEnabled'));
   assert.ok(doc.querySelector('[data-panel="automation"] #quickHotkeyAction'));
   assert.ok(doc.querySelector('[data-panel="kb"] #kbGraphPanel #renderKnowledgeGraph'));
   assert.ok(doc.querySelector('[data-panel="backup"] #exportBackup'));
-  assert.ok(doc.querySelector('[data-panel="backup"] #ecoPackPreset'));
+  assert.ok(doc.querySelector('[data-panel="ecopack"] #ecoPackPreset'));
 });
 
 test('v3.16.0: collection bar groups secondary exports into collapsible drawer while preserving all button IDs', () => {

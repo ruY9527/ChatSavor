@@ -63,7 +63,7 @@ test('v4.8.0: sidepanel and options highlight modules provide Obsidian callout f
 });
 
 test('v4.8.0: options.js actively delegates to historyUiMod and ecoAiMod', () => {
-  const opts = read('src/options/options.js');
+  const opts = read('src/options/options.js') + '\n' + read('src/options/options-ai.js');
   assert.match(opts, /historyUiMod\.sortHistoryItems\(/);
   assert.match(opts, /ecoAiMod\.isSafeLoopbackUrl\(/);
 });

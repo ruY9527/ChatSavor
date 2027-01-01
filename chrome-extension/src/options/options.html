@@ -31,6 +31,8 @@
     .nav-tab { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: transparent; color: var(--cs-text-secondary); font-size: 13px; font-weight: 500; padding: 9px 12px; border-radius: 9px; cursor: pointer; text-align: left; transition: all 140ms ease; }
     .nav-tab:hover { background: var(--cs-surface); color: var(--cs-accent); }
     .nav-tab.is-active { background: var(--cs-accent-soft); color: var(--cs-accent); font-weight: 600; }
+    .nav-group-label { font-size: 11px; font-weight: 700; color: var(--cs-muted); text-transform: uppercase; letter-spacing: .05em; padding: 10px 12px 4px; user-select: none; }
+    .nav-group-label:first-child { padding-top: 2px; }
     .nav-panel[hidden] { display: none; }
     .preview-box { margin-top: 10px; padding: 12px 14px; background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: 10px; font-size: 12px; }
     .preview-box .preview-label { font-size: 11px; font-weight: 600; color: var(--cs-muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
@@ -225,12 +227,20 @@
 
     <div class="options-shell">
       <nav class="sidebar-nav" id="optionsNav" aria-label="设置导航">
+        <div class="nav-group-label">基础设置</div>
         <button type="button" class="nav-tab is-active" data-tab="prefs" data-i18n="navPrefs">导出与偏好</button>
-        <button type="button" class="nav-tab" data-tab="templates" data-i18n="navTemplates">模板、预设与本地库</button>
-        <button type="button" class="nav-tab" data-tab="privacy" data-i18n="navPrivacy">隐私脱敏与站点规则</button>
+        <button type="button" class="nav-tab" data-tab="templates" data-i18n="navTemplates">模板与本地库</button>
+        <button type="button" class="nav-tab" data-tab="privacy" data-i18n="navPrivacy">隐私脱敏</button>
+        <button type="button" class="nav-tab" data-tab="sites">站点规则</button>
+        <div class="nav-group-label">知识库</div>
         <button type="button" class="nav-tab" data-tab="kb" data-i18n="navKb">离线知识库</button>
-        <button type="button" class="nav-tab" data-tab="automation" data-i18n="navAutomation">自动化与本地 AI</button>
-        <button type="button" class="nav-tab" data-tab="backup" data-i18n="navBackup">备份与生态包</button>
+        <div class="nav-group-label">自动化与 AI</div>
+        <button type="button" class="nav-tab" data-tab="automation" data-i18n="navAutomation">自动化规则</button>
+        <button type="button" class="nav-tab" data-tab="workflows" data-i18n="navWorkflows">自定义工作流</button>
+        <button type="button" class="nav-tab" data-tab="ai" data-i18n="navAi">AI 模型与 API</button>
+        <div class="nav-group-label">系统与数据</div>
+        <button type="button" class="nav-tab" data-tab="backup" data-i18n="navBackup">备份与清理</button>
+        <button type="button" class="nav-tab" data-tab="ecopack">生态包</button>
       </nav>
       <div class="options-main">
     <div class="settings-card nav-panel" data-panel="prefs">
@@ -435,8 +445,10 @@
         </div>
       </div>
       <div class="save-bar"><button type="button" id="savePrivacy" class="btn">保存脱敏设置</button></div>
+    </div>
 
-      <div class="card-group-title" style="margin-top:20px">自定义站点 CSS 选择器规则</div>
+    <div class="settings-card nav-panel" data-panel="sites" hidden>
+      <h2>自定义站点 CSS 选择器规则</h2>
       <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px">JSON 数组，每项：{ "hostPattern": "chat.example.com", "responseSelector": ".answer", "userSelector": ".user", "excludedSelector": "nav" }</p>
       <textarea id="customRules" spellcheck="false">[]</textarea>
       <div class="row" style="margin-top:12px"><button id="saveRules" class="btn">保存规则</button><button id="exportRules" class="btn secondary">导出 JSON</button><button id="importRules" class="btn secondary">导入 JSON</button><input type="file" id="importFile" accept="application/json" style="display:none"></div>
@@ -707,7 +719,7 @@
     </div>
 
     <div class="settings-card nav-panel" data-panel="automation" hidden>
-      <h2>自动化规则与本地 AI</h2>
+      <h2>自动化规则</h2>
       <div class="card-group-title">快捷动作与声明式导出自动化规则</div>
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;">Alt+Shift+S 快捷动作：
@@ -738,9 +750,11 @@
       </div>
       <p id="autoRulesStatus" style="font-size:12px;color:var(--cs-muted);margin:0 0 6px;"></p>
       <div id="autoRulesList" style="font-size:12px;color:var(--cs-muted);"></div>
-      <hr style="border:none;border-top:1px solid var(--cs-border);margin:20px 0">
-      <div class="card-group-title">自定义工作流（v5.2.0）</div>
-      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 10px">组合脱敏、去水、公式预检与输出目标，保存后自动出现在对话页预览工作台的「一键工作流」下拉列表中。</p>
+    </div>
+
+    <div class="settings-card nav-panel" data-panel="workflows" hidden>
+      <h2>自定义工作流</h2>
+      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px">组合脱敏、去水、公式预检与输出目标，保存后自动出现在预览工作台「一键工作流」与右键菜单中。</p>
       <div id="customWorkflowForm" style="border:1px solid var(--cs-border);border-radius:10px;padding:12px;background:var(--cs-bg);margin-bottom:10px;">
         <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center;">
           <input type="text" id="wfName" placeholder="工作流名称，如：周报归档" style="max-width:200px;">
@@ -780,59 +794,113 @@
       </div>
       <p id="customWorkflowStatus" style="font-size:12px;color:var(--cs-muted);margin:0 0 6px;"></p>
       <div id="customWorkflowList" style="font-size:12px;color:var(--cs-muted);"></div>
-      <hr style="border:none;border-top:1px solid var(--cs-border);margin:20px 0">
-      <div class="card-group-title">AI 辅助整理与智能 PPT（可选，默认关闭）</div>
-      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 10px">「本机离线 AI」与「云端 BYOK API Key」两套配置<strong>完全独立保存、互不覆盖</strong>；默认关闭，未启用时零网络请求。</p>
-      <div style="border:1px solid var(--cs-border);border-radius:10px;padding:12px;background:var(--cs-bg);">
-        <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;"><input type="checkbox" id="localAiEnabled"> 启用 AI 增强</label>
+    </div>
+
+    <div class="settings-card nav-panel" data-panel="ai" hidden>
+      <h2>AI 模型与 API 配置</h2>
+      <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 14px">将「本机离线 AI」与「云端 BYOK API Key」彻底解耦独立保存、互不覆盖；默认关闭，未启用时零网络请求。</p>
+      <div style="border:1px solid var(--cs-border);border-radius:12px;padding:16px;background:var(--cs-bg);">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--cs-border);">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;"><input type="checkbox" id="localAiEnabled"> 启用 AI 增强</label>
           <div role="tablist" aria-label="AI 模式切换" style="display:inline-flex;border:1px solid var(--cs-border);border-radius:8px;overflow:hidden;background:var(--cs-surface,#fff);">
-            <button type="button" id="aiModeTabLocal" class="btn secondary" style="border:none;border-radius:0;padding:5px 12px;font-size:12px;" data-ai-mode="local">本机离线 AI（零 Key）</button>
-            <button type="button" id="aiModeTabByok" class="btn secondary" style="border:none;border-left:1px solid var(--cs-border);border-radius:0;padding:5px 12px;font-size:12px;" data-ai-mode="byok">云端 API Key（BYOK）</button>
+            <button type="button" id="aiModeTabLocal" data-ai-mode="local" style="margin:0;border:none;border-radius:0;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;background:transparent;color:var(--cs-text);white-space:nowrap;">本机离线 AI（零 Key）</button>
+            <button type="button" id="aiModeTabByok" data-ai-mode="byok" style="margin:0;border:none;border-left:1px solid var(--cs-border);border-radius:0;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;background:transparent;color:var(--cs-text);white-space:nowrap;">云端 API Key（BYOK）</button>
           </div>
-          <span id="aiActiveModeBadge" style="font-size:11.5px;color:var(--cs-muted);margin-left:auto;">当前模式：本机离线 AI</span>
+          <span id="aiActiveModeBadge" style="font-size:11.5px;color:var(--cs-muted);margin-left:auto;padding:3px 10px;border-radius:999px;background:var(--cs-surface,#fff);border:1px solid var(--cs-border);">当前模式：本机离线 AI</span>
         </div>
 
         <div id="aiPanelLocal">
-          <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;">
-            <select id="localAiProvider" aria-label="本机 AI 服务" style="max-width:210px;">
-              <option value="ollama">Ollama (本机 11434)</option>
-              <option value="openai-compat">LM Studio / 本机 OpenAI 兼容</option>
-              <option value="prompt-api">Chrome Prompt API (内置)</option>
-            </select>
-            <input type="text" id="localAiBaseUrl" placeholder="http://127.0.0.1:11434" style="max-width:230px;">
-            <input type="text" id="localAiModel" placeholder="模型名，如 qwen2.5:7b" style="max-width:190px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--cs-text);">
+              本机服务类型
+              <select id="localAiProvider" aria-label="本机 AI 服务" style="width:100%;max-width:none;">
+                <option value="ollama">Ollama (默认端口 11434)</option>
+                <option value="openai-compat">LM Studio / 本机 OpenAI 兼容 (1234)</option>
+                <option value="prompt-api">Chrome 内置 Prompt API (Gemini Nano)</option>
+              </select>
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--cs-text);">
+              本机服务地址（Base URL）
+              <input type="text" id="localAiBaseUrl" placeholder="http://127.0.0.1:11434" style="width:100%;max-width:none;">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--cs-text);">
+              模型名称（Model）
+              <input type="text" id="localAiModel" placeholder="例如：qwen2.5:7b" style="width:100%;max-width:none;">
+            </label>
           </div>
-          <p style="font-size:11.5px;color:var(--cs-muted);margin:6px 0 0;">仅允许本机回环地址（<code>127.0.0.1</code> / <code>localhost</code> / <code>[::1]</code>），无需 API Key，对话数据不出本机。</p>
+          <p style="font-size:11.5px;color:var(--cs-muted);margin:10px 0 0;line-height:1.55;">🔒 <strong>隐私保证</strong>：仅允许本机回环地址（<code>127.0.0.1</code> / <code>localhost</code> / <code>[::1]</code>），无需 API Key，对话数据完全不出本机。</p>
         </div>
 
         <div id="aiPanelByok" hidden>
-          <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-            <span style="font-size:11.5px;color:var(--cs-muted);align-self:center;">快速填充：</span>
-            <button type="button" class="btn secondary ai-byok-preset" data-preset="openai">OpenAI</button>
-            <button type="button" class="btn secondary ai-byok-preset" data-preset="deepseek">DeepSeek</button>
-            <button type="button" class="btn secondary ai-byok-preset" data-preset="qwen">通义千问</button>
-            <button type="button" class="btn secondary ai-byok-preset" data-preset="siliconflow">SiliconFlow</button>
+          <div style="margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:600;color:var(--cs-text);margin-bottom:6px;">快速填充服务商预设（点击自动填入地址与推荐模型）</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="openai" style="margin:0;padding:4px 10px;font-size:12px;">OpenAI</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="deepseek" style="margin:0;padding:4px 10px;font-size:12px;">DeepSeek</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="qwen" style="margin:0;padding:4px 10px;font-size:12px;">通义千问</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="siliconflow" style="margin:0;padding:4px 10px;font-size:12px;">SiliconFlow</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="zhipu" style="margin:0;padding:4px 10px;font-size:12px;">智谱 GLM</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="moonshot" style="margin:0;padding:4px 10px;font-size:12px;">Kimi (Moonshot)</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="openrouter" style="margin:0;padding:4px 10px;font-size:12px;">OpenRouter</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="gemini" style="margin:0;padding:4px 10px;font-size:12px;">Gemini 兼容</button>
+              <button type="button" class="btn secondary ai-byok-preset" data-preset="custom" style="margin:0;padding:4px 10px;font-size:12px;">自定义端点</button>
+            </div>
           </div>
-          <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;">
-            <input type="text" id="byokBaseUrl" placeholder="https://api.openai.com" style="max-width:230px;">
-            <input type="text" id="byokModel" placeholder="模型名，如 gpt-4o-mini / deepseek-chat" style="max-width:220px;">
-            <input type="password" id="localAiApiKey" placeholder="输入 API Key（sk-...）" autocomplete="off" style="max-width:220px;">
-            <button type="button" id="toggleByokKeyVis" class="btn secondary" style="font-size:11.5px;">显示</button>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:12px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--cs-text);">
+              API 地址（Base URL）
+              <input type="text" id="byokBaseUrl" placeholder="https://api.openai.com" style="width:100%;max-width:none;">
+              <span style="font-size:11px;font-weight:400;color:var(--cs-muted);">自动补全 <code>/v1/chat/completions</code>；也可直接填带 <code>/v1</code> 或完整路径</span>
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--cs-text);">
+              模型名称（Model）
+              <input type="text" id="byokModel" placeholder="例如：gpt-4o-mini / deepseek-chat" style="width:100%;max-width:none;">
+              <span style="font-size:11px;font-weight:400;color:var(--cs-muted);">点击「测试当前模式连接」后，可点击返回的模型芯片快速填入</span>
+            </label>
           </div>
-          <p style="font-size:11.5px;color:var(--cs-muted);margin:6px 0 0;">仅支持 HTTPS 端点，API Key 仅保存在当前浏览器本地 <code>chrome.storage.local</code>，直连所配端点，不经过任何中转服务器。</p>
+
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--cs-text);margin-bottom:10px;">
+            API Key（密钥）
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="password" id="localAiApiKey" placeholder="输入你的 API Key（如 sk-...）" autocomplete="off" style="flex:1;max-width:none;">
+              <button type="button" id="toggleByokKeyVis" class="btn secondary" style="margin:0;white-space:nowrap;font-size:12px;">显示</button>
+              <button type="button" id="clearByokKeyBtn" class="btn secondary" style="margin:0;white-space:nowrap;font-size:12px;">清空</button>
+            </div>
+          </label>
+
+          <details style="margin-bottom:10px;border:1px dashed var(--cs-border);border-radius:8px;padding:8px 12px;background:var(--cs-surface,#fff);">
+            <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--cs-text);">高级参数与自定义 API 说明</summary>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0;">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--cs-text);">
+                请求超时（秒）
+                <input type="number" id="byokTimeoutSec" min="5" max="60" value="25" style="width:100%;max-width:none;">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--cs-text);">
+                创造力 / Temperature（0–1.5）
+                <input type="number" id="byokTemperature" min="0" max="1.5" step="0.1" value="0.3" style="width:100%;max-width:none;">
+              </label>
+            </div>
+            <div style="font-size:11.5px;color:var(--cs-muted);line-height:1.6;">
+              <div>• <strong>支持任意 OpenAI 兼容自定义 API</strong>：OneAPI / NewAPI、LiteLLM、Azure/Cloudflare AI Gateway、自建 vLLM / SGLang（需 HTTPS；本机可用 HTTP）。</div>
+              <div>• <strong>路径自动适配</strong>：填写 <code>https://example.com</code> 会自动请求 <code>/v1/chat/completions</code>；填写 <code>.../v1</code> 会补全 <code>/chat/completions</code>；填写完整 <code>.../chat/completions</code> 则原样请求。</div>
+              <div>• <strong>隐私与安全</strong>：API Key 仅保存在本机浏览器 <code>chrome.storage.local</code>，请求通过 <code>Authorization: Bearer &lt;key&gt;</code> 直连你填写的端点，绝不经过任何第三方中转或遥测服务。</div>
+            </div>
+          </details>
         </div>
 
-        <div class="row" style="gap:8px;margin-top:10px;align-items:center;">
-          <button id="saveLocalAi" class="btn" type="button">保存 AI 配置</button>
-          <button id="testLocalAi" class="btn secondary" type="button">测试当前模式连接</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--cs-border);">
+          <button id="saveLocalAi" class="btn" type="button" style="margin:0;">保存 AI 配置</button>
+          <button id="testLocalAi" class="btn secondary" type="button" style="margin:0;">测试当前模式连接</button>
+          <button id="openAiPptxFromOptions" class="btn secondary" type="button" style="margin:0;margin-left:auto;">✨ 试生成 AI PPT</button>
+          <span id="localAiStatus" style="font-size:12px;color:var(--cs-muted);width:100%;"></span>
         </div>
-        <p id="localAiStatus" style="font-size:12px;color:var(--cs-muted);margin:6px 0 0;"></p>
+        <div id="aiDetectedModels" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;" hidden></div>
       </div>
     </div>
 
     <div class="settings-card nav-panel" data-panel="backup" hidden>
-      <h2>备份、恢复与生态包</h2>
+      <h2>备份、恢复与存储清理</h2>
       <p class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px">备份包含偏好设置、多问答偏好、自定义站点规则、导出预设、知识篮、高亮批注与全部历史记录（含星标与标签）。导入时可选保留现有记录的合并模式或整体覆盖。</p>
       <p id="backupStatusHint" class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:0 0 10px">正在检查最近备份状态…</p>
       <div class="row">
@@ -866,8 +934,10 @@
         </div>
         <p id="pruneStatusHint" style="font-size:12px;color:var(--cs-muted);margin:6px 0 0;"></p>
       </div>
-      <hr style="border:none;border-top:1px solid var(--cs-border);margin:18px 0">
-      <h2 style="font-size:15px">生态包（.chatsavor.json）与浏览器能力</h2>
+    </div>
+
+    <div class="settings-card nav-panel" data-panel="ecopack" hidden>
+      <h2>生态包（.chatsavor.json）与浏览器能力</h2>
       <p id="compatCapabilityHint" class="subtitle" style="font-size:12px;color:var(--cs-muted);margin:4px 0 12px"></p>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
         <select id="ecoPackPreset" aria-label="选择内置生态包" style="max-width:260px"></select>
@@ -937,6 +1007,12 @@
   <script src="options-autorules.js"></script>
   <script src="options-kb-health.js"></script>
   <script src="options-prompts.js"></script>
+  <script src="../lib/pptx-builder.js"></script>
+  <script src="../lib/slides-builder.js"></script>
+  <script src="../lib/local-ai.js"></script>
+  <script src="../lib/ai-pptx.js"></script>
+  <script src="../content/modal-ai-pptx.js"></script>
+  <script src="options-ai.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

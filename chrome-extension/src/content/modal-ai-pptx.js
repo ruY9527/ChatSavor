@@ -95,10 +95,10 @@
     cfgBtn.addEventListener('click', function () {
       try {
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-          chrome.runtime.sendMessage({ type: 'CHATSAVOR_OPEN_OPTIONS', tab: 'automation' }, function () {
+          chrome.runtime.sendMessage({ type: 'CHATSAVOR_OPEN_OPTIONS', tab: 'ai' }, function () {
             void (chrome.runtime && chrome.runtime.lastError);
           });
-          status.textContent = '已打开设置页「自动化与本地 AI」，配置完成后请重新打开本窗口。';
+          status.textContent = '已打开设置页「AI 模型与 API」，配置完成后请重新打开本窗口。';
           return;
         }
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.openOptionsPage === 'function') {

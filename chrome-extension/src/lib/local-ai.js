@@ -52,6 +52,9 @@
       baseUrl: String(src.baseUrl || defaultUrl).replace(/\/+$/, ''),
       model: String(src.model || defaultModel).trim(),
       apiKey: String(src.apiKey || '').trim(),
+      temperature: typeof src.temperature === 'number' && Number.isFinite(src.temperature)
+        ? Math.max(0, Math.min(1.5, src.temperature))
+        : 0.3,
       timeoutMs: Math.max(1000, Math.min(60000, Number(src.timeoutMs) || DEFAULT_CONFIG.timeoutMs))
     };
   }
@@ -124,13 +127,16 @@
       if (!cfg.apiKey) {
         return Promise.resolve({ ok: false, fallback: true, error: 'API_KEY_REQUIRED' });
       }
+      var temp = typeof cfg.temperature === 'number' && Number.isFinite(cfg.temperature)
+        ? Math.max(0, Math.min(1.5, cfg.temperature))
+        : 0.3;
       return safeFetch(resolveChatCompletionsUrl(cfg.baseUrl), {
         method: 'POST',
         headers: buildAuthHeaders(cfg),
         body: JSON.stringify({
           model: cfg.model,
           messages: [{ role: 'user', content: promptText }],
-          temperature: 0.3
+          temperature: temp
         })
       }, Math.max(cfg.timeoutMs, 25000), d.fetch).then(function (res) {
         if (!res || !res.ok) throw new Error('HTTP_' + (res ? res.status : 0));
