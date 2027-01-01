@@ -56,7 +56,7 @@
     options = options || {};
     var urls = collectUrls(String(markdown || ''));
     var assets = [];
-    var stats = { total: urls.length, fetched: 0, failed: 0 };
+    var stats = { total: urls.length, fetched: 0, failed: 0, failedUrls: [] };
     var rewritten = String(markdown || '');
     var onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
     var processed = 0;
@@ -82,6 +82,7 @@
         processed++;
         if (!result || !result.bytes) {
           stats.failed++;
+          stats.failedUrls.push(url);
         } else {
           var number = String(assets.length + 1).padStart(2, '0');
           var name = 'fig_' + number + '.' + extFor(result.mimeType, url);

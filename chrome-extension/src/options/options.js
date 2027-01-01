@@ -1316,10 +1316,14 @@
         ? Promise.resolve(hlStore.listAll()).catch(function() { return []; })
         : new Promise(function(resolve) { load('chatsavor_highlights', [], resolve); }),
       new Promise(function(resolve) { load(BASKETS_STORAGE_KEY, [], resolve); }),
+      new Promise(function(resolve) { load('customSmartCollections', [], resolve); }),
+      new Promise(function(resolve) { load('chatsavor_srs_state_v1', {}, resolve); }),
     ];
     Promise.all(tasks).then(function(values) {
       var highlights = Array.isArray(values[5]) ? values[5] : [];
       var baskets = Array.isArray(values[6]) ? values[6] : [];
+      var customSmartCollections = Array.isArray(values[7]) ? values[7] : [];
+      var srsState = values[8] && typeof values[8] === 'object' ? values[8] : {};
       var exportedAt = new Date().toISOString();
       var payload = {
         backupVersion: 2,
@@ -1331,6 +1335,8 @@
         history: (values[4] || []).map(normalizeItem),
         highlights: highlights,
         baskets: baskets,
+        customSmartCollections: customSmartCollections,
+        srsState: srsState,
       };
       downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'chatsavor-backup-' + exportedAt.slice(0, 10) + '.json');
       save(LAST_BACKUP_KEY, exportedAt, function() { renderBackupStatus(); });
@@ -1351,6 +1357,8 @@
       if (payload.multiQaPrefs) jobs.push(new Promise(function(resolve) { save('multiQaPrefs', payload.multiQaPrefs, resolve); }));
       if (payload.customRules) jobs.push(new Promise(function(resolve) { save('customRules', payload.customRules, resolve); }));
       if (payload.exportProfiles) jobs.push(new Promise(function(resolve) { save('exportProfiles', payload.exportProfiles, resolve); }));
+      if (Array.isArray(payload.customSmartCollections)) jobs.push(new Promise(function(resolve) { save('customSmartCollections', payload.customSmartCollections, resolve); }));
+      if (payload.srsState && typeof payload.srsState === 'object') jobs.push(new Promise(function(resolve) { save('chatsavor_srs_state_v1', payload.srsState, resolve); }));
       if (hasHighlights || mode === 'overwrite') {
         var incomingHighlights = hasHighlights ? payload.highlights : [];
         if (hlStore && typeof hlStore.importRecords === 'function') {
@@ -1536,19 +1544,48 @@
     } catch (error) { message('JSON 解析失败：' + error.message); }
   });
   $('exportRules').addEventListener('click', function() {
-    var blob = new Blob([$('customRules').value], { type: 'application/json' });
+    var share = globalThis.ChatSavorRuleShare;
+    var text = $('customRules').value;
+    var filename = 'chatsavor-custom-rules.json';
+    if (share && typeof share.exportRulesJson === 'function') {
+      try {
+        var parsed = JSON.parse(text || '[]');
+        text = share.exportRulesJson(Array.isArray(parsed) ? parsed : []);
+        filename = 'chatsavor-custom-rules.chatsavor-rule.json';
+      } catch (ignored) {}
+    }
+    var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = url; a.download = 'chatsavor-custom-rules.json';
+    a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    message('已导出规则包：' + filename);
   });
   $('importRules').addEventListener('click', function() { $('importFile').click(); });
   $('importFile').addEventListener('change', function(e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function() { $('customRules').value = reader.result; message('已导入，点击“保存规则”生效。'); };
+    reader.onload = function() {
+      var share = globalThis.ChatSavorRuleShare;
+      if (share && typeof share.importRulesJson === 'function') {
+        var existing = [];
+        try { existing = JSON.parse($('customRules').value || '[]'); } catch (ignored) { existing = []; }
+        var res = share.importRulesJson(reader.result, Array.isArray(existing) ? existing : []);
+        if (!res.ok) {
+          message('规则导入失败：无效的 JSON 文件。');
+          return;
+        }
+        $('customRules').value = JSON.stringify(res.rules, null, 2);
+        save('customRules', res.rules, function() {
+          message('已安全导入规则：新增 ' + res.added + ' 条' + (res.rejected ? ('，已拦截不安全规则 ' + res.rejected + ' 条') : '') + '。');
+        });
+        return;
+      }
+      $('customRules').value = reader.result;
+      message('已导入，点击“保存规则”生效。');
+    };
     reader.readAsText(file);
   });
 
@@ -1957,26 +1994,78 @@
       });
     });
 
-    if ($('renderKnowledgeGraph')) $('renderKnowledgeGraph').addEventListener('click', function() {
-      var kg = globalThis.ChatSavorKnowledgeGraph;
-      var view = $('knowledgeGraphView');
-      if (!kg || !view) return;
-      var filterPlatform = ($('knowledgeGraphPlatform') && $('knowledgeGraphPlatform').value || '').trim();
-      var db = globalThis.ChatSavorHistoryDB;
-      var loader = db && typeof db.listAll === 'function' ? db.listAll() : Promise.resolve([]);
-      Promise.resolve(loader).then(function(records) {
-        var data = kg.buildGraphData(records || [], { maxNodes: 80, platform: filterPlatform });
-        var rawSvg = String(kg.renderGraphSvg(data, { width: 680, height: 360 }) || '');
-        var safeSvg = rawSvg
-          .replace(/<script\b[\s\S]*?<\/script>/gi, '')
-          .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-          .replace(/\b(href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
-        view.innerHTML = safeSvg;
-        if ($('knowledgeGraphMeta')) $('knowledgeGraphMeta').textContent = '节点 ' + data.nodes.length + ' · 关系 ' + data.edges.length;
-      }).catch(function(err) {
-        view.textContent = '图谱生成失败：' + String(err && err.message || err);
+    function openRecordPreview(item) {
+      if (!item) return;
+      var html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' +
+        String(item.title || '预览').replace(/[<>&"]/g, '') +
+        '</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:28px auto;padding:0 20px;line-height:1.7;color:#1e293b}pre{white-space:pre-wrap;word-break:break-word;background:#f1f5f9;padding:12px;border-radius:8px}</style></head><body><h1>' +
+        String(item.title || '未命名笔记').replace(/[<>&"]/g, '') + '</h1><pre>' +
+        String(item.markdown || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></body></html>';
+      var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var win = window.open(url, '_blank');
+      if (!win) message('浏览器拦截了二次预览窗口，请允许弹出式窗口后重试。');
+      setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+    }
+
+    function addTagToRecord(rec, newTag) {
+      var clean = String(newTag || '').trim();
+      if (!rec || !clean) return Promise.resolve();
+      var tags = Array.isArray(rec.tags) ? rec.tags.slice() : [];
+      if (tags.indexOf(clean) === -1) tags.push(clean);
+      return new Promise(function(resolve) {
+        persistRecords(function(api2) { return api2.updateRecord(rec.id, { tags: tags }); }, function() {
+          renderHistory();
+          resolve();
+        });
       });
-    });
+    }
+
+    if (globalThis.ChatSavorOptionsGraph && typeof globalThis.ChatSavorOptionsGraph.mount === 'function') {
+      globalThis.ChatSavorOptionsGraph.mount({
+        $: $,
+        fetchRecords: fetchRecords,
+        message: message,
+        openPreview: openRecordPreview,
+        onAddTag: addTagToRecord,
+        onFilterByQuery: function(q) {
+          if ($('historySearch')) $('historySearch').value = q;
+          renderHistory(q);
+          message('已按「' + q + '」筛选历史记录。');
+        }
+      });
+    }
+
+    if (globalThis.ChatSavorOptionsCollections && typeof globalThis.ChatSavorOptionsCollections.mount === 'function') {
+      globalThis.ChatSavorOptionsCollections.mount({
+        $: $,
+        load: load,
+        save: save,
+        fetchRecords: fetchRecords,
+        downloadBlob: downloadBlob,
+        message: message,
+        openPreview: openRecordPreview
+      });
+    }
+
+    if (globalThis.ChatSavorOptionsBackup && typeof globalThis.ChatSavorOptionsBackup.mountOnboarding === 'function') {
+      globalThis.ChatSavorOptionsBackup.mountOnboarding({
+        $: $,
+        load: load,
+        save: save,
+        message: message,
+        applyPresetById: function(presetId) {
+          var presets = globalThis.ChatSavorPresets;
+          if (!presets || typeof presets.getAll !== 'function') return;
+          var found = (presets.getAll([]) || []).find(function(p) { return p && p.id === presetId; });
+          if (!found || !found.patch) return;
+          Object.keys(found.patch).forEach(function(k) { prefs[k] = found.patch[k]; });
+          save('prefs', prefs, function() {
+            message('已应用「' + found.name + '」预设并保存。');
+          });
+        }
+      });
+    }
 
     function renderAutoRulesList() {
       var listEl = $('autoRulesList');
@@ -2435,17 +2524,40 @@
     if ($('scanDuplicatesBtn')) {
       $('scanDuplicatesBtn').addEventListener('click', function() {
         var hui = globalThis.ChatSavorOptionsHistoryUI;
+        var backupUi = globalThis.ChatSavorOptionsBackup;
         if (!hui || typeof hui.findDuplicateRecords !== 'function') return;
         fetchRecords({}, function(records) {
           var dup = hui.findDuplicateRecords(records || []);
+          var dupBox = $('duplicateGroupsView');
           if (!dup.groupCount) {
+            if (dupBox) dupBox.hidden = true;
             message('未检测到重复或高度相似的历史记录。');
             if ($('kbUnifiedStats')) $('kbUnifiedStats').textContent = '重复检测：0 组';
             return;
           }
-          var hint = '检测到 ' + dup.groupCount + ' 组可能重复的记录（共 ' + dup.duplicateCount + ' 条冗余），请手动核对后再决定是否删除。';
+          var hint = '检测到 ' + dup.groupCount + ' 组可能重复的记录（共 ' + dup.duplicateCount + ' 条冗余），可在下方核对并安全合并。';
           message(hint);
           if ($('kbUnifiedStats')) $('kbUnifiedStats').textContent = '重复检测：' + dup.groupCount + ' 组 / ' + dup.duplicateCount + ' 条';
+          if (dupBox && backupUi && typeof backupUi.renderDuplicateGroups === 'function') {
+            backupUi.renderDuplicateGroups(dupBox, dup.groups, {
+              onMergeGroup: function(plan) {
+                return new Promise(function(resolve) {
+                  persistRecords(function(api2) {
+                    var p = Promise.resolve(api2.updateRecord(plan.keeper.id, { tags: plan.mergedTags, starred: plan.starred }));
+                    (plan.removeIds || []).forEach(function(rmId) {
+                      p = p.then(function() { return api2.deleteRecord(rmId); });
+                    });
+                    return p;
+                  }, function() {
+                    message('已保留最新记录并安全合并 ' + plan.removeIds.length + ' 条重复项。');
+                    renderHistory();
+                    if ($('scanDuplicatesBtn')) $('scanDuplicatesBtn').click();
+                    resolve();
+                  });
+                });
+              }
+            });
+          }
         });
       });
     }

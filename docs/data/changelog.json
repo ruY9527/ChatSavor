@@ -7,10 +7,25 @@
     "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
     "items": [
       {
-        "version": "v6.0.0",
+        "version": "v6.1.0",
         "latest": true,
         "badgeZh": "当前最新",
         "badgeEn": "Latest",
+        "titleZh": "体验闭环、交互激活、架构减负与上架对齐",
+        "titleEn": "UI Closing Loop, Interactive Graph & SRS 2.0, Modular Slimming & Store Alignment",
+        "pointsZh": [
+          "Options 上线「智能专题合集工作台」（内置+自定义专题、富排版单文件 HTML 阅读器、EPUB/ZIP 一键导出）与「离线知识图谱 2.0」（节点钻取、主题聚类着色、孤立笔记一键归类）",
+          "Side Panel 每日回顾接入 SRS 2.0 间隔复习（到期队列、生疏/熟悉/掌握评分持久化与待复习 Anki 导出）；自定义站点规则接入 .chatsavor-rule.json 安全导入导出",
+          "新增 3 步首次使用引导、重复记录对比与二次确认安全合并、外链图片失败 URL 汇总、超长代码折行保护，抽离 5 个独立模块并补齐 8 大主流平台 DOM Fixture 矩阵"
+        ],
+        "pointsEn": [
+          "Launched Options Smart Collections Workbench (builtin + custom rules, rich HTML booklet, EPUB/ZIP export) and Interactive Knowledge Graph 2.0 (node drilldown, topic clustering, orphan triage)",
+          "Wired SRS 2.0 spaced repetition into Side Panel Daily Review (due queue, hard/good/easy persistence, Anki export) and safe .chatsavor-rule.json sharing into Options & Rule Picker",
+          "Added 3-step onboarding, explicit-confirmation duplicate merge, failed image URL summary, long-code wrap protection, 5 extracted modules, and an 8-platform DOM fixture matrix"
+        ]
+      },
+      {
+        "version": "v6.0.0",
         "titleZh": "智能专题合集、图谱 2.0、SRS 间隔复习与商店就绪",
         "titleEn": "Smart Collections, Graph 2.0, SRS Review & Store Ready",
         "pointsZh": [

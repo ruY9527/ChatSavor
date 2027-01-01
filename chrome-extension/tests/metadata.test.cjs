@@ -72,5 +72,5 @@ test('T3.1 preview modal exposes frontmatter toggle and md download uses smart f
   toggle.checked = true;
   toggle.dispatchEvent(new page.window.Event('change'));
   [...shadow.querySelectorAll('button')].find(b => b.textContent === '.md').click();
-  assert.match(downloadedName, /^2026-\d{2}-\d{2}_ChatGPT_My-Chat\.md$/);
+  assert.match(downloadedName, /^\d{4}-\d{2}-\d{2}_ChatGPT_My-Chat\.md$/);
 });

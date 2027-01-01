@@ -1585,7 +1585,29 @@ window.ChatSavorCore = (function() {
         setStatus('PDF 生成失败：' + (error && error.message || error), 'error');
       });
     });
-    var btnDocx = makeBtn('.docx', 'btn btn-format', function() {
+    var formatBarMod = window.ChatSavorModalExportBar;
+    var formatBtns = formatBarMod && typeof formatBarMod.createFormatButtons === 'function'
+      ? formatBarMod.createFormatButtons({
+        makeBtn: makeBtn,
+        runWithModules: runWithModules,
+        exportPlain: exportPlain,
+        getMarkdown: function() { return markdown; },
+        getPageMeta: function(md) { var meta = metaApi(); return meta ? meta.getPageMeta(null, md) : {}; },
+        frontmatterEnabled: frontmatterEnabled,
+        setStatus: setStatus,
+        saveBlob: saveBlob,
+        downloadBlob: downloadBlob,
+        singleFileHtml: singleFileHtml,
+        escapeHtml: escapeHtml,
+        cooldownBtn: cooldownBtn,
+        setBtnLabel: setBtnLabel,
+        flashBtnSuccess: flashBtnSuccess,
+        resetBtnState: resetBtnState,
+        saveHistory: saveHistory,
+        tModal: tModal
+      })
+      : null;
+    var btnDocx = formatBtns ? formatBtns.btnDocx : makeBtn('.docx', 'btn btn-format', function() {
       runWithModules('docx', btnDocx, 'Word 生成', function() {
         var prepared = exportPlain(markdown, 'docx');
         var docxApi = window.ChatSavorDocx;
@@ -1606,7 +1628,7 @@ window.ChatSavorCore = (function() {
         cooldownBtn(btnDocx, 1200);
       });
     });
-    var btnTex = makeBtn('.tex', 'btn btn-format', function() {
+    var btnTex = formatBtns ? formatBtns.btnTex : makeBtn('.tex', 'btn btn-format', function() {
       runWithModules('latex', btnTex, 'LaTeX 导出', function() {
         var prepared = exportPlain(markdown, 'tex');
         var latexApi = window.ChatSavorLatex;
@@ -1617,7 +1639,7 @@ window.ChatSavorCore = (function() {
         cooldownBtn(btnTex, 1200);
       });
     });
-    var btnHtml = makeBtn('.html', 'btn btn-format', function() {
+    var btnHtml = formatBtns ? formatBtns.btnHtml : makeBtn('.html', 'btn btn-format', function() {
       if (btnHtml.disabled) return;
       var prepared = exportPlain(markdown, 'html');
       var body = window.ChatSavorMarkdown ? window.ChatSavorMarkdown.render(prepared.text) : '<pre>' + escapeHtml(prepared.text) + '</pre>';
@@ -1625,7 +1647,7 @@ window.ChatSavorCore = (function() {
       setStatus(tModal('modalHtmlTriggered', '✅ 已触发 HTML (.html) 下载，请留意浏览器保存弹窗（系统弹框可能略有延迟）。'), 'success');
       cooldownBtn(btnHtml, 1200);
     });
-    var btnZip = makeBtn('.zip (离线含图)', 'btn btn-format', function() {
+    var btnZip = formatBtns ? formatBtns.btnZip : makeBtn('.zip (离线含图)', 'btn btn-format', function() {
       var pkg = window.ChatSavorAssets;
       if (!pkg || typeof pkg.buildMarkdownZip !== 'function') { setStatus('离线打包模块尚未加载。', 'error'); return; }
       if (btnZip.disabled) return;
@@ -1648,8 +1670,12 @@ window.ChatSavorCore = (function() {
         saveBlob(result.blob, result.filename);
         setTimeout(function() { saveHistory(markdown, pageMeta); }, 0);
         ok = true;
+        var failedList = Array.isArray(result.stats.failedUrls) ? result.stats.failedUrls : [];
+        var failedDetail = result.stats.failed
+          ? (result.stats.failed + ' 张外链失败保留原地址' + (failedList.length ? '（如：' + failedList.slice(0, 2).join('、') + (failedList.length > 2 ? ' 等' : '') + '）' : ''))
+          : '无失败项';
         setStatus('✅ 已打包：' + result.stats.fetched + ' 张图片内联，' +
-          (result.stats.failed ? result.stats.failed + ' 张外链失败保留原地址' : '无失败项') +
+          failedDetail +
           '；请留意浏览器保存弹窗（系统弹框可能略有延迟）。', 'success');
       }).catch(function(error) { setStatus('打包失败：' + (error && error.message || error), 'error'); })
         .then(function() {

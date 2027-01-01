@@ -277,6 +277,53 @@
     state.actionsEl.appendChild(cancel);
   }
 
+  function formatRuleShareJson(rule) {
+    if (!rule) return '';
+    if (window.ChatSavorRuleShare && typeof window.ChatSavorRuleShare.exportRulesJson === 'function') {
+      return window.ChatSavorRuleShare.exportRulesJson([rule]);
+    }
+    return JSON.stringify({
+      schema: 'chatsavor-rule/v1',
+      exportedAt: new Date().toISOString(),
+      count: 1,
+      rules: [{
+        hostPattern: String(rule.hostPattern || '').trim().toLowerCase(),
+        responseSelector: String(rule.responseSelector || '').trim(),
+        userSelector: String(rule.userSelector || '').trim()
+      }]
+    }, null, 2);
+  }
+
+  function showSavedToast(rule) {
+    try {
+      var toast = document.createElement('div');
+      toast.className = 'cs-rp-saved-toast';
+      toast.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483647;background:#111827;color:#f9fafb;padding:10px 14px;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.3);font:12.5px/1.5 system-ui,-apple-system,sans-serif;display:flex;align-items:center;gap:10px;';
+      var text = document.createElement('span');
+      text.textContent = '已保存站点规则（' + (rule.hostPattern || '') + '）';
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = '复制分享 JSON';
+      copyBtn.style.cssText = 'cursor:pointer;border:1px solid #4f46e5;background:#4f46e5;color:#fff;border-radius:6px;padding:4px 9px;font-size:12px;';
+      copyBtn.addEventListener('click', function () {
+        var json = formatRuleShareJson(rule);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(json).then(function () { copyBtn.textContent = '✓ 已复制'; }).catch(function () {});
+        }
+      });
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '×';
+      closeBtn.style.cssText = 'cursor:pointer;border:none;background:transparent;color:#9ca3af;font-size:15px;';
+      closeBtn.addEventListener('click', function () { if (toast.parentNode) toast.parentNode.removeChild(toast); });
+      toast.appendChild(text);
+      toast.appendChild(copyBtn);
+      toast.appendChild(closeBtn);
+      (document.body || document.documentElement).appendChild(toast);
+      setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 7000);
+    } catch (ignored) {}
+  }
+
   function finish(state) {
     if (!state.responseSelector) { state.statusEl.textContent = '请先选择 AI 回复区域。'; return; }
     var rule = {
@@ -288,7 +335,10 @@
     if (state.statusEl) state.statusEl.textContent = '正在保存规则…';
     saveRule(rule, function (ok) {
       state.result = ok ? rule : null;
-      if (ok) activate();
+      if (ok) {
+        activate();
+        showSavedToast(rule);
+      }
       close();
     });
   }
@@ -600,6 +650,7 @@
     generateGeneralSelector: generateGeneralSelector,
     isRandomClass: isRandomClass,
     saveRule: saveRule,
+    formatRuleShareJson: formatRuleShareJson,
     readRules: readRules,
     HOST_CLASS: HOST_CLASS,
   };

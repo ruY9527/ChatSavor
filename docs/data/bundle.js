@@ -11,7 +11,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "版本演进",
       "nav.install": "快速安装",
       "nav.cta": "免费安装",
-      "hero.badge": "v6.0.0 · 100% 本地离线 · 742/742 回归测试通过",
+      "hero.badge": "v6.1.0 · 100% 本地离线 · 751/751 回归测试通过",
       "hero.title1": "把每一场 AI 深度对话，",
       "hero.title2": "炼成永久的高保真知识资产",
       "hero.subtitle": "零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。",
@@ -159,7 +159,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "Changelog",
       "nav.install": "Install",
       "nav.cta": "Install Free",
-      "hero.badge": "v6.0.0 · 100% Local Offline · 742/742 Tests Passing",
+      "hero.badge": "v6.1.0 · 100% Local Offline · 751/751 Tests Passing",
       "hero.title1": "Turn Every AI Conversation into",
       "hero.title2": "Permanent, Publication-Grade Knowledge",
       "hero.subtitle": "Zero-build Manifest V3 Chrome extension for 20+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Metaso, Nami & more). Companion knowledge basket side panel, cross-platform handoff, thinking-block filtering, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.",
@@ -427,10 +427,25 @@ window.ChatSavorDocsData = {
       "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
       "items": [
         {
-          "version": "v6.0.0",
+          "version": "v6.1.0",
           "latest": true,
           "badgeZh": "当前最新",
           "badgeEn": "Latest",
+          "titleZh": "体验闭环、交互激活、架构减负与上架对齐",
+          "titleEn": "UI Closing Loop, Interactive Graph & SRS 2.0, Modular Slimming & Store Alignment",
+          "pointsZh": [
+            "Options 上线「智能专题合集工作台」（内置+自定义专题、富排版单文件 HTML 阅读器、EPUB/ZIP 一键导出）与「离线知识图谱 2.0」（节点钻取、主题聚类着色、孤立笔记一键归类）",
+            "Side Panel 每日回顾接入 SRS 2.0 间隔复习（到期队列、生疏/熟悉/掌握评分持久化与待复习 Anki 导出）；自定义站点规则接入 .chatsavor-rule.json 安全导入导出",
+            "新增 3 步首次使用引导、重复记录对比与二次确认安全合并、外链图片失败 URL 汇总、超长代码折行保护，抽离 5 个独立模块并补齐 8 大主流平台 DOM Fixture 矩阵"
+          ],
+          "pointsEn": [
+            "Launched Options Smart Collections Workbench (builtin + custom rules, rich HTML booklet, EPUB/ZIP export) and Interactive Knowledge Graph 2.0 (node drilldown, topic clustering, orphan triage)",
+            "Wired SRS 2.0 spaced repetition into Side Panel Daily Review (due queue, hard/good/easy persistence, Anki export) and safe .chatsavor-rule.json sharing into Options & Rule Picker",
+            "Added 3-step onboarding, explicit-confirmation duplicate merge, failed image URL summary, long-code wrap protection, 5 extracted modules, and an 8-platform DOM fixture matrix"
+          ]
+        },
+        {
+          "version": "v6.0.0",
           "titleZh": "智能专题合集、图谱 2.0、SRS 间隔复习与商店就绪",
           "titleEn": "Smart Collections, Graph 2.0, SRS Review & Store Ready",
           "pointsZh": [

@@ -191,11 +191,28 @@
 
     var colorMap = { platform: '#6366f1', tag: '#0ea5e9', note: '#10b981' };
     var radiusMap = { platform: 11, tag: 8, note: 6 };
+    var clusterPalette = ['#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#a855f7', '#f97316', '#84cc16', '#38bdf8'];
+    var colorMode = options && options.colorMode === 'cluster' ? 'cluster' : 'type';
+    var clusterByNodeId = (options && options.clusterByNodeId) || Object.create(null);
+    var clusterColorMap = Object.create(null);
+    var clusterColorIdx = 0;
+
+    function getClusterColor(clusterName) {
+      var key = String(clusterName || '未分类');
+      if (!clusterColorMap[key]) {
+        clusterColorMap[key] = clusterPalette[clusterColorIdx % clusterPalette.length];
+        clusterColorIdx += 1;
+      }
+      return clusterColorMap[key];
+    }
 
     nodes.forEach(function (n) {
-      var fill = colorMap[n.type] || '#94a3b8';
+      var clusterName = clusterByNodeId[n.id] || (n.type === 'tag' ? n.label : '');
+      var fill = (colorMode === 'cluster' && clusterName)
+        ? getClusterColor(clusterName)
+        : (colorMap[n.type] || '#94a3b8');
       var r = radiusMap[n.type] || 6;
-      parts.push('<g class="cs-kg-node" data-id="' + escapeXml(n.id) + '" data-type="' + escapeXml(n.type) + '">');
+      parts.push('<g class="cs-kg-node" data-id="' + escapeXml(n.id) + '" data-type="' + escapeXml(n.type) + '" data-label="' + escapeXml(n.label) + '"' + (clusterName ? ' data-cluster="' + escapeXml(clusterName) + '"' : '') + ' style="cursor:pointer">');
       parts.push('<circle cx="' + n.x + '" cy="' + n.y + '" r="' + r + '" fill="' + fill + '" stroke="#0f172a" stroke-width="1.5"/>');
       parts.push('<text x="' + n.x + '" y="' + (n.y + r + 11) + '" text-anchor="middle" fill="#e2e8f0" font-size="10" font-family="system-ui,sans-serif">' + escapeXml(n.label) + '</text>');
       parts.push('</g>');

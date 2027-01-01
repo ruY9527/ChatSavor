@@ -195,6 +195,31 @@
         <h1 data-i18n="optionsTitle">ChatSavor 设置与历史中心</h1>
         <p class="subtitle" data-i18n="optionsSubtitle">统一管理导出偏好、本地历史与自定义站点规则</p>
       </div>
+      <button id="reopenOnboardingBtn" class="btn secondary" type="button" style="margin-left:auto;align-self:center;">新手引导</button>
+    </div>
+    <div id="onboardingCard" class="settings-card" style="margin-bottom:16px;border-left:4px solid #4f46e5;" hidden>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <h2 style="margin:0;font-size:15px;">欢迎使用 ChatSavor · 3 步快速上手</h2>
+        <button id="dismissOnboardingBtn" class="btn secondary" type="button">知道了，不再提示</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;font-size:12.5px;">
+        <div style="padding:10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);">
+          <strong>1. 一键提取 AI 对话</strong>
+          <p style="margin:6px 0 0;color:var(--cs-muted);">在 20+ AI 聊天页点击回复旁的「导出 / 预览」胶囊，或按 <code>Alt+Shift+S</code> 转换最新回复。</p>
+        </div>
+        <div style="padding:10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);">
+          <strong>2. 选定默认工作流预设</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn secondary" data-onboard-preset="obsidian">Obsidian 归档</button>
+            <button type="button" class="btn secondary" data-onboard-preset="academic">学术论文</button>
+            <button type="button" class="btn secondary" data-onboard-preset="social">社交分享</button>
+          </div>
+        </div>
+        <div style="padding:10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);">
+          <strong>3. 侧边栏联动与本地隐私</strong>
+          <p style="margin:6px 0 0;color:var(--cs-muted);">按 <code>Alt+Shift+B</code> 打开知识篮多模型对比与 SRS 间隔复习，所有脱敏与检索 100% 本地离线。</p>
+        </div>
+      </div>
     </div>
     <div id="status" role="status"></div>
 
@@ -589,17 +614,55 @@
         </div>
         <div id="kbUnifiedChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>
         <div id="kbUnifiedResults" style="font-size:12px;color:var(--cs-muted);"></div>
+        <div id="duplicateGroupsView" style="margin-top:10px;" hidden></div>
       </div>
         </div>
 
+        <details class="kb-graph-details" id="kbSmartCollectionsPanel" open>
+          <summary>智能专题合集（Smart Collections）<span id="smartCollectionsCountBadge" class="platform-badge" style="margin-left:6px;">4 个专题</span></summary>
+          <div style="margin:10px 0 8px;padding:10px;border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-bg);">
+            <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <input type="text" id="scName" placeholder="自定义专题名，如：本周算法复盘" style="max-width:200px;">
+              <input type="number" id="scDays" placeholder="近 N 天" min="1" max="3650" style="max-width:95px;">
+              <input type="text" id="scPlatform" placeholder="平台（可选）" style="max-width:120px;">
+              <input type="text" id="scTag" placeholder="标签（可选）" style="max-width:120px;">
+              <input type="text" id="scKeyword" placeholder="关键词（可选）" style="max-width:140px;">
+              <select id="scReadStatus" aria-label="消化状态" style="max-width:110px;">
+                <option value="">全部状态</option>
+                <option value="unread">待读</option>
+                <option value="learning">消化中</option>
+                <option value="mastered">已掌握</option>
+              </select>
+            </div>
+            <div class="row" style="gap:10px;flex-wrap:wrap;font-size:12px;color:var(--cs-muted);align-items:center;">
+              <label><input type="checkbox" id="scStarredOnly"> 仅星标</label>
+              <label><input type="checkbox" id="scHasFormula"> 含公式</label>
+              <label><input type="checkbox" id="scHasCode"> 含代码</label>
+              <label><input type="checkbox" id="scHasImages"> 含图片</label>
+              <button id="cancelSmartCollectionBtn" class="btn secondary" type="button" style="margin-left:auto;" hidden>取消编辑</button>
+              <button id="saveSmartCollectionBtn" class="btn" type="button" style="margin-right:0;">新增自定义专题</button>
+              <button id="refreshSmartCollectionsBtn" class="btn secondary" type="button">刷新</button>
+            </div>
+          </div>
+          <div id="smartCollectionsList"></div>
+          <div id="smartCollectionPreview" style="margin-top:8px;padding:10px;border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-bg);" hidden></div>
+        </details>
+
         <details class="kb-graph-details" id="kbGraphPanel" open>
-          <summary>离线知识图谱预览</summary>
-          <div class="row" style="gap:8px;margin:10px 0 8px;">
+          <summary>离线知识图谱 2.0（可点击钻取）</summary>
+          <div class="row" style="gap:8px;margin:10px 0 8px;flex-wrap:wrap;align-items:center;">
             <button id="renderKnowledgeGraph" class="btn secondary" type="button">生成知识图谱</button>
-            <input type="text" id="knowledgeGraphPlatform" placeholder="可选：按平台筛选" style="max-width:160px;">
+            <input type="text" id="knowledgeGraphPlatform" placeholder="可选：按平台筛选" style="max-width:150px;">
+            <select id="knowledgeGraphColorMode" aria-label="图谱着色模式" style="max-width:140px;">
+              <option value="type">按节点类型着色</option>
+              <option value="cluster">按主题聚类着色</option>
+            </select>
+            <button id="knowledgeGraphOrphansBtn" class="btn secondary" type="button">孤立笔记 (0)</button>
             <span id="knowledgeGraphMeta" style="font-size:12px;color:var(--cs-muted);align-self:center;"></span>
           </div>
           <div id="knowledgeGraphView" style="border:1px solid var(--cs-border);border-radius:10px;overflow:hidden;min-height:48px;background:var(--cs-bg);"></div>
+          <div id="knowledgeGraphDetail" style="margin-top:8px;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-bg);font-size:12.5px;" hidden></div>
+          <div id="knowledgeGraphOrphans" style="margin-top:8px;padding:10px 12px;border:1px solid var(--cs-border);border-radius:10px;background:var(--cs-bg);" hidden></div>
         </details>
       </div>
     </div>
@@ -785,11 +848,16 @@
   <script src="../lib/fs-vault.js"></script>
   <script src="../lib/workflow-engine.js"></script>
   <script src="../lib/unified-search.js"></script>
+  <script src="../lib/smart-collections.js"></script>
+  <script src="../lib/rule-share.js"></script>
   <script src="options-storage.js"></script>
   <script src="options-highlights.js"></script>
   <script src="options-history-ui.js"></script>
   <script src="options-eco-ai.js"></script>
   <script src="options-workflows.js"></script>
+  <script src="options-collections.js"></script>
+  <script src="options-graph.js"></script>
+  <script src="options-backup.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

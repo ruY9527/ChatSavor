@@ -242,7 +242,7 @@
       s('hr', 'border:none;border-top:1px solid ' + theme.border + ';margin:18px 0;'),
       s('a', 'color:' + theme.accent + ';text-decoration:none;'),
       s('pre', 'background:' + theme.code + ';border:1px solid ' + theme.border + ';padding:14px 16px;border-radius:10px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;margin:12px 0;line-height:1.55;'),
-      s('code', 'font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:' + (13.5 * scale).toFixed(1) + 'px;background:' + theme.code + ';padding:2px 5px;border-radius:4px;'),
+      s('code', 'font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:' + (13.5 * scale).toFixed(1) + 'px;background:' + theme.code + ';padding:2px 5px;border-radius:4px;overflow-wrap:anywhere;word-break:break-word;'),
       s('pre code', 'background:transparent;padding:0;border-radius:0;'),
       s('blockquote', 'border-left:4px solid ' + theme.accent + ';background:' + theme.code + ';padding:8px 14px;border-radius:0 8px 8px 0;color:' + theme.muted + ';margin:12px 0;'),
       s('.cs-question-block', 'margin:0 0 20px;padding:16px 18px;border:1px solid ' + theme.qBorder + ';border-left:4px solid ' + theme.accent + ';border-radius:12px;background:' + theme.qBg + ';'),

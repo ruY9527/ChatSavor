@@ -371,7 +371,7 @@ test('V27-SP-1 Side Panel distribution and daily review are clickable local work
   t.after(() => dom.window.close());
   const window = dom.window;
   window.chrome = { runtime: {}, storage: storageMock() };
-  for (const file of ['src/lib/basket-store.js', 'src/lib/redactor.js', 'src/lib/compare-report-builder.js', 'src/lib/social-formatter.js']) window.eval(read(file));
+  for (const file of ['src/lib/basket-store.js', 'src/lib/redactor.js', 'src/lib/compare-report-builder.js', 'src/lib/social-formatter.js', 'src/lib/srs-review.js', 'src/sidepanel/sidepanel-review.js']) window.eval(read(file));
   window.ChatSavorHighlightStore = { listAll: async () => [{ id: 'h1', quote: '本地高亮金句', note: '' }] };
   window.ChatSavorHistoryDB = { listAll: async () => [{ id: 'r1', title: '星标笔记', platform: 'Claude', starred: true, markdown: '> 星标历史金句' }] };
   await window.ChatSavorBasketStore.addItem({ platform: 'ChatGPT', title: '报告', markdown: '# 报告\n\n正文' });

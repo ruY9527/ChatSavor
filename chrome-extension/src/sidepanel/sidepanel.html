@@ -54,9 +54,10 @@
 
     <main class="sp-main" id="sp-main">
       <details id="sp-daily-review" class="sp-card sp-daily-review">
-        <summary><span>每日回顾</span><span id="sp-review-count" class="sp-count-pill">0 条</span></summary>
-        <div class="sp-review-toolbar">
-          <span class="sp-review-hint">从本地高亮与星标历史中随机回顾</span>
+        <summary><span>每日回顾 (SRS)</span><span id="sp-review-count" class="sp-count-pill">0 条</span></summary>
+        <div class="sp-review-toolbar" style="flex-wrap:wrap;gap:6px;">
+          <span id="sp-review-srs-stats" class="sp-review-hint">待复习 0 · 学习中 0 · 已掌握 0</span>
+          <button id="sp-review-export-anki" class="sp-mini-btn" type="button" title="将待复习或生疏卡片导出为 Anki .tsv">导出 Anki</button>
           <button id="sp-review-refresh" class="sp-mini-btn" type="button">换一批</button>
         </div>
         <div id="sp-review-list" class="sp-review-list"></div>
@@ -304,8 +305,10 @@
   <script src="../lib/handoff-builder.js"></script>
   <script src="../lib/workflow-engine.js"></script>
   <script src="../lib/unified-search.js"></script>
+  <script src="../lib/srs-review.js"></script>
   <script src="sidepanel-highlights.js"></script>
   <script src="sidepanel-unified.js"></script>
+  <script src="sidepanel-review.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

@@ -71,7 +71,7 @@ test('v4.9.1 contract: pruneOldHistory reads via fetchRecords and deletes via In
 });
 
 test('v4.9.1 contract: options.js handles blocked preview popup and sanitizes knowledge graph SVG', () => {
-  const opts = read('src/options/options.js');
+  const opts = read('src/options/options.js') + '\n' + read('src/options/options-graph.js');
   assert.match(opts, /浏览器拦截了二次预览窗口/);
   assert.match(opts, /replace\(\/<script\\b/);
 });
