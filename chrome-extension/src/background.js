@@ -399,6 +399,26 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       });
       return true;
     }
+    if (message && message.type === 'CHATSAVOR_OPEN_OPTIONS') {
+      try {
+        var tabHash = message.tab ? ('#' + String(message.tab).replace(/[^a-z0-9_-]/gi, '')) : '';
+        if (chrome.tabs && typeof chrome.tabs.create === 'function' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+          chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html' + tabHash) });
+          sendResponse({ ok: true });
+          return false;
+        }
+        if (chrome.runtime && typeof chrome.runtime.openOptionsPage === 'function') {
+          chrome.runtime.openOptionsPage();
+          sendResponse({ ok: true });
+          return false;
+        }
+      } catch (err) {
+        sendResponse({ ok: false, error: String(err && err.message || err) });
+        return false;
+      }
+      sendResponse({ ok: false, error: 'OPTIONS_UNAVAILABLE' });
+      return false;
+    }
     if (message && message.type === 'CHATSAVOR_OPEN_SIDEPANEL') {
       openSidePanelForWindow(message.windowId, message.tabId).then(function(res) {
         sendResponse(res);
@@ -686,6 +706,12 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
     createSelectionMenu();
   }
 
+  function parsePrefsValue(raw) {
+    if (!raw) return {};
+    if (typeof raw === 'object') return raw;
+    try { return JSON.parse(String(raw)) || {}; } catch (ignored) { return {}; }
+  }
+
   function createSelectionMenu() {
     try {
       chrome.contextMenus.create({
@@ -710,7 +736,8 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
       }, function() { void chrome.runtime.lastError; });
       if (chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
         chrome.storage.local.get(['prefs'], function(res) {
-          var workflows = (res && res.prefs && Array.isArray(res.prefs.customWorkflows)) ? res.prefs.customWorkflows.slice(0, 3) : [];
+          var parsedPrefs = parsePrefsValue(res && res.prefs);
+          var workflows = Array.isArray(parsedPrefs.customWorkflows) ? parsedPrefs.customWorkflows.slice(0, 3) : [];
           workflows.forEach(function(wf, idx) {
             if (!wf || !wf.name) return;
             try {
@@ -762,6 +789,13 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
     chrome.contextMenus.onClicked.addListener(function(info, tab) {
       if (!info) return;
       var tabId = tab && tab.id;
+      if (typeof info.menuItemId === 'string' && info.menuItemId.indexOf('chatsavor-wf-') === 0) {
+        var cmd = (info.selectionText && String(info.selectionText).trim()) ? 'SELECTION' : 'LATEST';
+        dispatchCommand(tabId, cmd, { force: true }).catch(function(error) {
+          console.warn('[ChatSavor] workflow context menu failed:', String(error && error.message || error));
+        });
+        return;
+      }
       if (info.menuItemId === AI_PPTX_MENU_ID) {
         var selectedText = String(info.selectionText || '').trim();
         if (!tabId || !selectedText || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') return;
@@ -779,7 +813,8 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
           return new Promise(function(resolve) {
             if (chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
               chrome.storage.local.get(['prefs'], function(res) {
-                resolve((res && res.prefs && res.prefs.localAi) || { enabled: false });
+                var parsedPrefs = parsePrefsValue(res && res.prefs);
+                resolve(parsedPrefs.localAi || { enabled: false });
               });
             } else {
               resolve({ enabled: false });

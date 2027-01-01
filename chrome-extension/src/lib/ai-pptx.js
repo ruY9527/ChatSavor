@@ -53,10 +53,20 @@
     ].join('\n');
   }
 
+  function cleanOutlineLine(line) {
+    return String(line || '')
+      .replace(/^>\s*\[![a-zA-Z0-9_-]+\]\s*/i, '')
+      .replace(/^>\s*/, '')
+      .trim();
+  }
+
   function buildHeuristicOutline(sourceText, options) {
     var opts = options || {};
     var maxSlides = Math.max(3, Math.min(20, Number(opts.slideCount) || 8));
-    var raw = String(sourceText || '').replace(/\r\n?/g, '\n').trim();
+    var raw = String(sourceText || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/^>\s*\[!question\]\s*提问[^\n]*\n?/gim, '')
+      .trim();
     var fallbackTitle = String(opts.title || '').trim() || '智能生成演示文稿';
     if (!raw) {
       return '# ' + fallbackTitle + '\n\n## 核心内容\n\n- 暂无可提炼内容，请先选中文字或输入大纲。\n';
@@ -66,7 +76,8 @@
     var slides = [];
     if (chunks.length > 1) {
       chunks.forEach(function (chunk, idx) {
-        var lines = chunk.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+        var lines = chunk.split('\n').map(cleanOutlineLine).filter(Boolean);
+        if (!lines.length) return;
         var heading = (lines[0] || ('第 ' + (idx + 1) + ' 节')).replace(/^#+\s*/, '').slice(0, 42);
         var bullets = lines.slice(1).filter(function (l) { return l && l !== '---'; }).slice(0, 5).map(function (l) {
           return l.startsWith('- ') || l.startsWith('* ') || /^\d+\.\s/.test(l) ? l : ('- ' + l.slice(0, 90));
@@ -74,7 +85,7 @@
         slides.push('## ' + heading + '\n\n' + (bullets.length ? bullets.join('\n') : ('- ' + heading)));
       });
     } else {
-      var paras = raw.split(/\n{2,}/).map(function (p) { return p.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+      var paras = raw.split(/\n{2,}/).map(function (p) { return cleanOutlineLine(p.replace(/\s+/g, ' ')); }).filter(Boolean);
       var groupSize = Math.max(1, Math.ceil(paras.length / Math.max(1, maxSlides - 1)));
       for (var i = 0; i < paras.length && slides.length < maxSlides - 1; i += groupSize) {
         var group = paras.slice(i, i + groupSize);

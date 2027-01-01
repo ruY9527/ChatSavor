@@ -242,7 +242,9 @@
     var wfContainer = document.getElementById('popup-quick-workflows');
     if (wfContainer && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
       chrome.storage.local.get(['prefs'], function(res) {
-        var list = (res && res.prefs && Array.isArray(res.prefs.customWorkflows)) ? res.prefs.customWorkflows.slice(0, 3) : [];
+        var parsedPrefs = {};
+        try { parsedPrefs = typeof (res && res.prefs) === 'string' ? (JSON.parse(res.prefs || '{}') || {}) : ((res && res.prefs) || {}); } catch (ignored) {}
+        var list = Array.isArray(parsedPrefs.customWorkflows) ? parsedPrefs.customWorkflows.slice(0, 3) : [];
         if (!list.length) return;
         wfContainer.textContent = '';
         wfContainer.hidden = false;

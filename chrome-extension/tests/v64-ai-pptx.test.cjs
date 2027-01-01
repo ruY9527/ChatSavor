@@ -107,6 +107,20 @@ test('v6.4.0: modal-ai-pptx opens Shadow DOM editor, generates outline, and trig
   handle.close();
 });
 
+test('v6.4.0 audit contracts: background/popup parse JSON-string prefs, handle workflow menus & open options via message', () => {
+  const bg = read('src/background.js');
+  assert.match(bg, /function parsePrefsValue\(/);
+  assert.match(bg, /parsePrefsValue\(res && res\.prefs\)/);
+  assert.match(bg, /CHATSAVOR_OPEN_OPTIONS/);
+  assert.match(bg, /indexOf\('chatsavor-wf-'\) === 0/);
+
+  const popup = read('src/popup/controller.js');
+  assert.match(popup, /JSON\.parse\(res\.prefs/);
+
+  const modal = read('src/content/modal-ai-pptx.js');
+  assert.match(modal, /type:\s*'CHATSAVOR_OPEN_OPTIONS'/);
+});
+
 test('v6.4.0: ✨ AI PPT entry points are visible in SidePanel primary bar, Preview Modal, and Context Menu', () => {
   const spHtml = read('src/sidepanel/sidepanel.html');
   const moreIdx = spHtml.indexOf('id="sp-more-exports"');
@@ -151,6 +165,10 @@ test('v6.4.0: modal-ai-pptx supports blank free-input mode and topic-only AI pro
   const topicPrompt = ctx.ChatSavorAiPptx.buildOutlinePrompt('2027 年 AI Agent 趋势', { slideCount: 8 });
   assert.match(topicPrompt, /演示主题/);
 
+  // Strips Obsidian callout markers from heuristic offline outline
+  const cleanFb = ctx.ChatSavorAiPptx.buildHeuristicOutline('> [!question] 提问\n> 问题正文\n\n## 结论\n> 要点一', { title: '清理测试' });
+  assert.doesNotMatch(cleanFb, /\[!question\]/);
+
   // Open with empty string -> lands directly on source input tab
   const handle = ctx.ChatSavorAiPptxModal.open('', {
     aiConfig: { enabled: true, activeMode: 'byok', provider: 'byok', model: 'deepseek-chat' }
@@ -162,4 +180,18 @@ test('v6.4.0: modal-ai-pptx supports blank free-input mode and topic-only AI pro
   assert.equal(handle.shadow.querySelector('.ai-pptx-panel-outline').hidden, false);
   assert.ok(handle.shadow.querySelector('.ai-pptx-editor').value.length > 10);
   handle.close();
+});
+
+test('v6.4.0 audit contracts: background/popup parse JSON-string prefs, handle workflow menus & open options via message', () => {
+  const bg = read('src/background.js');
+  assert.match(bg, /function parsePrefsValue\(/);
+  assert.match(bg, /parsePrefsValue\(res && res\.prefs\)/);
+  assert.match(bg, /CHATSAVOR_OPEN_OPTIONS/);
+  assert.match(bg, /indexOf\('chatsavor-wf-'\) === 0/);
+
+  const popup = read('src/popup/controller.js');
+  assert.match(popup, /JSON\.parse\(res\.prefs/);
+
+  const modal = read('src/content/modal-ai-pptx.js');
+  assert.match(modal, /type:\s*'CHATSAVOR_OPEN_OPTIONS'/);
 });

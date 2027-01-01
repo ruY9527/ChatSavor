@@ -94,10 +94,19 @@
     cfgBtn.style.cssText = 'font-size:12px;padding:4px 9px;';
     cfgBtn.addEventListener('click', function () {
       try {
+        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+          chrome.runtime.sendMessage({ type: 'CHATSAVOR_OPEN_OPTIONS', tab: 'automation' }, function () {
+            void (chrome.runtime && chrome.runtime.lastError);
+          });
+          status.textContent = '已打开设置页「自动化与本地 AI」，配置完成后请重新打开本窗口。';
+          return;
+        }
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.openOptionsPage === 'function') {
           chrome.runtime.openOptionsPage();
+          return;
         }
       } catch (ignored) {}
+      status.textContent = '请在扩展弹窗点击 ⚙ 设置 → 「自动化与本地 AI」进行配置。';
     });
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
