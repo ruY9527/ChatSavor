@@ -1284,6 +1284,25 @@
       var btn = $(id);
       if (btn) btn.addEventListener('click', function () { handleExport(expMap[id]); });
     });
+    if ($('sp-export-ai-pptx')) {
+      $('sp-export-ai-pptx').addEventListener('click', function () {
+        var modal = window.ChatSavorAiPptxModal;
+        var basket = activeBasket();
+        if (!modal || typeof modal.open !== 'function') {
+          showToast('AI PPT 弹窗模块未加载', 'error');
+          return;
+        }
+        var md = (basket && reporter) ? reporter.buildReport(basket, currentExportOptions()) : '';
+        if (!md || !md.trim()) {
+          showToast('当前知识篮为空，请先收集内容', 'info');
+          return;
+        }
+        modal.open(md, {
+          title: (basket && basket.name) || 'AI 知识篮演示',
+          aiConfig: (uiState.prefs && uiState.prefs.localAi) || { enabled: false }
+        });
+      });
+    }
   }
 
   function init() {

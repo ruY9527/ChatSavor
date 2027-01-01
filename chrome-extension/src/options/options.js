@@ -1957,18 +1957,20 @@
 
   function initLocalAiAndGraph() {
     var aiApi = globalThis.ChatSavorLocalAI;
-    var cfg = prefs.localAi || (aiApi ? aiApi.DEFAULT_CONFIG : { enabled: false, provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'qwen2.5:7b' });
+    var cfg = prefs.localAi || (aiApi ? aiApi.DEFAULT_CONFIG : { enabled: false, provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'qwen2.5:7b', apiKey: '' });
     if ($('localAiEnabled')) $('localAiEnabled').checked = cfg.enabled === true;
     if ($('localAiProvider')) $('localAiProvider').value = cfg.provider || 'ollama';
     if ($('localAiBaseUrl')) $('localAiBaseUrl').value = cfg.baseUrl || 'http://127.0.0.1:11434';
     if ($('localAiModel')) $('localAiModel').value = cfg.model || 'qwen2.5:7b';
+    if ($('localAiApiKey')) $('localAiApiKey').value = cfg.apiKey || '';
 
     function readAiForm() {
       return {
         enabled: Boolean($('localAiEnabled') && $('localAiEnabled').checked),
         provider: ($('localAiProvider') && $('localAiProvider').value) || 'ollama',
         baseUrl: ($('localAiBaseUrl') && $('localAiBaseUrl').value) || 'http://127.0.0.1:11434',
-        model: ($('localAiModel') && $('localAiModel').value) || 'qwen2.5:7b'
+        model: ($('localAiModel') && $('localAiModel').value) || 'qwen2.5:7b',
+        apiKey: ($('localAiApiKey') && $('localAiApiKey').value) || ''
       };
     }
     function setAiStatus(text, isErr) {
@@ -1983,25 +1985,35 @@
       var isLoopbackOk = ecoAiMod && typeof ecoAiMod.isSafeLoopbackUrl === 'function'
         ? ecoAiMod.isSafeLoopbackUrl(next.baseUrl)
         : (aiApi ? aiApi.isAllowedEndpoint(next.baseUrl) : true);
-      if (next.provider !== 'prompt-api' && !isLoopbackOk) {
-        setAiStatus('安全限制：仅允许本机地址（127.0.0.1 / localhost / [::1]）。', true);
+      if (next.provider === 'byok') {
+        if (!aiApi || !aiApi.isAllowedByokEndpoint(next.baseUrl)) {
+          setAiStatus('BYOK 安全限制：云端端点必须使用 HTTPS（本机回环可用 HTTP）。', true);
+          return;
+        }
+        if (next.enabled && !next.apiKey.trim()) {
+          setAiStatus('启用 BYOK 模式请填写 API Key。', true);
+          return;
+        }
+      } else if (next.provider !== 'prompt-api' && !isLoopbackOk) {
+        setAiStatus('安全限制：本机模式仅允许回环地址（127.0.0.1 / localhost / [::1]）；如需云端 Key 请切换为 BYOK。', true);
         return;
       }
       prefs.localAi = next;
       save('prefs', prefs, function() {
-        setAiStatus(next.enabled ? '已保存并启用本地 AI 配置。' : '已保存（当前保持关闭，零网络请求）。', false);
+        var modeLabel = next.provider === 'byok' ? 'BYOK 云端 API' : '本机 AI';
+        setAiStatus(next.enabled ? ('已保存并启用 ' + modeLabel + ' 配置（Key 仅存本地）。') : '已保存（当前保持关闭，零网络请求）。', false);
       });
     });
 
     if ($('testLocalAi')) $('testLocalAi').addEventListener('click', function() {
-      if (!aiApi) { setAiStatus('本地 AI 模块未加载。', true); return; }
+      if (!aiApi) { setAiStatus('AI 模块未加载。', true); return; }
       var next = readAiForm();
-      setAiStatus('正在测试本机连接…', false);
+      setAiStatus(next.provider === 'byok' ? '正在测试 BYOK 云端端点…' : '正在测试本机连接…', false);
       aiApi.testConnection(next).then(function(res) {
         if (res && res.ok) {
           setAiStatus('连接成功！检测到 ' + (res.models ? res.models.length : 0) + ' 个模型。', false);
         } else {
-          setAiStatus('未连通（已安全降级）：' + ((res && res.error) || '请确认本机服务已启动'), true);
+          setAiStatus('未连通（已安全降级）：' + ((res && res.error) || '请确认服务已启动或 Key 正确'), true);
         }
       });
     });

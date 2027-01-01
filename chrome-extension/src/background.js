@@ -558,9 +558,11 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         'src/lib/smart-collections.js': true,
         'src/lib/srs-review.js': true,
         'src/lib/prompt-library.js': true,
-        'src/lib/kb-health.js': true
+        'src/lib/kb-health.js': true,
+        'src/lib/ai-pptx.js': true,
+        'src/content/modal-ai-pptx.js': true
       };
-      var requested = Array.isArray(msg.files) ? msg.files.filter(function(f) { return allowed[f]; }) : [];
+      var requested = Array.isArray(message.files) ? message.files.filter(function(f) { return allowed[f]; }) : [];
       var targetTabId = sender && sender.tab && sender.tab.id;
       if (!targetTabId || !requested.length || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
         sendResponse({ ok: false, error: 'INVALID_INJECT_REQUEST' });
@@ -584,6 +586,7 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
   var SELECTION_MENU_ID = 'chatsavor-convert-selection';
   var SELECTION_COPY_MD_MENU_ID = 'chatsavor-copy-selection-md';
   var BASKET_MENU_ID = 'chatsavor-add-to-basket';
+  var AI_PPTX_MENU_ID = 'chatsavor-ai-pptx-selection';
 
   function applySidePanelBehavior(openOnActionClick) {
     try {
@@ -700,6 +703,11 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
         title: '将选中内容收入 ChatSavor 知识篮',
         contexts: ['selection'],
       }, function() { void chrome.runtime.lastError; });
+      chrome.contextMenus.create({
+        id: AI_PPTX_MENU_ID,
+        title: '使用 ChatSavor AI 生成 PPT',
+        contexts: ['selection'],
+      }, function() { void chrome.runtime.lastError; });
       if (chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
         chrome.storage.local.get(['prefs'], function(res) {
           var workflows = (res && res.prefs && Array.isArray(res.prefs.customWorkflows)) ? res.prefs.customWorkflows.slice(0, 3) : [];
@@ -754,6 +762,44 @@ if (typeof importScripts === 'function') importScripts('connection.js', 'lib/fs-
     chrome.contextMenus.onClicked.addListener(function(info, tab) {
       if (!info) return;
       var tabId = tab && tab.id;
+      if (info.menuItemId === AI_PPTX_MENU_ID) {
+        var selectedText = String(info.selectionText || '').trim();
+        if (!tabId || !selectedText || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') return;
+        chrome.scripting.executeScript({
+          target: { tabId: tabId },
+          files: [
+            'src/lib/zip.js',
+            'src/lib/pptx-builder.js',
+            'src/lib/slides-builder.js',
+            'src/lib/local-ai.js',
+            'src/lib/ai-pptx.js',
+            'src/content/modal-ai-pptx.js'
+          ]
+        }).then(function() {
+          return new Promise(function(resolve) {
+            if (chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
+              chrome.storage.local.get(['prefs'], function(res) {
+                resolve((res && res.prefs && res.prefs.localAi) || { enabled: false });
+              });
+            } else {
+              resolve({ enabled: false });
+            }
+          });
+        }).then(function(aiCfg) {
+          return chrome.scripting.executeScript({
+            target: { tabId: tabId },
+            func: function(text, title, cfg) {
+              if (window.ChatSavorAiPptxModal && typeof window.ChatSavorAiPptxModal.open === 'function') {
+                window.ChatSavorAiPptxModal.open(text, { title: title || '选中内容演示文稿', aiConfig: cfg || { enabled: false } });
+              }
+            },
+            args: [selectedText, (tab && tab.title) || '选中内容演示文稿', aiCfg]
+          });
+        }).catch(function(error) {
+          console.warn('[ChatSavor] AI PPT context menu failed:', String(error && error.message || error));
+        });
+        return;
+      }
       if (info.menuItemId === BASKET_MENU_ID) {
         captureTabToBasket(tabId, 'selection').then(function(res) {
           if (res && res.ok) return;

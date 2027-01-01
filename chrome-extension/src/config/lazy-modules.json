@@ -159,5 +159,15 @@
     "files": [
       "src/lib/kb-health.js"
     ]
+  },
+  "ai-pptx": {
+    "global": "ChatSavorAiPptx",
+    "files": [
+      "src/lib/zip.js",
+      "src/lib/pptx-builder.js",
+      "src/lib/local-ai.js",
+      "src/lib/ai-pptx.js",
+      "src/content/modal-ai-pptx.js"
+    ]
   }
 }

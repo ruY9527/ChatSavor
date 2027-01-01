@@ -7,10 +7,25 @@
     "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
     "items": [
       {
-        "version": "v6.3.0",
+        "version": "v6.4.0",
         "latest": true,
         "badgeZh": "当前最新",
         "badgeEn": "Latest",
+        "titleZh": "AI 智能生成可编辑 PPT（本地模型 + 可选 BYOK API Key）",
+        "titleEn": "AI Smart PPT Generator (Local AI + Opt-In BYOK API Key)",
+        "pointsZh": [
+          "扩展 local-ai.js 同时支持方案 A（Ollama / LM Studio / Chrome Prompt API 本机离线）与方案 B（BYOK HTTPS OpenAI 兼容 API Key，默认关闭、仅存本地）",
+          "新增 ai-pptx.js 大纲提炼引擎与 Shadow DOM 交互弹窗 modal-ai-pptx.js：支持页数、演示风格（商务汇报/学术答辩/路演）与主题切换，离线自动降级智能分页",
+          "预览编辑大纲后一键调用现有 pptx-builder.js 导出原生可编辑 .pptx 或离线幻灯片 .slides.html，Side Panel 知识篮新增 ✨ AI PPT 快捷入口"
+        ],
+        "pointsEn": [
+          "Extended local-ai.js to support both local loopback AI (Ollama/LM Studio/Prompt API) and opt-in BYOK HTTPS OpenAI-compatible API keys (stored locally only)",
+          "Added ai-pptx.js outline synthesizer and modal-ai-pptx.js interactive Shadow DOM editor with slide count, style, theme controls, and offline heuristic fallback",
+          "Direct export to native editable .pptx (via pptx-builder.js) or offline .slides.html, with a new AI PPT button in the Side Panel basket"
+        ]
+      },
+      {
+        "version": "v6.3.0",
         "titleZh": "知识体检与治理中心、Prompt 复用库、右键工作流与护眼专注阅读",
         "titleEn": "KB Health Dashboard, Prompt Reuse Library, Context-Menu Workflows & Focus Themes",
         "pointsZh": [

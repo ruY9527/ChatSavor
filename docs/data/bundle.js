@@ -11,7 +11,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "版本演进",
       "nav.install": "快速安装",
       "nav.cta": "免费安装",
-      "hero.badge": "v6.3.0 · 100% 本地离线 · 761/761 回归测试通过",
+      "hero.badge": "v6.4.0 · 100% 本地离线 · 764/764 回归测试通过",
       "hero.title1": "把每一场 AI 深度对话，",
       "hero.title2": "炼成永久的高保真知识资产",
       "hero.subtitle": "零构建 Manifest V3 Chrome 扩展。覆盖 ChatGPT、Claude、DeepSeek、NotebookLM、秘塔、纳米等 20+ AI 平台，内置伴随式知识篮侧边栏、跨平台对话接力与思考过程过滤，一键高保真导出 Markdown、原生可编辑公式 Word、洁净 PDF、LaTeX、EPUB 3.0、离线幻灯片与高清长图卡片。",
@@ -159,7 +159,7 @@ window.ChatSavorDocsData = {
       "nav.changelog": "Changelog",
       "nav.install": "Install",
       "nav.cta": "Install Free",
-      "hero.badge": "v6.3.0 · 100% Local Offline · 761/761 Tests Passing",
+      "hero.badge": "v6.4.0 · 100% Local Offline · 764/764 Tests Passing",
       "hero.title1": "Turn Every AI Conversation into",
       "hero.title2": "Permanent, Publication-Grade Knowledge",
       "hero.subtitle": "Zero-build Manifest V3 Chrome extension for 20+ AI platforms (ChatGPT, Claude, DeepSeek, NotebookLM, Metaso, Nami & more). Companion knowledge basket side panel, cross-platform handoff, thinking-block filtering, and lossless export to Markdown, editable OMML Word, clean PDF, Overleaf LaTeX, EPUB 3.0, offline slides, and Retina cards — 100% offline.",
@@ -427,10 +427,25 @@ window.ChatSavorDocsData = {
       "summaryEn": "Smart Collections, Knowledge Graph 2.0 orphan & topic cluster analysis, local SRS review scheduling, and store-ready listing docs.",
       "items": [
         {
-          "version": "v6.3.0",
+          "version": "v6.4.0",
           "latest": true,
           "badgeZh": "当前最新",
           "badgeEn": "Latest",
+          "titleZh": "AI 智能生成可编辑 PPT（本地模型 + 可选 BYOK API Key）",
+          "titleEn": "AI Smart PPT Generator (Local AI + Opt-In BYOK API Key)",
+          "pointsZh": [
+            "扩展 local-ai.js 同时支持方案 A（Ollama / LM Studio / Chrome Prompt API 本机离线）与方案 B（BYOK HTTPS OpenAI 兼容 API Key，默认关闭、仅存本地）",
+            "新增 ai-pptx.js 大纲提炼引擎与 Shadow DOM 交互弹窗 modal-ai-pptx.js：支持页数、演示风格（商务汇报/学术答辩/路演）与主题切换，离线自动降级智能分页",
+            "预览编辑大纲后一键调用现有 pptx-builder.js 导出原生可编辑 .pptx 或离线幻灯片 .slides.html，Side Panel 知识篮新增 ✨ AI PPT 快捷入口"
+          ],
+          "pointsEn": [
+            "Extended local-ai.js to support both local loopback AI (Ollama/LM Studio/Prompt API) and opt-in BYOK HTTPS OpenAI-compatible API keys (stored locally only)",
+            "Added ai-pptx.js outline synthesizer and modal-ai-pptx.js interactive Shadow DOM editor with slide count, style, theme controls, and offline heuristic fallback",
+            "Direct export to native editable .pptx (via pptx-builder.js) or offline .slides.html, with a new AI PPT button in the Side Panel basket"
+          ]
+        },
+        {
+          "version": "v6.3.0",
           "titleZh": "知识体检与治理中心、Prompt 复用库、右键工作流与护眼专注阅读",
           "titleEn": "KB Health Dashboard, Prompt Reuse Library, Context-Menu Workflows & Focus Themes",
           "pointsZh": [

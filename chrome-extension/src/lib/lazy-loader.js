@@ -29,7 +29,8 @@
     'smart-collections': { global: 'ChatSavorSmartCollections', files: ['src/lib/smart-collections.js'] },
     'srs-review': { global: 'ChatSavorSrsReview', files: ['src/lib/srs-review.js'] },
     'prompt-library': { global: 'ChatSavorPromptLibrary', files: ['src/lib/prompt-library.js'] },
-    'kb-health': { global: 'ChatSavorKbHealth', files: ['src/lib/kb-health.js'] }
+    'kb-health': { global: 'ChatSavorKbHealth', files: ['src/lib/kb-health.js'] },
+    'ai-pptx': { global: 'ChatSavorAiPptx', files: ['src/lib/zip.js', 'src/lib/pptx-builder.js', 'src/lib/local-ai.js', 'src/lib/ai-pptx.js', 'src/content/modal-ai-pptx.js'] }
   };
 
   // Cache successful file injections as well as the public globals. The file cache

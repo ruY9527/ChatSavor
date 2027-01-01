@@ -2066,6 +2066,19 @@ window.ChatSavorCore = (function() {
         });
       });
       structuredDock.appendChild(btnPptx);
+      var btnAiPptx = makeBtn('✨ AI PPT', 'btn btn-format', function() {
+        runWithModules('ai-pptx', btnAiPptx, 'AI PPT 大纲', function() {
+          var modalApi = window.ChatSavorAiPptxModal;
+          if (!modalApi || typeof modalApi.open !== 'function') throw new Error('AI PPT 弹窗模块注入后仍不可用。');
+          var meta = metaApi() ? metaApi().getPageMeta(options.platformId, markdown) : {};
+          modalApi.open(markdown, {
+            title: (meta && meta.title) || 'AI 演示文稿',
+            aiConfig: (cachedPrefs && cachedPrefs.localAi) || { enabled: false }
+          });
+          copyStatus.textContent = '✨ 已打开 AI PPT 大纲编辑窗口。';
+        });
+      });
+      structuredDock.appendChild(btnAiPptx);
       var wechatThemeSel = document.createElement('select');
       wechatThemeSel.className = 'btn btn-format';
       wechatThemeSel.setAttribute('aria-label', '公众号排版主题');

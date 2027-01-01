@@ -1,15 +1,16 @@
-// ChatSavor v3.0.0 — Optional local AI helper (STRICTLY OPT-IN, default disabled).
-// Zero external calls when disabled. Only loopback endpoints are allowed by default:
-// Ollama (127.0.0.1:11434), OpenAI-compatible local servers (127.0.0.1:1234),
+// ChatSavor — Optional AI helper (STRICTLY OPT-IN, default disabled).
+// Scheme A (local offline): Ollama (127.0.0.1:11434), LM Studio / OpenAI-compat local (127.0.0.1:1234),
 // or Chrome built-in Prompt API (LanguageModel / ai.languageModel).
+// Scheme B (BYOK cloud, opt-in): provider === 'byok' with HTTPS endpoint + user-supplied apiKey stored locally.
 (function (root) {
   'use strict';
 
   var DEFAULT_CONFIG = {
     enabled: false,
-    provider: 'ollama', // 'ollama' | 'openai-compat' | 'prompt-api'
+    provider: 'ollama', // 'ollama' | 'openai-compat' | 'prompt-api' | 'byok'
     baseUrl: 'http://127.0.0.1:11434',
     model: 'qwen2.5:7b',
+    apiKey: '',
     timeoutMs: 15000
   };
 
@@ -26,17 +27,53 @@
     return host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
   }
 
+  function isAllowedByokEndpoint(urlStr) {
+    if (!urlStr || typeof urlStr !== 'string') return false;
+    var u;
+    try {
+      u = new URL(urlStr.trim());
+    } catch (ignored) {
+      return false;
+    }
+    if (u.protocol === 'https:') return true;
+    // Allow plain HTTP only for loopback even in BYOK mode so keys are never sent over plaintext network.
+    return u.protocol === 'http:' && isAllowedEndpoint(urlStr);
+  }
+
   function normalizeConfig(input) {
     var src = input || {};
-    var provider = (src.provider === 'openai-compat' || src.provider === 'prompt-api') ? src.provider : 'ollama';
-    var defaultUrl = provider === 'openai-compat' ? 'http://127.0.0.1:1234' : 'http://127.0.0.1:11434';
+    var provider = (src.provider === 'openai-compat' || src.provider === 'prompt-api' || src.provider === 'byok') ? src.provider : 'ollama';
+    var defaultUrl = provider === 'openai-compat' ? 'http://127.0.0.1:1234'
+      : (provider === 'byok' ? 'https://api.openai.com' : 'http://127.0.0.1:11434');
+    var defaultModel = provider === 'byok' ? 'gpt-4o-mini' : DEFAULT_CONFIG.model;
     return {
       enabled: src.enabled === true,
       provider: provider,
       baseUrl: String(src.baseUrl || defaultUrl).replace(/\/+$/, ''),
-      model: String(src.model || DEFAULT_CONFIG.model).trim(),
+      model: String(src.model || defaultModel).trim(),
+      apiKey: String(src.apiKey || '').trim(),
       timeoutMs: Math.max(1000, Math.min(60000, Number(src.timeoutMs) || DEFAULT_CONFIG.timeoutMs))
     };
+  }
+
+  function buildAuthHeaders(cfg) {
+    var headers = { 'Content-Type': 'application/json' };
+    if (cfg && cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey;
+    return headers;
+  }
+
+  function resolveChatCompletionsUrl(baseUrl) {
+    var b = String(baseUrl || '').replace(/\/+$/, '');
+    if (/\/chat\/completions$/i.test(b)) return b;
+    if (/\/v1$/i.test(b)) return b + '/chat/completions';
+    return b + '/v1/chat/completions';
+  }
+
+  function resolveModelsUrl(baseUrl) {
+    var b = String(baseUrl || '').replace(/\/+$/, '');
+    if (/\/models$/i.test(b)) return b;
+    if (/\/v1$/i.test(b)) return b + '/models';
+    return b + '/v1/models';
   }
 
   function safeFetch(url, init, timeoutMs, fetchImpl) {
@@ -80,14 +117,40 @@
       });
     }
 
+    if (cfg.provider === 'byok') {
+      if (!isAllowedByokEndpoint(cfg.baseUrl)) {
+        return Promise.resolve({ ok: false, fallback: true, error: 'BYOK_ENDPOINT_REQUIRES_HTTPS' });
+      }
+      if (!cfg.apiKey) {
+        return Promise.resolve({ ok: false, fallback: true, error: 'API_KEY_REQUIRED' });
+      }
+      return safeFetch(resolveChatCompletionsUrl(cfg.baseUrl), {
+        method: 'POST',
+        headers: buildAuthHeaders(cfg),
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: [{ role: 'user', content: promptText }],
+          temperature: 0.3
+        })
+      }, Math.max(cfg.timeoutMs, 25000), d.fetch).then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP_' + (res ? res.status : 0));
+        return res.json();
+      }).then(function (data) {
+        var text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        return { ok: true, text: String(text || '').trim(), provider: 'byok', model: cfg.model };
+      }).catch(function (err) {
+        return { ok: false, fallback: true, error: String(err && err.message || err) };
+      });
+    }
+
     if (!isAllowedEndpoint(cfg.baseUrl)) {
       return Promise.resolve({ ok: false, fallback: true, error: 'ENDPOINT_NOT_LOCAL' });
     }
 
     if (cfg.provider === 'openai-compat') {
-      return safeFetch(cfg.baseUrl + '/v1/chat/completions', {
+      return safeFetch(resolveChatCompletionsUrl(cfg.baseUrl), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders(cfg),
         body: JSON.stringify({
           model: cfg.model,
           messages: [{ role: 'user', content: promptText }],
@@ -133,11 +196,33 @@
         ? { ok: true, provider: 'prompt-api', models: ['gemini-nano'] }
         : { ok: false, fallback: true, error: 'PROMPT_API_UNAVAILABLE' });
     }
+    if (cfg.provider === 'byok') {
+      if (!isAllowedByokEndpoint(cfg.baseUrl)) {
+        return Promise.resolve({ ok: false, fallback: true, error: 'BYOK_ENDPOINT_REQUIRES_HTTPS' });
+      }
+      if (!cfg.apiKey) {
+        return Promise.resolve({ ok: false, fallback: true, error: 'API_KEY_REQUIRED' });
+      }
+      return safeFetch(resolveModelsUrl(cfg.baseUrl), {
+        method: 'GET',
+        headers: buildAuthHeaders(cfg)
+      }, Math.min(cfg.timeoutMs, 8000), d.fetch).then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP_' + (res ? res.status : 0));
+        return res.json();
+      }).then(function (data) {
+        var models = [];
+        if (Array.isArray(data && data.models)) models = data.models.map(function (m) { return m.name || m.id; }).filter(Boolean);
+        else if (Array.isArray(data && data.data)) models = data.data.map(function (m) { return m.id; }).filter(Boolean);
+        return { ok: true, provider: 'byok', models: models };
+      }).catch(function (err) {
+        return { ok: false, fallback: true, error: String(err && err.message || err) };
+      });
+    }
     if (!isAllowedEndpoint(cfg.baseUrl)) {
       return Promise.resolve({ ok: false, fallback: true, error: 'ENDPOINT_NOT_LOCAL' });
     }
-    var endpoint = cfg.provider === 'openai-compat' ? (cfg.baseUrl + '/v1/models') : (cfg.baseUrl + '/api/tags');
-    return safeFetch(endpoint, { method: 'GET' }, Math.min(cfg.timeoutMs, 5000), d.fetch).then(function (res) {
+    var endpoint = cfg.provider === 'openai-compat' ? resolveModelsUrl(cfg.baseUrl) : (cfg.baseUrl + '/api/tags');
+    return safeFetch(endpoint, { method: 'GET', headers: buildAuthHeaders(cfg) }, Math.min(cfg.timeoutMs, 5000), d.fetch).then(function (res) {
       if (!res || !res.ok) throw new Error('HTTP_' + (res ? res.status : 0));
       return res.json();
     }).then(function (data) {
@@ -204,7 +289,9 @@
   root.ChatSavorLocalAI = {
     DEFAULT_CONFIG: DEFAULT_CONFIG,
     isAllowedEndpoint: isAllowedEndpoint,
+    isAllowedByokEndpoint: isAllowedByokEndpoint,
     normalizeConfig: normalizeConfig,
+    resolveChatCompletionsUrl: resolveChatCompletionsUrl,
     testConnection: testConnection,
     chatCompletion: chatCompletion,
     suggestTitle: suggestTitle,
