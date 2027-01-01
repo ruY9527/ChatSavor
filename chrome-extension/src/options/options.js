@@ -3084,6 +3084,16 @@
       renderHistory($('historySearch') ? $('historySearch').value : '');
     }
   });
+  if ($('kbStatPlatformsCard')) $('kbStatPlatformsCard').addEventListener('click', function() {
+    activateKbView('notes');
+    var sel = $('historyPlatform');
+    if (sel) {
+      sel.focus();
+      try { if (typeof sel.showPicker === 'function') sel.showPicker(); } catch (ignored) {}
+    }
+    var countText = ($('kbStatPlatforms') && $('kbStatPlatforms').textContent) || '0';
+    message('当前共覆盖 ' + countText + ' 个平台，可在下方下拉框按平台筛选。');
+  });
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
       chrome.storage.onChanged.addListener(function(changes, area) {

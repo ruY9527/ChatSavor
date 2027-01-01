@@ -119,6 +119,11 @@ test('v6.4.0 audit contracts: background/popup parse JSON-string prefs, handle w
 
   const modal = read('src/content/modal-ai-pptx.js');
   assert.match(modal, /type:\s*'CHATSAVOR_OPEN_OPTIONS'/);
+
+  // Dead-UI audit guards
+  assert.match(read('src/options/options.html'), /<button[^>]+id="kbStatPlatformsCard"/);
+  assert.match(read('src/options/options.js'), /kbStatPlatformsCard/);
+  assert.match(read('src/popup/popup.html'), /id="popup-quick-workflows"/);
 });
 
 test('v6.4.0: ✨ AI PPT entry points are visible in SidePanel primary bar, Preview Modal, and Context Menu', () => {
@@ -200,4 +205,9 @@ test('v6.4.0 audit contracts: background/popup parse JSON-string prefs, handle w
 
   const modal = read('src/content/modal-ai-pptx.js');
   assert.match(modal, /type:\s*'CHATSAVOR_OPEN_OPTIONS'/);
+
+  // Dead-UI audit guards
+  assert.match(read('src/options/options.html'), /<button[^>]+id="kbStatPlatformsCard"/);
+  assert.match(read('src/options/options.js'), /kbStatPlatformsCard/);
+  assert.match(read('src/popup/popup.html'), /id="popup-quick-workflows"/);
 });

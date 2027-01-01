@@ -23,17 +23,71 @@
       if (!grid) return;
       grid.textContent = '';
       var items = [
-        { label: '总笔记', value: report.totalNotes },
-        { label: '掌握率', value: report.masteryPercent + '%' },
-        { label: '孤立笔记', value: report.orphanCount },
-        { label: '失效双链', value: report.brokenLinkCount },
-        { label: '未打标签', value: report.untaggedCount },
-        { label: '待复习 SRS', value: report.dueSrsCount }
+        {
+          label: '总笔记',
+          value: report.totalNotes,
+          title: '点击查看全部笔记',
+          onClick: function () {
+            var tab = document.querySelector('[data-kb-tab="notes"]');
+            if (tab) tab.click();
+          }
+        },
+        {
+          label: '掌握率',
+          value: report.masteryPercent + '%',
+          title: '点击查看笔记掌握进度',
+          onClick: function () {
+            var badge = $('readProgressBadge');
+            if (badge && badge.scrollIntoView) badge.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            message('当前知识库总体掌握率：' + report.masteryPercent + '%。');
+          }
+        },
+        {
+          label: '孤立笔记',
+          value: report.orphanCount,
+          title: '点击打开知识图谱孤立笔记清单',
+          onClick: function () {
+            var btn = $('knowledgeGraphOrphansBtn');
+            var panel = $('kbGraphPanel');
+            if (panel) panel.open = true;
+            if (btn) btn.click();
+            if (btn && btn.scrollIntoView) btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        },
+        {
+          label: '失效双链',
+          value: report.brokenLinkCount,
+          title: '点击定位失效 [[双链]] 列表',
+          onClick: function () {
+            var el = $('kbHealthBrokenLinks');
+            if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            message(report.brokenLinkCount ? ('共检测到 ' + report.brokenLinkCount + ' 条失效双链，可点击下方「创建占位笔记」修复。') : '当前无失效双链。');
+          }
+        },
+        {
+          label: '未打标签',
+          value: report.untaggedCount,
+          title: '点击触发无标签笔记智能补标',
+          onClick: function () {
+            var btn = $('kbAutoTagUntaggedBtn');
+            if (btn) btn.click();
+          }
+        },
+        {
+          label: '待复习 SRS',
+          value: report.dueSrsCount,
+          title: '点击查看 SRS 复习提示（Alt+Shift+B 打开侧边栏复习）',
+          onClick: function () {
+            message('今日待复习 SRS 卡片 ' + report.dueSrsCount + ' 张，按 Alt+Shift+B 打开侧边栏「每日回顾 (SRS)」即可开始复习。');
+          }
+        }
       ];
       items.forEach(function (it) {
-        var card = document.createElement('div');
+        var card = document.createElement('button');
+        card.type = 'button';
         card.className = 'kb-health-metric';
-        card.style.cssText = 'padding:8px 10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);text-align:center;';
+        card.title = it.title || '';
+        card.style.cssText = 'padding:8px 10px;border:1px solid var(--cs-border);border-radius:8px;background:var(--cs-bg);text-align:center;cursor:pointer;font:inherit;width:100%;';
         var val = document.createElement('div');
         val.style.cssText = 'font-size:16px;font-weight:700;color:var(--cs-text);';
         val.textContent = String(it.value);
@@ -42,6 +96,7 @@
         lab.textContent = it.label;
         card.appendChild(val);
         card.appendChild(lab);
+        card.addEventListener('click', it.onClick);
         grid.appendChild(card);
       });
     }
