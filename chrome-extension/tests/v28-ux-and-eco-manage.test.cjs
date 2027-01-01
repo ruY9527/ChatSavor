@@ -19,7 +19,7 @@ test('V28-UX-1 Side Panel compacts export bar with collapsible more-exports pane
   assert.equal(details.hasAttribute('open'), false, 'more-exports starts collapsed');
 
   const primaryBtns = doc.querySelectorAll('.sp-footer > .sp-export-btns button');
-  assert.equal(primaryBtns.length, 4, 'primary row stays compact at 4 buttons');
+  assert.equal(primaryBtns.length, 5, 'primary row stays compact at 5 buttons including ✨ AI PPT');
 
   for (const id of [
     'sp-export-copy', 'sp-export-md', 'sp-export-card', 'sp-export-vault',

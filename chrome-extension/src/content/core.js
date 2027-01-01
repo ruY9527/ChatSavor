@@ -1994,12 +1994,26 @@ window.ChatSavorCore = (function() {
     // footer contract asserted by tests/multi-qa.test.cjs stays untouched.
     var structuredDock = document.createElement('div');
     structuredDock.className = 'structured-dock';
+    function makeDockRow(labelText, extraClass) {
+      var row = document.createElement('div');
+      row.className = 'cs-dock-row' + (extraClass ? (' ' + extraClass) : '');
+      var lab = document.createElement('span');
+      lab.className = 'dock-label';
+      lab.setAttribute('aria-hidden', 'true');
+      lab.textContent = labelText;
+      var items = document.createElement('div');
+      items.className = 'cs-dock-items';
+      row.appendChild(lab);
+      row.appendChild(items);
+      return { row: row, items: items, label: lab };
+    }
+    var rowData = makeDockRow(tModal('modalDockStructured', '数据与文档'));
+    var rowPublish = makeDockRow('分发与复制');
+    var dataItems = rowData.items;
+    var publishItems = rowPublish.items;
     if (structuredApi) {
-      var dockLabelStructured = document.createElement('span');
-      dockLabelStructured.className = 'dock-label';
-      dockLabelStructured.setAttribute('aria-hidden', 'true');
-      dockLabelStructured.textContent = tModal('modalDockStructured', '结构化数据');
-      structuredDock.appendChild(dockLabelStructured);
+      structuredDock.appendChild(rowData.row);
+      structuredDock.appendChild(rowPublish.row);
 
       var buildPayload = function() {
         var meta = metaApi().getPageMeta(options.platformId, markdown);
@@ -2022,8 +2036,8 @@ window.ChatSavorCore = (function() {
           structuredStatus.textContent = '✅ 已导出结构化数据（.' + format + '）。';
         });
       };
-      structuredDock.appendChild(makeStructuredBtn('.json', 'json'));
-      structuredDock.appendChild(makeStructuredBtn('.jsonl', 'jsonl'));
+      dataItems.appendChild(makeStructuredBtn('.json', 'json'));
+      dataItems.appendChild(makeStructuredBtn('.jsonl', 'jsonl'));
 
       // Phase 4 offline reading/presentation forms. Buttons stay visible after
       // the builders move out of the static content-script list.
@@ -2037,7 +2051,7 @@ window.ChatSavorCore = (function() {
           copyStatus.textContent = '✅ 已生成 EPUB 3.0 电子书（' + result.chapters.length + ' 章）。';
         });
       });
-      structuredDock.appendChild(btnEpub);
+      dataItems.appendChild(btnEpub);
       var btnSlides = makeBtn('.slides.html', 'btn btn-format', function() {
         runWithModules('slides', btnSlides, '幻灯片生成', function() {
           var slidesApi = window.ChatSavorSlides;
@@ -2048,7 +2062,7 @@ window.ChatSavorCore = (function() {
           copyStatus.textContent = '✅ 已生成离线幻灯片（键盘 ← → 翻页，O 总览，T 主题，F 全屏）。';
         });
       });
-      structuredDock.appendChild(btnSlides);
+      dataItems.appendChild(btnSlides);
       var btnPptx = makeBtn('.pptx', 'btn btn-format', function() {
         runWithModules('pptx', btnPptx, 'PPTX 生成', function() {
           var pptxApi = window.ChatSavorPptx;
@@ -2065,8 +2079,8 @@ window.ChatSavorCore = (function() {
           });
         });
       });
-      structuredDock.appendChild(btnPptx);
-      var btnAiPptx = makeBtn('✨ AI PPT', 'btn btn-format', function() {
+      dataItems.appendChild(btnPptx);
+      var btnAiPptx = makeBtn('✨ AI PPT', 'btn btn-format btn-ai-pptx', function() {
         runWithModules('ai-pptx', btnAiPptx, 'AI PPT 大纲', function() {
           var modalApi = window.ChatSavorAiPptxModal;
           if (!modalApi || typeof modalApi.open !== 'function') throw new Error('AI PPT 弹窗模块注入后仍不可用。');
@@ -2078,7 +2092,7 @@ window.ChatSavorCore = (function() {
           copyStatus.textContent = '✨ 已打开 AI PPT 大纲编辑窗口。';
         });
       });
-      structuredDock.appendChild(btnAiPptx);
+      dataItems.appendChild(btnAiPptx);
       var wechatThemeSel = document.createElement('select');
       wechatThemeSel.className = 'btn btn-format';
       wechatThemeSel.setAttribute('aria-label', '公众号排版主题');
@@ -2109,7 +2123,7 @@ window.ChatSavorCore = (function() {
       wechatPair.className = 'cs-tool-pair';
       wechatPair.appendChild(wechatThemeSel);
       wechatPair.appendChild(btnWechat);
-      structuredDock.appendChild(wechatPair);
+      publishItems.appendChild(wechatPair);
 
       var socialPlatformSel = document.createElement('select');
       socialPlatformSel.className = 'btn btn-format social-platform-select';
@@ -2144,7 +2158,7 @@ window.ChatSavorCore = (function() {
       socialPair.className = 'cs-tool-pair';
       socialPair.appendChild(socialPlatformSel);
       socialPair.appendChild(btnSocial);
-      structuredDock.appendChild(socialPair);
+      publishItems.appendChild(socialPair);
     }
 
     var ensureLazyGlobal = function(moduleKey, globalName, onReady) {
@@ -2167,11 +2181,12 @@ window.ChatSavorCore = (function() {
     {
       researchDock = document.createElement('div');
       researchDock.className = 'research-dock';
-      var dockLabelResearch = document.createElement('span');
-      dockLabelResearch.className = 'dock-label';
-      dockLabelResearch.setAttribute('aria-hidden', 'true');
-      dockLabelResearch.textContent = '学术与大纲';
-      researchDock.appendChild(dockLabelResearch);
+      var rowWorkflow = makeDockRow('工作流接力');
+      var rowAcademic = makeDockRow('学术与知识', 'cs-dock-row-academic');
+      var workflowItems = rowWorkflow.items;
+      var academicItems = rowAcademic.items;
+      researchDock.appendChild(rowWorkflow.row);
+      researchDock.appendChild(rowAcademic.row);
       if (window.ChatSavorWorkflow || window.ChatSavorLazyLoader) {
         var wfSel = document.createElement('select');
         wfSel.className = 'btn btn-format cs-workflow-select';
@@ -2244,20 +2259,20 @@ window.ChatSavorCore = (function() {
         });
         var applyDockCompact = function(collapsed) {
           researchDock.classList.toggle('is-compact', !!collapsed);
+          rowAcademic.row.hidden = !!collapsed;
           moreToolsToggle.textContent = collapsed ? '更多工具 ▸' : '更多工具 ▾';
-          Array.from(researchDock.children).forEach(function(child) {
-            if (child === dockLabelResearch || child === wfSel || child === btnWorkflow || child === moreToolsToggle) return;
-            child.hidden = !!collapsed;
-          });
         };
         var moreToolsToggle = makeBtn('更多工具 ▾', 'btn btn-format cs-research-toggle', function() {
           var nextCompact = !researchDock.classList.contains('is-compact');
           applyDockCompact(nextCompact);
           persistPref('researchDockCompact', nextCompact);
         });
-        researchDock.appendChild(wfSel);
-        researchDock.appendChild(btnWorkflow);
-        researchDock.appendChild(moreToolsToggle);
+        var workflowPair = document.createElement('span');
+        workflowPair.className = 'cs-tool-pair';
+        workflowPair.appendChild(wfSel);
+        workflowPair.appendChild(btnWorkflow);
+        workflowItems.appendChild(workflowPair);
+        workflowItems.appendChild(moreToolsToggle);
         if (cachedPrefs.researchDockCompact === true || cachedPrefs.researchDockCompact === 'true' || cachedPrefs.researchDockCompact === '1') {
           setTimeout(function() { applyDockCompact(true); }, 0);
         }
@@ -2287,8 +2302,8 @@ window.ChatSavorCore = (function() {
             copyStatus.textContent = '✅ 已导出 ' + links.length + ' 条 BibTeX 参考文献。';
           });
         });
-        researchDock.appendChild(btnToc);
-        researchDock.appendChild(btnBib);
+        academicItems.appendChild(btnToc);
+        academicItems.appendChild(btnBib);
       }
       if (logseqApi || window.ChatSavorLazyLoader) {
         var btnLogseq = makeBtn('.logseq.md', 'btn btn-format', function() {
@@ -2302,7 +2317,7 @@ window.ChatSavorCore = (function() {
             copyStatus.textContent = '✅ 已导出 Logseq 大纲笔记（.logseq.md）。';
           });
         });
-        researchDock.appendChild(btnLogseq);
+        academicItems.appendChild(btnLogseq);
       }
       var handoffApi = window.ChatSavorHandoff || null;
       if (handoffApi) {
@@ -2439,7 +2454,7 @@ window.ChatSavorCore = (function() {
         handoffPair.appendChild(handoffIncludeQWrap);
         handoffPair.appendChild(handoffSupportBadge);
         handoffPair.appendChild(btnHandoff);
-        researchDock.appendChild(handoffPair);
+        workflowItems.insertBefore(handoffPair, moreToolsToggle);
       }
       var rApiForAudit = redactorApi();
       if (rApiForAudit && typeof rApiForAudit.buildAuditSummary === 'function') {
@@ -2452,7 +2467,7 @@ window.ChatSavorCore = (function() {
           saveBlob(new Blob([auditMd], { type: 'text/markdown;charset=utf-8' }), baseName + '.audit.md');
           copyStatus.textContent = '✅ 已导出脱敏审计摘要（命中 ' + (report.count || 0) + ' 处，不含原文）。';
         });
-        researchDock.appendChild(btnAudit);
+        academicItems.appendChild(btnAudit);
       }
       var ankiModeSel = document.createElement('select');
       ankiModeSel.className = 'btn btn-format anki-mode-select';
@@ -2498,7 +2513,7 @@ window.ChatSavorCore = (function() {
       ankiPair.className = 'cs-tool-pair';
       ankiPair.appendChild(ankiModeSel);
       ankiPair.appendChild(btnAnki);
-      researchDock.appendChild(ankiPair);
+      academicItems.appendChild(ankiPair);
 
       var scholarApi = window.ChatSavorScholar || null;
       if (scholarApi || window.ChatSavorLazyLoader) {
@@ -2523,8 +2538,8 @@ window.ChatSavorCore = (function() {
             copyStatus.textContent = '✅ 已导出 ' + cites.length + ' 条 RIS 引用。';
           });
         });
-        researchDock.appendChild(btnPreflight);
-        researchDock.appendChild(btnRis);
+        academicItems.appendChild(btnPreflight);
+        academicItems.appendChild(btnRis);
       }
 
       var autoRulesApi = window.ChatSavorAutoRules || null;
@@ -2553,7 +2568,7 @@ window.ChatSavorCore = (function() {
             });
           });
         });
-        researchDock.appendChild(btnAiTitle);
+        academicItems.appendChild(btnAiTitle);
       }
 
       var kgApi = window.ChatSavorKnowledgeGraph || null;
@@ -2571,7 +2586,7 @@ window.ChatSavorCore = (function() {
             });
           });
         });
-        researchDock.appendChild(btnWiki);
+        academicItems.appendChild(btnWiki);
       }
 
       var cleanCopyApi = window.ChatSavorCleanCopy || null;
@@ -2595,7 +2610,11 @@ window.ChatSavorCore = (function() {
         cleanCopyPair.className = 'cs-tool-pair';
         cleanCopyPair.appendChild(notePresetSel);
         cleanCopyPair.appendChild(btnCleanCopy);
-        researchDock.appendChild(cleanCopyPair);
+        if (structuredApi) {
+          publishItems.appendChild(cleanCopyPair);
+        } else {
+          academicItems.appendChild(cleanCopyPair);
+        }
       }
     }
 
