@@ -35,9 +35,12 @@
     var styleInfo = STYLE_LABELS[styleKey];
     var titleHint = String(opts.title || '').trim();
     var body = String(sourceText || '').trim().slice(0, 12000);
+    var isTopicOnly = body.length < 160 && body.indexOf('\n') === -1;
 
     return [
-      '你是一名资深演示文稿设计师。请将以下内容提炼为一份结构清晰、可直接转为可编辑 PPT 的 Markdown 幻灯片大纲。',
+      '你是一名资深演示文稿设计师。' + (isTopicOnly
+        ? '请围绕用户给出的主题，独立构思并扩写一份结构完整、可直接转为可编辑 PPT 的 Markdown 幻灯片大纲。'
+        : '请将以下素材提炼为一份结构清晰、可直接转为可编辑 PPT 的 Markdown 幻灯片大纲。'),
       '',
       '要求：',
       '1. 总页数控制在约 ' + slideCount + ' 页（1 个 `# 封面标题` + 若干个 `## 页面标题`）；',
@@ -46,8 +49,7 @@
       '4. 不要在最外层包裹 ```markdown 代码围栏，不要输出多余寒暄；',
       titleHint ? ('5. 封面主标题建议围绕「' + titleHint + '」提炼。') : '5. 请自动提炼有吸引力的封面主标题。',
       '',
-      '--- 原始内容 ---',
-      body
+      isTopicOnly ? ('--- 演示主题 ---\n' + body) : ('--- 原始素材 ---\n' + body)
     ].join('\n');
   }
 

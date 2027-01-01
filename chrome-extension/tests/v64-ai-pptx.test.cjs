@@ -121,3 +121,45 @@ test('v6.4.0: ✨ AI PPT entry points are visible in SidePanel primary bar, Prev
   assert.match(bgJs, /chatsavor-ai-pptx-selection/);
   assert.match(bgJs, /使用 ChatSavor AI 生成 PPT/);
 });
+
+test('v6.4.0: Options separates Local AI and BYOK Cloud Key tabs independently', () => {
+  const optsHtml = read('src/options/options.html');
+  assert.match(optsHtml, /id="aiModeTabLocal"/);
+  assert.match(optsHtml, /id="aiModeTabByok"/);
+  assert.match(optsHtml, /id="aiPanelLocal"/);
+  assert.match(optsHtml, /id="aiPanelByok"/);
+  assert.match(optsHtml, /data-preset="deepseek"/);
+  assert.match(optsHtml, /id="toggleByokKeyVis"/);
+});
+
+test('v6.4.0: modal-ai-pptx supports blank free-input mode and topic-only AI prompt', async () => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>');
+  const ctx = {
+    window: dom.window,
+    document: dom.window.document,
+    Blob: dom.window.Blob,
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} },
+    Uint8Array, DataView, TextEncoder, AbortController, setTimeout, clearTimeout, console
+  };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(read('src/lib/zip.js'), ctx);
+  vm.runInNewContext(read('src/lib/pptx-builder.js'), ctx);
+  vm.runInNewContext(read('src/lib/local-ai.js'), ctx);
+  vm.runInNewContext(read('src/lib/ai-pptx.js'), ctx);
+  vm.runInNewContext(read('src/content/modal-ai-pptx.js'), ctx);
+
+  const topicPrompt = ctx.ChatSavorAiPptx.buildOutlinePrompt('2027 年 AI Agent 趋势', { slideCount: 8 });
+  assert.match(topicPrompt, /演示主题/);
+
+  // Open with empty string -> lands directly on source input tab
+  const handle = ctx.ChatSavorAiPptxModal.open('', {
+    aiConfig: { enabled: true, activeMode: 'byok', provider: 'byok', model: 'deepseek-chat' }
+  });
+  assert.equal(handle.shadow.querySelector('.ai-pptx-panel-source').hidden, false);
+  assert.match(handle.shadow.querySelector('.mode-pill').textContent, /云端 BYOK · deepseek-chat/);
+  handle.shadow.querySelector('.ai-pptx-source-editor').value = '2027 年 AI Agent 趋势\n\n落地案例汇总。';
+  await handle.regenerate();
+  assert.equal(handle.shadow.querySelector('.ai-pptx-panel-outline').hidden, false);
+  assert.ok(handle.shadow.querySelector('.ai-pptx-editor').value.length > 10);
+  handle.close();
+});
